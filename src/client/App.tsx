@@ -1,0 +1,136 @@
+import { useEffect, useState } from "react";
+import type { GameConfig, GameView } from "../shared/types";
+import { validateConfig } from "../shared/config";
+import { send, socket } from "./socket";
+import { Lobby } from "./Lobby";
+import { Board } from "./Board";
+import { ThemeProvider, useTheme } from "./theme";
+
+export function App() {
+  const [view, setView] = useState<GameView | null>(null);
+  const [draft, setDraft] = useState<GameConfig | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onState = (v: GameView) => setView(v);
+    const onConnect = () => {
+      const code = localStorage.getItem("lastCode");
+      const name = localStorage.getItem("name") ?? "";
+      if (code) send("join", { code, name }).then((r) => !r.ok && localStorage.removeItem("lastCode"));
+    };
+    socket.on("state", onState);
+    socket.on("connect", onConnect);
+    if (socket.connected) onConnect();
+    return () => {
+      socket.off("state", onState);
+      socket.off("connect", onConnect);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!error) return;
+    const id = setTimeout(() => setError(null), 6000);
+    return () => clearTimeout(id);
+  }, [error]);
+
+  const leave = async () => {
+    await send("leave");
+    localStorage.removeItem("lastCode");
+    setView(null);
+  };
+
+  return (
+    <ThemeProvider config={view?.config ?? draft}>
+      <div className="app">
+        {error && (
+          <div className="toast" role="alert" onClick={() => setError(null)}>
+            {error}
+          </div>
+        )}
+        {!view && <Home onError={setError} config={draft} setConfig={setDraft} />}
+        {view?.phase === "lobby" && <Lobby view={view} onError={setError} onLeave={leave} />}
+        {view && view.phase !== "lobby" && <Board view={view} onError={setError} onLeave={leave} />}
+      </div>
+    </ThemeProvider>
+  );
+}
+
+interface HomeProps {
+  onError: (e: string) => void;
+  config: GameConfig | null;
+  setConfig: (c: GameConfig) => void;
+}
+
+function Home({ onError, config, setConfig }: HomeProps) {
+  const { t } = useTheme();
+  const [name, setName] = useState(localStorage.getItem("name") ?? "");
+  const [code, setCode] = useState("");
+
+  const remember = (c?: string) => {
+    localStorage.setItem("name", name);
+    if (c) localStorage.setItem("lastCode", c);
+  };
+
+  const accept = (parsed: unknown) => {
+    const errors = validateConfig(parsed);
+    if (errors.length) return onError(errors.join("\n"));
+    setConfig(parsed as GameConfig);
+  };
+
+  const loadFile = async (file: File) => {
+    try {
+      accept(JSON.parse(await file.text()));
+    } catch {
+      onError("JSON ?");
+    }
+  };
+
+  const loadExample = async () => {
+    const res = await fetch("/examples/chalet-maudit.json");
+    accept(await res.json());
+  };
+
+  const create = async () => {
+    if (!config) return;
+    const r = await send("create", { config, name });
+    if (!r.ok) return onError(r.error);
+    remember(r.code);
+  };
+
+  const join = async () => {
+    const r = await send("join", { code, name });
+    if (!r.ok) return onError(r.error);
+    remember(r.code);
+  };
+
+  return (
+    <div className="home">
+      <div>
+        <h1>{config?.name ?? t("homeTitle")}</h1>
+        <p className="muted">{config?.description ?? t("homeSubtitle")}</p>
+      </div>
+      <label className="col" style={{ maxWidth: 320, gap: 6 }}>
+        <span className="label">{t("nickname")}</span>
+        <input className="field" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="home-cards">
+        <section className="panel">
+          <h3>{t("createRoom")}</h3>
+          <p className="muted small" style={{ margin: 0 }}>{t("createRoomHelp")}</p>
+          <label className="dropzone">
+            <input type="file" hidden accept=".json,application/json" onChange={(e) => e.target.files?.[0] && loadFile(e.target.files[0])} />
+            {config ? <span className="ok">{t("configReady", { name: config.name })}</span> : <span className="muted">.json</span>}
+          </label>
+          <button className="btn btn--link" onClick={loadExample}>{t("useExample")}</button>
+          <button className="btn btn--primary" onClick={create} disabled={!config || !name.trim()}>{t("create")}</button>
+        </section>
+        <section className="panel">
+          <h3>{t("joinRoom")}</h3>
+          <p className="muted small" style={{ margin: 0 }}>{t("joinRoomHelp")}</p>
+          <input className="field field--code" value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="····" />
+          <button className="btn btn--primary" onClick={join} disabled={code.length !== 4 || !name.trim()}>{t("join")}</button>
+        </section>
+      </div>
+    </div>
+  );
+}

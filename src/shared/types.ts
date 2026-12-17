@@ -1,0 +1,282 @@
+// ---------------------------------------------------------------------------
+// Fichier de configuration d'une partie (fourni à la création du salon).
+// Le moteur est générique : tout ce qui est propre à un univers vient d'ici.
+// ---------------------------------------------------------------------------
+
+export type CampKind = "hero" | "villain" | "neutral";
+
+export type CampPowerEffect = "healFull" | "doubleAttack" | "stealItem";
+
+export interface CampConfig {
+  name: string;
+  description?: string;
+  power: { name: string; text: string; effect: CampPowerEffect };
+}
+
+export type ObjectiveEffect = "survive" | "collect" | "koOnOwnTurn";
+
+export interface ObjectiveConfig {
+  id: string;
+  name: string;
+  text: string;
+  effect: ObjectiveEffect;
+  /** Pour "collect" : nombre d'objets à posséder à la fin. */
+  count?: number;
+}
+
+export type RoomEffect =
+  | { type: "draw"; deck: string }
+  | { type: "heal"; amount: number }
+  | { type: "hurtOrHeal"; damage: number; heal: number };
+
+export interface RoomConfig {
+  id: string;
+  name: string;
+  /** Totaux de dés (d6 + d4) qui mènent ici. Le 7 est toujours « au choix ». */
+  dice: number[];
+  text: string;
+  effect: RoomEffect;
+}
+
+export interface ItemMods {
+  /** Dégâts en plus par attaque. */
+  attackBonus?: number;
+  /** Dégâts en moins par attaque subie. */
+  defense?: number;
+  /** PV max en plus (et soin immédiat du même montant). */
+  maxHp?: number;
+  /** Une attaque à 0 inflige quand même 1. */
+  missToOne?: boolean;
+}
+
+export type CampCondition = CampKind | `not-${CampKind}`;
+
+export type CardEffect =
+  | { type: "healSelf"; amount: number }
+  | { type: "damageSelf"; amount: number }
+  | { type: "healRoom"; amount: number }
+  | { type: "healTargetAndSelf"; target: number; self: number }
+  | { type: "damageWing"; amount: number }
+  | { type: "damageTarget"; amount: number; range: "any" | "wing" }
+  | { type: "risky"; amount: number; failOn: number[] }
+  | { type: "gamble"; heal: number; damage: number }
+  | { type: "stealItem" }
+  | { type: "pullToMyRoom" }
+  | { type: "item"; mods: ItemMods }
+  | {
+      type: "ragot";
+      condition: CampCondition;
+      action: "damage" | "heal" | "giveItemOrDamage";
+      amount: number;
+    };
+
+export interface CardConfig {
+  id: string;
+  name: string;
+  text: string;
+  copies?: number;
+  effect: CardEffect;
+}
+
+export interface DeckConfig {
+  id: string;
+  name: string;
+  cards: CardConfig[];
+}
+
+export type TraitEffect =
+  | { type: "none" }
+  | { type: "lateStarter" }
+  | { type: "bigEater"; bonus: number }
+  | { type: "rerollMiss" }
+  | { type: "nap"; amount: number }
+  | { type: "looter"; count: number }
+  | { type: "lostOn7" }
+  | { type: "vengeful"; amount: number }
+  | { type: "spy" };
+
+export interface CharacterConfig {
+  id: string;
+  name: string;
+  nickname?: string;
+  hp: number;
+  quote?: string;
+  /** Emoji ou URL d'image. */
+  avatar?: string;
+  color?: string;
+  trait: { name: string; text: string; effect: TraitEffect };
+}
+
+/** Une image : URL https, data:, ou balisage SVG en ligne (affiché comme masque, à la couleur du texte). */
+export type ImageRef = string;
+
+export interface ThemeColors {
+  background: string;
+  surface: string;
+  surfaceHigh: string;
+  border: string;
+  text: string;
+  textMuted: string;
+  /** Texte posé sur une couleur vive (camps, pioches, pions…). */
+  onColor: string;
+  primary: string;
+  onPrimary: string;
+  /** Joueur actif, pièce actuelle, bouton « se révéler ». */
+  accent: string;
+  damage: string;
+  heal: string;
+  /** Cadre du plateau, fond des ailes, fond des pièces, noms des ailes. */
+  board: string;
+  boardWing: string;
+  boardRoom: string;
+  boardLabel: string;
+  veil: string;
+  pieceShadow: string;
+  modalShadow: string;
+}
+
+export interface ThemeMode {
+  id: string;
+  name: string;
+  colors?: Partial<ThemeColors>;
+  camps?: Partial<Record<CampKind, string>>;
+  /** Couleur par id de pioche. */
+  decks?: Record<string, string>;
+  /** Une couleur de pion par place autour de la table (10 max). */
+  pawns?: string[];
+}
+
+export type SoundKey =
+  | "roll" | "move" | "draw" | "attack" | "damage" | "heal" | "reveal" | "ko" | "turn" | "win" | "click";
+
+export interface ThemeConfig {
+  fonts?: {
+    /** Feuille de style à charger (ex. Google Fonts), en https. */
+    stylesheet?: string;
+    title?: string;
+    text?: string;
+  };
+  /** Le premier mode est celui par défaut ; le joueur peut changer. */
+  modes?: ThemeMode[];
+  radius?: { s?: string; m?: string; l?: string };
+  logo?: ImageRef;
+  backgroundImage?: string;
+  icons?: {
+    camps?: Partial<Record<CampKind, ImageRef>>;
+    decks?: Record<string, ImageRef>;
+    actions?: Partial<Record<"roll" | "attack" | "reveal" | "secret" | "hp" | "room", ImageRef>>;
+  };
+  /**
+   * Sons (URL https ou data:audio). Sans fichier, le jeu joue un petit son synthétique.
+   * Mettre "" pour couper un son précis.
+   */
+  sounds?: Partial<Record<SoundKey, string>>;
+  /** Remplace n'importe quel texte de l'interface ou du journal (voir src/shared/texts.ts). */
+  texts?: Record<string, string>;
+}
+
+export interface GameConfig {
+  name: string;
+  theme?: ThemeConfig;
+  description?: string;
+  camps: Record<CampKind, CampConfig>;
+  objectives: ObjectiveConfig[];
+  rooms: RoomConfig[];
+  /** Noms des 3 ailes (les pièces y sont réparties au hasard à chaque partie). */
+  wings?: string[];
+  decks: DeckConfig[];
+  characters: CharacterConfig[];
+  /** Nombre de [héros, méchants, neutres] par nombre de joueurs. */
+  distribution?: Record<string, [number, number, number]>;
+}
+
+// ---------------------------------------------------------------------------
+// État envoyé aux clients (déjà filtré : chacun ne voit que ce qu'il doit voir)
+// ---------------------------------------------------------------------------
+
+export type Phase =
+  | "lobby"
+  | "move"
+  | "chooseRoom"
+  | "room"
+  | "cardTarget"
+  | "attack"
+  | "over";
+
+export interface CardView {
+  deck: string;
+  id: string;
+  name: string;
+  text: string;
+}
+
+export interface PlayerView {
+  id: string;
+  name: string;
+  characterId: string | null;
+  connected: boolean;
+  isHost: boolean;
+  hp: number;
+  maxHp: number;
+  room: string | null;
+  ko: boolean;
+  revealed: boolean;
+  /** Visible si révélé, KO, soi-même, ou espionné. */
+  camp: CampKind | null;
+  objectiveId: string | null;
+  items: CardView[];
+  campPowerUsed: boolean;
+  hasPlayed: boolean;
+}
+
+export interface LogEntry {
+  t: number;
+  text: string;
+  private?: boolean;
+}
+
+export type GameEvent = { seq: number } & (
+  | { kind: "roll"; player: string; d6: number; d4: number }
+  | { kind: "move"; player: string; room: string }
+  | { kind: "draw"; player: string; deck: string; card: CardView | null }
+  | { kind: "damage"; player: string; amount: number }
+  | { kind: "heal"; player: string; amount: number }
+  | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
+  | { kind: "reveal"; player: string; camp: CampKind }
+  | { kind: "ko"; player: string; camp: CampKind }
+  | { kind: "turn"; player: string }
+  | { kind: "win"; camp: CampKind; winners: string[] }
+);
+
+export interface GameView {
+  events: GameEvent[];
+  code: string;
+  config: GameConfig;
+  phase: Phase;
+  you: string;
+  players: PlayerView[];
+  order: string[];
+  current: string | null;
+  wings: string[][];
+  lastRoll: { d6: number; d4: number } | null;
+  pendingCard: (CardView & { targets: string[] }) | null;
+  doubleAttack: boolean;
+  spyUsed: boolean;
+  winners: string[] | null;
+  winText: string | null;
+  log: LogEntry[];
+  deckCounts: Record<string, number>;
+}
+
+export type Action =
+  | { type: "roll" }
+  | { type: "nap" }
+  | { type: "chooseRoom"; room: string }
+  | { type: "useRoom"; mode?: "hurt" | "heal"; target?: string }
+  | { type: "skipRoom" }
+  | { type: "cardTarget"; target: string }
+  | { type: "attack"; target: string }
+  | { type: "endTurn" }
+  | { type: "reveal" }
+  | { type: "campPower"; target?: string }
+  | { type: "spy"; target: string };

@@ -1,3 +1,82 @@
 # Fakefolk
 
-Jeu de rôles cachés en ligne entre amis, dans l’univers de votre choix.
+Jeu de plateau en ligne, de 4 à 10 joueurs, à rôles cachés. Le moteur est **générique** : l'univers, les
+lieux, les cartes et les personnages viennent d'un fichier JSON chargé par l'hôte à la création du salon.
+Rien de propre à votre groupe n'a besoin d'être dans ce dépôt.
+
+## Lancer en local
+
+```bash
+npm install
+npm run dev        # serveur sur :3001 + interface Vite sur :5173
+npm test           # moteur de jeu + parties simulées
+```
+
+## Production
+
+```bash
+npm install
+npm run build
+PORT=3000 npm start   # sert l'interface et le serveur de jeu sur le même port
+```
+
+Ou avec Docker : `docker build -t fakefolk . && docker run -p 3000:3000 fakefolk`.
+Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les efface).
+
+## Comment on joue
+
+1. L'hôte ouvre le site, choisit un pseudo, charge son fichier de configuration et crée le salon.
+2. Il partage le code à 4 lettres. Chacun rejoint et choisit un personnage.
+3. Chaque joueur reçoit en secret un camp (héros, méchants, neutres). À son tour : lancer les dés
+   (d6 + d4) pour changer de pièce, utiliser la pièce, puis attaquer quelqu'un de la même aile.
+4. Recharger la page ou perdre la connexion n'est pas grave : on revient dans la partie automatiquement.
+
+## Fichier de configuration
+
+Exemple complet : [`examples/chalet-maudit.json`](examples/chalet-maudit.json) (aussi proposé sur
+l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
+[`src/shared/types.ts`](src/shared/types.ts) (`GameConfig`). En résumé :
+
+| Clé | Contenu |
+| --- | --- |
+| `name`, `description` | Titre et accroche de l'univers |
+| `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`healFull`, `doubleAttack`, `stealItem`) |
+| `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
+| `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal` |
+| `wings` | Noms des 3 ailes (les pièces y sont réparties au hasard à chaque partie) |
+| `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
+| `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `trait` |
+| `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
+
+Effets de cartes : `healSelf`, `damageSelf`, `healRoom`, `healTargetAndSelf`, `damageWing`,
+`damageTarget` (`range`: `any` ou `wing`), `risky`, `gamble`, `stealItem`, `pullToMyRoom`,
+`item` (`mods`: `attackBonus`, `defense`, `maxHp`, `missToOne`) et `ragot` (carte donnée en secret :
+`condition` = `hero`, `villain`, `neutral` ou `not-…` ; `action` = `damage`, `heal`, `giveItemOrDamage`).
+
+Traits de personnage : `none`, `lateStarter`, `bigEater`, `rerollMiss`, `nap`, `looter`, `lostOn7`,
+`vengeful`, `spy`. Le texte affiché est libre ; l'effet est choisi dans cette liste.
+Un nouvel effet = quelques lignes dans `src/server/engine.ts`.
+
+Le fichier est vérifié au chargement : en cas d'erreur, la liste des problèmes s'affiche.
+
+## Sécurité du secret
+
+Le camp de chaque joueur reste sur le serveur. Chaque navigateur reçoit une vue filtrée : son propre camp,
+les camps révélés, et rien d'autre. Ouvrir la console ne permet pas de tricher.
+
+## Thème (`theme`, facultatif)
+
+Tout l'habillage vient aussi du fichier de configuration ; sans `theme`, un thème neutre s'applique.
+
+| Clé | Contenu |
+| --- | --- |
+| `modes` | Un ou plusieurs jeux de couleurs (ex. Nuit et Neige), au choix du joueur : `colors` (fond, surfaces, texte, accent, plateau…), `camps`, `decks` (couleur par pioche), `pawns` (8 couleurs de pions) |
+| `fonts` | `stylesheet` (https, ex. Google Fonts), `title`, `text` |
+| `radius` | `s`, `m`, `l` |
+| `icons` | `camps`, `decks`, `actions` : SVG en ligne (colorié comme le texte) ou URL https |
+| `sounds` | `roll`, `move`, `draw`, `attack`, `damage`, `heal`, `reveal`, `ko`, `turn`, `win`, `click` : URL https ou `data:audio`. Sans fichier, un son synthétique est joué ; `""` coupe un son |
+| `texts` | Remplace n'importe quel texte de l'interface ou du journal (clés dans [`src/shared/texts.ts`](src/shared/texts.ts)) |
+| `logo`, `backgroundImage` | Images en https |
+
+Les animations (dés 3D, pioche, coups, révélation, victoire) suivent les couleurs du thème et se coupent
+quand le système demande de réduire les animations. Les dés sont toujours tirés par le serveur.

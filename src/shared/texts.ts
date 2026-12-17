@@ -1,0 +1,143 @@
+// Tous les textes affichés par le jeu (interface et journal). Un thème peut remplacer
+// n'importe quelle clé via `theme.texts`. Les {variables} sont remplacées à l'affichage.
+export const DEFAULT_TEXTS = {
+  // Unités
+  hp: "PV",
+  damageUnit: "dégât(s)",
+
+  // Accueil
+  homeTitle: "Fakefolk",
+  homeSubtitle: "Un jeu de rôles cachés en ligne, de 4 à 10 joueurs. Toi et tes amis, dans l’univers de votre choix.",
+  nickname: "Ton pseudo",
+  createRoom: "Créer un salon",
+  createRoomHelp: "Charge le fichier de configuration de ton univers.",
+  useExample: "ou utiliser l'exemple",
+  create: "Créer",
+  joinRoom: "Rejoindre",
+  joinRoomHelp: "Entre le code donné par l'hôte.",
+  join: "Rejoindre",
+  configReady: "Prêt : {name}",
+
+  // Salon
+  roomCode: "Code du salon",
+  leave: "Quitter",
+  players: "Joueurs",
+  host: "hôte",
+  pickingCharacter: "choisit son personnage…",
+  startGame: "Lancer la partie",
+  needPlayers: "Il faut {min} joueurs avec un personnage",
+  waitingHost: "En attente du lancement par l'hôte.",
+  pickCharacter: "Choisis ton personnage",
+  itsYou: "C'est toi",
+  takenBy: "Pris par {name}",
+
+  // Partie
+  yourTurn: "À toi de jouer",
+  turnOf: "Au tour de {name}",
+  sevenAnywhere: "7 · au choix",
+  yourCampCard: "Ta carte camp",
+  secret: "Secret",
+  holdToSee: "Maintiens appuyé pour la voir",
+  revealed: "révélée",
+  objective: "Objectif",
+  power: "Pouvoir",
+  used: "utilisé",
+  stepMove: "Ton tour · étape 1 sur 3",
+  stepRoom: "Ton tour · étape 2 sur 3",
+  stepAttack: "Ton tour · étape 3 sur 3",
+  roll: "Lancer les dés",
+  chooseRoom: "Tu as fait 7 : choisis où aller.",
+  useRoom: "Utiliser la pièce",
+  doNothing: "Ne rien faire",
+  hurtTarget: "{amount} dégâts à {name}",
+  healMe: "Me soigner de {amount} {hp}",
+  chooseTarget: "Choisis la cible :",
+  attackQuestion: "Attaquer quelqu'un dans ton aile ?",
+  doubled: "Dégâts doublés !",
+  attack: "Attaquer {name}",
+  nobodyInRange: "Personne à portée.",
+  endTurn: "Finir le tour",
+  reveal: "Me révéler",
+  confirmReveal: "Révéler ton camp à tout le monde ?",
+  usePower: "Pouvoir : {name}",
+  steal: "Voler {name}",
+  spyOn: "Espionner {name}",
+  napButton: "{trait} (+{amount} {hp}, fin du tour)",
+  lastRoll: "Derniers dés",
+  log: "Journal",
+  notInRoom: "pas encore entré(e)",
+  disconnected: "déconnecté",
+  winners: "Gagnants",
+  ko: "KO",
+  theme: "Thème",
+  soundOn: "Son : oui",
+  soundOff: "Son : non",
+
+  // Journal (côté serveur)
+  logJoin: "{name} entre dans le salon.",
+  logStart: "La partie commence !",
+  logYourCamp: "Ton camp secret : {camp}.",
+  logYourObjective: "Ton objectif : {name} — {text}",
+  logTurn: "C'est à {name} de jouer.",
+  logNap: "{name} fait la sieste et récupère {amount} {hp}.",
+  logSevenLost: "{name} fait 7 mais se perd en route…",
+  logSevenChoose: "{name} fait 7 et choisit sa destination.",
+  logMove: "{name} fait {sum} et va dans : {room}.",
+  logMoveNoRoll: "{name} va dans : {room}.",
+  logRoomHeal: "{name} profite de : {room} (+{amount} {hp}).",
+  logRoomHurt: "{name} inflige {amount} dégâts à {target} ({room}).",
+  logEmptyDeck: "La pioche {deck} est vide.",
+  logDrawSecret: "{name} pioche une carte {deck}.",
+  logYourCard: "Ta carte {deck} : {card} — {text}",
+  logDraw: "{name} pioche {card} : {text}",
+  logNoTarget: "Personne à cibler, la carte est défaussée.",
+  logKeepItem: "{name} garde l'objet {card}.",
+  logHealed: "{name} est soigné(e) de {amount} {hp}.",
+  logAim: "{name} vise {target}.",
+  logRiskyFail: "Dé : {roll}. Ça lui revient dans la figure !",
+  logRiskyOk: "Dé : {roll}. {target} prend {amount} dégâts.",
+  logGambleOk: "Dé : {roll}. Bonne pioche !",
+  logGambleKo: "Dé : {roll}. Aïe.",
+  logPulled: "{name} est attiré(e) dans : {room}.",
+  logRagotSent: "{name} glisse une carte {deck} à {target}.",
+  logRagotReceived: "Carte reçue de {name} : {card} — {text}",
+  logRagotNothing: "{name} n'est pas concerné(e).",
+  logRagotHeal: "{name} récupère {amount} {hp}.",
+  logRagotGive: "{target} donne {card} à {name}.",
+  logRagotDamage: "{name} perd {amount} {hp}.",
+  logSteal: "{name} chipe {card} à {target}.",
+  logRerollMiss: "{name} rate… et conteste avec mauvaise foi. Relance !",
+  logQuote: "{name} : « {quote} »",
+  logMiss: "{name} attaque {target} et rate ({d6} et {d4}).",
+  logAttack: "{name} attaque {target} : {amount} {damageUnit} ({d6} et {d4}).",
+  logVengeful: "{target} est rancunier(ère) : {name} perd {amount} {hp}.",
+  logReveal: "{name} se révèle : {camp} !",
+  logPower: "{name} utilise {power}.",
+  logPowerHeal: "{name} utilise {power} et revient à {amount} {hp}.",
+  logPowerDouble: "{name} utilise {power} : sa prochaine attaque ce tour fera double dégâts.",
+  logSpy: "{name} espionne {target}…",
+  logSpyResult: "{target} est : {camp}.",
+  logKo: "{name} est KO ! C'était : {camp}.",
+  logLoot: "{name} récupère {card}.",
+  logWin: "Victoire : {camp} !",
+  logWinners: "Gagnants : {names}.",
+};
+
+export type TextKey = keyof typeof DEFAULT_TEXTS;
+
+export function makeT(overrides?: Partial<Record<string, string>>) {
+  const get = (k: string) => {
+    const o = overrides?.[k];
+    return typeof o === "string" ? o : DEFAULT_TEXTS[k as TextKey];
+  };
+  return (key: TextKey, vars: Record<string, string | number> = {}) => {
+    const tpl = get(key);
+    return tpl.replace(/\{(\w+)\}/g, (_, k) =>
+      k in vars
+        ? String(vars[k])
+        : k in DEFAULT_TEXTS
+          ? get(k)
+          : `{${k}}`,
+    );
+  };
+}
