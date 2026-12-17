@@ -249,6 +249,40 @@ export type GameEvent = { seq: number } & (
   | { kind: "win"; camp: CampKind; winners: string[] }
 );
 
+/** Compteurs d'un joueur pour l'écran de fin. */
+export interface PlayerStats {
+  turns: number;
+  moves: number;
+  sevens: number;
+  cardsDrawn: number;
+  attacks: number;
+  misses: number;
+  damageDealt: number;
+  damageTaken: number;
+  biggestHit: number;
+  healed: number;
+  kos: number;
+  itemsGained: number;
+}
+
+export type AwardId =
+  | "bruiser" | "punchingBag" | "bigHit" | "hunter" | "survivor"
+  | "unlucky" | "tourist" | "reader" | "hoarder";
+
+export interface Award {
+  id: AwardId;
+  /** Joueurs à égalité pour ce titre. */
+  players: string[];
+  value: number;
+}
+
+export interface GameStats {
+  durationMs: number;
+  turns: number;
+  players: Record<string, PlayerStats>;
+  awards: Award[];
+}
+
 export interface GameView {
   events: GameEvent[];
   code: string;
@@ -268,6 +302,8 @@ export interface GameView {
   spyUsed: boolean;
   winners: string[] | null;
   winText: string | null;
+  /** Statistiques de la partie, seulement une fois terminée (elles trahiraient les camps avant). */
+  stats: GameStats | null;
   /** Joueurs déconnectés qu'on attend : la partie est en pause tant que la liste n'est pas vide. */
   waitingFor: string[];
   log: LogEntry[];
