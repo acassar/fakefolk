@@ -352,7 +352,7 @@ function CampFace({ camp, view }: { camp: CampKind; view: GameView }) {
     <div className="camp-card" style={{ background: campColor(camp) }}>
       <Icon src={icon("camps", camp)} size={64} />
       <h4>{c.name}</h4>
-      {c.description && <p>{c.description}</p>}
+      {c.description && <p>{c.description.replaceAll("{kos}", String(view.villainKoGoal))}</p>}
     </div>
   );
 }

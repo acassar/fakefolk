@@ -10,6 +10,14 @@ export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "10": [4, 4, 2],
 };
 
+/**
+ * Les méchants gagnent aussi quand ce nombre de personnages hors de leur camp sont KO.
+ * Si la valeur atteint le nombre de non-méchants, il faut en fait éliminer tous les héros.
+ */
+export const DEFAULT_VILLAIN_KO_GOAL: Record<string, number> = {
+  "4": 3, "5": 3, "6": 3, "7": 3, "8": 3, "9": 4, "10": 4,
+};
+
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 10;
 
@@ -57,8 +65,10 @@ export function validateConfig(raw: unknown): string[] {
   for (const k of CAMPS) {
     const camp = c.camps?.[k];
     if (!camp?.name) errors.push(`Camp « ${k} » manquant ou sans nom.`);
-    else if (!["healFull", "doubleAttack", "stealItem"].includes(camp.power?.effect))
+    else if (!["healFull", "heal", "doubleAttack", "stealItem"].includes(camp.power?.effect))
       errors.push(`Pouvoir du camp « ${k} » invalide.`);
+    else if (camp.power.effect === "heal" && !posInt(camp.power.amount))
+      errors.push(`Pouvoir du camp « ${k} » : « amount » doit être un entier positif.`);
   }
 
   if (!Array.isArray(c.rooms) || c.rooms.length !== 6) {

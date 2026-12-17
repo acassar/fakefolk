@@ -2,7 +2,7 @@ import type {
   Action, Award, AwardId, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
   GameSettings, GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
 } from "../shared/types";
-import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 import { randomBytes } from "node:crypto";
 
@@ -756,11 +756,10 @@ export class Game {
       me.campPowerUsed = true;
       this.say(this.t("logPower", { name: this.label(me), power: power.name }));
       this.steal(me, t);
-    } else if (power.effect === "healFull") {
+    } else if (power.effect === "healFull" || power.effect === "heal") {
       me.campPowerUsed = true;
-      me.stats.healed += me.maxHp - me.hp;
-      me.hp = me.maxHp;
-      this.say(this.t("logPowerHeal", { name: this.label(me), power: power.name, amount: me.maxHp }));
+      this.heal(me, power.effect === "heal" ? power.amount ?? 0 : me.maxHp);
+      this.say(this.t("logPowerHeal", { name: this.label(me), power: power.name, amount: me.hp }));
     } else {
       if (this.phase !== "move" && this.phase !== "room" && this.phase !== "attack")
         throw new GameError("Pas maintenant.");
@@ -825,17 +824,23 @@ export class Game {
     this.checkWin();
   }
 
+  /** Nombre de KO hors méchants qui fait gagner les méchants, pour la partie en cours. */
+  get villainKoGoal(): number {
+    const n = String(this.players.length);
+    return this.config.villainKoGoal?.[n] ?? DEFAULT_VILLAIN_KO_GOAL[n] ?? 3;
+  }
+
   private checkWin() {
     const all = (k: CampKind) => this.players.filter((x) => x.camp === k);
     const heroes = all("hero");
     const villains = all("villain");
     const heroesDead = heroes.length > 0 && heroes.every((x) => x.ko);
     const villainsDead = villains.length > 0 && villains.every((x) => x.ko);
-    // Les méchants gagnent aussi quand 3 personnages hors de leur camp sont KO.
+    // Les méchants gagnent aussi quand assez de personnages hors de leur camp sont KO.
     const koCount = this.players.filter((x) => x.ko && x.camp !== "villain").length;
     let camp: CampKind | null = null;
     if (villainsDead) camp = "hero";
-    else if (heroesDead || koCount >= 3) camp = "villain";
+    else if (heroesDead || koCount >= this.villainKoGoal) camp = "villain";
     if (!camp) return;
 
     const winners = all(camp).map((x) => x.id);
@@ -936,6 +941,7 @@ export class Game {
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,
       settings: this.settings,
+      villainKoGoal: this.villainKoGoal,
       turnRemainingMs: this.turnRemainingMs,
       events: this.events
         .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))

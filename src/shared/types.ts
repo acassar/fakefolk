@@ -5,12 +5,13 @@
 
 export type CampKind = "hero" | "villain" | "neutral";
 
-export type CampPowerEffect = "healFull" | "doubleAttack" | "stealItem";
+export type CampPowerEffect = "healFull" | "heal" | "doubleAttack" | "stealItem";
 
 export interface CampConfig {
   name: string;
   description?: string;
-  power: { name: string; text: string; effect: CampPowerEffect };
+  /** "heal" soigne `amount` PV ; "healFull" remet aux PV max. */
+  power: { name: string; text: string; effect: CampPowerEffect; amount?: number };
 }
 
 export type ObjectiveEffect = "survive" | "collect" | "koOnOwnTurn";
@@ -188,6 +189,8 @@ export interface GameConfig {
   characters: CharacterConfig[];
   /** Nombre de [héros, méchants, neutres] par nombre de joueurs. */
   distribution?: Record<string, [number, number, number]>;
+  /** Nombre de personnages hors des méchants à mettre KO pour leur victoire, par nombre de joueurs. */
+  villainKoGoal?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -308,6 +311,8 @@ export interface GameView {
   winners: string[] | null;
   winText: string | null;
   settings: GameSettings;
+  /** KO hors méchants qui font gagner les méchants (dépend du nombre de joueurs). */
+  villainKoGoal: number;
   /** Temps restant pour le tour en cours (ms), null sans limite ou hors partie. */
   turnRemainingMs: number | null;
   /** Statistiques de la partie, seulement une fois terminée (elles trahiraient les camps avant). */

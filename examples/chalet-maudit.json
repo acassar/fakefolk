@@ -7,13 +7,14 @@
       "description": "Gagnent quand tous les Possédés sont KO.",
       "power": {
         "name": "Toast de minuit",
-        "text": "Une fois révélé : reviens à tes PV max.",
-        "effect": "healFull"
+        "text": "Une fois révélé : regagne 4 PV.",
+        "effect": "heal",
+        "amount": 4
       }
     },
     "villain": {
       "name": "Les Possédés",
-      "description": "Gagnent quand tous les Fêtards sont KO, ou quand 3 personnages sont KO.",
+      "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO.",
       "power": {
         "name": "Regard vide",
         "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
@@ -40,9 +41,9 @@
     {
       "id": "collect",
       "name": "Collectionneur",
-      "text": "Posséder au moins 4 objets à la fin de la partie.",
+      "text": "Posséder au moins 3 objets à la fin de la partie.",
       "effect": "collect",
-      "count": 4
+      "count": 3
     },
     {
       "id": "firstblood",
