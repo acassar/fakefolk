@@ -515,3 +515,32 @@ describe("secrets", () => {
     }
   });
 });
+
+describe("équilibre", () => {
+  it("les méchants gagnent à 3 KO hors de leur camp, 4 à partir de 9 joueurs", () => {
+    expect(setup(8).villainKoGoal).toBe(3);
+    expect(setup(9).villainKoGoal).toBe(4);
+    expect(setup(10).view("player-0").villainKoGoal).toBe(4);
+    const custom = new Game("TEST", { ...config, villainKoGoal: { "5": 2 } }, seeded(1));
+    for (let i = 0; i < 5; i++) custom.join(`p${i}`, `J${i}`);
+    expect(custom.villainKoGoal).toBe(2);
+  });
+
+  it("le pouvoir « heal » soigne du montant prévu, sans dépasser le max", () => {
+    const g = setup(4, 5);
+    const hero = g.players.find((p) => p.camp === "hero")!;
+    hero.hp = hero.maxHp - 6;
+    hero.revealed = true;
+    g.order = [hero.id, ...g.order.filter((id) => id !== hero.id)];
+    g.currentIdx = 0;
+    g.act(hero.id, { type: "campPower" });
+    expect(hero.hp).toBe(hero.maxHp - 6 + config.camps.hero.power.amount!);
+    expect(() => g.act(hero.id, { type: "campPower" })).toThrow(GameError);
+  });
+
+  it("refuse un pouvoir « heal » sans montant", () => {
+    const bad = { ...config, camps: { ...config.camps, hero: { ...config.camps.hero, power: { ...config.camps.hero.power, amount: undefined } } } };
+    expect(validateConfig(bad).join()).toMatch(/amount/);
+    expect(validateConfig({ ...config, villainKoGoal: { "6": 0 } }).join()).toMatch(/villainKoGoal/);
+  });
+});

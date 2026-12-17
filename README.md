@@ -37,6 +37,15 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
    et un tableau de chiffres par joueur. Ces chiffres restent cachés pendant la partie, ils trahiraient les camps.
    Les noms des titres se changent dans `theme.texts` (clés `award_…`).
 
+## Équilibre
+
+`npm run simulate -- mon-theme.json` fait jouer des milliers de parties entre robots, de 4 à 10 joueurs,
+et affiche le taux de victoire de chaque camp, celui de chaque objectif neutre et la durée en tours.
+Utile pour régler les PV des personnages ou les cartes d'un nouveau thème. Les robots sont simples :
+c'est une tendance, pas une vérité. Avec l'exemple, on obtient environ 40 à 65 % pour les héros selon
+la taille de table, un neutre sur quatre gagnant, et 55 à 75 tours par partie (soit 30 à 45 min à
+environ 30 s par tour).
+
 ## Fichier de configuration
 
 Exemple complet : [`examples/chalet-maudit.json`](examples/chalet-maudit.json) (aussi proposé sur
@@ -46,13 +55,14 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | Clé | Contenu |
 | --- | --- |
 | `name`, `description` | Titre et accroche de l'univers |
-| `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`healFull`, `doubleAttack`, `stealItem`) |
+| `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`heal` + `amount`, `healFull`, `doubleAttack`, `stealItem`). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
 | `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
 | `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal` |
 | `wings` | Noms des 3 ailes (les pièces y sont réparties au hasard à chaque partie) |
 | `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
 | `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `trait` |
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
+| `villainKoGoal` | Facultatif : `{ "9": 4, … }`, nombre de personnages hors méchants à mettre KO pour que les méchants gagnent (par défaut 3, et 4 à partir de 9 joueurs) |
 
 Effets de cartes : `healSelf`, `damageSelf`, `healRoom`, `healTargetAndSelf`, `damageWing`,
 `damageTarget` (`range`: `any` ou `wing`), `risky`, `gamble`, `stealItem`, `pullToMyRoom`,
