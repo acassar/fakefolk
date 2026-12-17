@@ -164,10 +164,13 @@ export class Game {
     const pl = this.players.find((x) => x.id === id);
     if (!pl) return;
     pl.connected = connected;
-    if (this.phase === "lobby" && !connected) {
-      this.players = this.players.filter((x) => x.id !== id);
-      if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
-    }
+  }
+
+  /** Départ volontaire : dans le salon, la place est libérée ; en partie, le joueur reste (déconnecté). */
+  leave(id: string) {
+    if (this.phase !== "lobby") return this.setConnected(id, false);
+    this.players = this.players.filter((x) => x.id !== id);
+    if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
   }
 
   pickCharacter(id: string, characterId: string) {
@@ -251,8 +254,8 @@ export class Game {
   private dispatch(me: Player, a: Action) {
     switch (a.type) {
       case "reveal": return this.reveal(me);
-      case "campPower": return this.campPower(me, a.target);
-      case "spy": return this.spy(me, a.target);
+      case "campPower": this.notWhileTargeting(); return this.campPower(me, a.target);
+      case "spy": this.notWhileTargeting(); return this.spy(me, a.target);
       case "roll": this.need("move"); return this.roll(me);
       case "nap": {
         this.need("move");
@@ -277,6 +280,10 @@ export class Game {
           throw new GameError("Tu ne peux pas finir ton tour maintenant.");
         return this.endTurn();
     }
+  }
+
+  private notWhileTargeting() {
+    if (this.phase === "cardTarget") throw new GameError("Choisis d'abord la cible de ta carte.");
   }
 
   private need(phase: Phase) {
@@ -484,7 +491,7 @@ export class Game {
       this.heal(t, e.amount);
       this.say(this.t("logRagotHeal", { name: this.label(t), amount: e.amount }));
     } else if (e.action === "giveItemOrDamage" && t.items.length) {
-      const it = t.items.splice(Math.floor(this.rng() * t.items.length), 1)[0];
+      const it = this.takeItem(t, Math.floor(this.rng() * t.items.length));
       this.giveItem(me, it);
       this.say(this.t("logRagotGive", { target: this.label(t), card: it.name, name: this.label(me) }));
     } else {
@@ -631,9 +638,12 @@ export class Game {
 
   private checkWin() {
     const all = (k: CampKind) => this.players.filter((x) => x.camp === k);
-    const heroesDead = all("hero").every((x) => x.ko);
-    const villainsDead = all("villain").every((x) => x.ko);
-    const koCount = this.players.filter((x) => x.ko).length;
+    const heroes = all("hero");
+    const villains = all("villain");
+    const heroesDead = heroes.length > 0 && heroes.every((x) => x.ko);
+    const villainsDead = villains.length > 0 && villains.every((x) => x.ko);
+    // Les méchants gagnent aussi quand 3 personnages hors de leur camp sont KO.
+    const koCount = this.players.filter((x) => x.ko && x.camp !== "villain").length;
     let camp: CampKind | null = null;
     if (villainsDead) camp = "hero";
     else if (heroesDead || koCount >= 3) camp = "villain";

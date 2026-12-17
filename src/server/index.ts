@@ -1,6 +1,6 @@
 import express from "express";
 import { createServer } from "node:http";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server, type Socket } from "socket.io";
@@ -21,7 +21,15 @@ if (process.env.NODE_ENV === "production") {
   app.get(/^(?!\/socket\.io).*/, (_req, res) => res.sendFile(path.join(root, "dist/index.html")));
 }
 
-const games = new Map<string, { game: Game; touched: number }>();
+interface Room {
+  game: Game;
+  touched: number;
+  /** Jeton secret du navigateur -> identifiant public du joueur (le seul visible des autres). */
+  ids: Map<string, string>;
+}
+const games = new Map<string, Room>();
+const MAX_ROOMS = 200;
+const MAX_CREATES_PER_SOCKET = 5;
 
 function newCode() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -62,19 +70,34 @@ function gameOf(socket: Socket): Game {
 }
 
 io.on("connection", (socket) => {
-  const playerId = String(socket.handshake.auth?.playerId ?? "").slice(0, 64);
-  if (!/^[\w-]{8,64}$/.test(playerId)) return socket.disconnect(true);
-  socket.data.playerId = playerId;
+  // Le jeton reste secret : les autres joueurs ne voient qu'un identifiant public tiré au hasard.
+  const token = String(socket.handshake.auth?.token ?? "").slice(0, 64);
+  if (!/^[\w-]{16,64}$/.test(token)) return socket.disconnect(true);
+  let creates = 0;
+  const me = () => {
+    const id = socket.data.playerId as string | undefined;
+    if (!id) throw new GameError("Rejoins d'abord un salon.");
+    return id;
+  };
+  const enter = (room: Room) => {
+    let id = room.ids.get(token);
+    if (!id) room.ids.set(token, (id = randomUUID()));
+    socket.data.code = room.game.code;
+    socket.data.playerId = id;
+    return id;
+  };
 
   socket.on("create", (msg: { config: GameConfig; name: string }, ack: Ack) =>
     handle(socket, ack, () => {
       const errors = validateConfig(msg?.config);
       if (errors.length) throw new GameError("Fichier de configuration invalide :\n" + errors.join("\n"));
+      if (games.size >= MAX_ROOMS) throw new GameError("Trop de salons ouverts, réessaie plus tard.");
+      if (++creates > MAX_CREATES_PER_SOCKET) throw new GameError("Trop de salons créés d'un coup.");
       const code = newCode();
       const game = new Game(code, msg.config);
-      games.set(code, { game, touched: Date.now() });
-      game.join(playerId, String(msg.name ?? ""));
-      socket.data.code = code;
+      const room: Room = { game, touched: Date.now(), ids: new Map() };
+      games.set(code, room);
+      game.join(enter(room), String(msg.name ?? ""));
       return game;
     }),
   );
@@ -84,8 +107,12 @@ io.on("connection", (socket) => {
       const code = String(msg?.code ?? "").toUpperCase().trim();
       const entry = games.get(code);
       if (!entry) throw new GameError("Aucun salon avec ce code.");
-      entry.game.join(playerId, String(msg.name ?? ""));
+      const known = entry.ids.get(token);
+      const id = known ?? randomUUID();
+      entry.game.join(id, String(msg.name ?? ""));
+      if (!known) entry.ids.set(token, id);
       socket.data.code = code;
+      socket.data.playerId = id;
       return entry.game;
     }),
   );
@@ -93,7 +120,7 @@ io.on("connection", (socket) => {
   socket.on("pick", (characterId: string, ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
-      g.pickCharacter(playerId, String(characterId));
+      g.pickCharacter(me(), String(characterId));
       return g;
     }),
   );
@@ -101,7 +128,7 @@ io.on("connection", (socket) => {
   socket.on("start", (ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
-      g.start(playerId);
+      g.start(me());
       return g;
     }),
   );
@@ -109,25 +136,29 @@ io.on("connection", (socket) => {
   socket.on("act", (action: Action, ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
-      g.act(playerId, action);
+      g.act(me(), action);
       return g;
     }),
   );
 
   socket.on("leave", (ack: Ack) =>
     handle(socket, ack, () => {
-      const g = games.get(socket.data.code)?.game;
+      const room = games.get(socket.data.code);
+      const id = socket.data.playerId as string | undefined;
       socket.data.code = undefined;
-      if (g) {
-        g.setConnected(playerId, false);
-        return g;
+      socket.data.playerId = undefined;
+      if (room && id) {
+        room.game.leave(id);
+        if (room.game.phase === "lobby") room.ids.delete(token);
+        return room.game;
       }
     }),
   );
 
   socket.on("disconnect", () => {
     const g = games.get(socket.data.code)?.game;
-    if (!g) return;
+    const playerId = socket.data.playerId as string | undefined;
+    if (!g || !playerId) return;
     const stillHere = [...io.of("/").sockets.values()].some(
       (s) => s.id !== socket.id && s.data.playerId === playerId && s.data.code === g.code,
     );
@@ -138,10 +169,13 @@ io.on("connection", (socket) => {
   });
 });
 
-// Ménage : salons inactifs depuis 12 h.
+// Ménage : salons vides depuis 30 min, ou inactifs depuis 12 h.
 setInterval(() => {
-  const limit = Date.now() - 12 * 3600_000;
-  for (const [code, e] of games) if (e.touched < limit) games.delete(code);
-}, 3600_000).unref();
+  const now = Date.now();
+  for (const [code, e] of games) {
+    const empty = !e.game.players.some((p) => p.connected);
+    if ((empty && e.touched < now - 30 * 60_000) || e.touched < now - 12 * 3600_000) games.delete(code);
+  }
+}, 5 * 60_000).unref();
 
 http.listen(PORT, () => console.log(`Serveur de jeu sur http://localhost:${PORT}`));

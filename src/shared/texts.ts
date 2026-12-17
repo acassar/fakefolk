@@ -126,13 +126,17 @@ export const DEFAULT_TEXTS = {
 export type TextKey = keyof typeof DEFAULT_TEXTS;
 
 export function makeT(overrides?: Partial<Record<string, string>>) {
+  const get = (k: string) => {
+    const o = overrides?.[k];
+    return typeof o === "string" ? o : DEFAULT_TEXTS[k as TextKey];
+  };
   return (key: TextKey, vars: Record<string, string | number> = {}) => {
-    const tpl = overrides?.[key] ?? DEFAULT_TEXTS[key];
+    const tpl = get(key);
     return tpl.replace(/\{(\w+)\}/g, (_, k) =>
       k in vars
         ? String(vars[k])
         : k in DEFAULT_TEXTS
-          ? (overrides?.[k] ?? DEFAULT_TEXTS[k as TextKey])
+          ? get(k)
           : `{${k}}`,
     );
   };

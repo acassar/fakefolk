@@ -138,3 +138,43 @@ describe("thème", () => {
     throw new Error("aucun ragot pioché");
   });
 });
+
+describe("corrections de relecture", () => {
+  it("refuse une répartition sans héros ou sans méchant", () => {
+    expect(validateConfig({ ...config, distribution: { "4": [0, 2, 2] } }).join()).toMatch(/distribution/);
+    expect(validateConfig({ ...config, distribution: { "4": [2, 1, 1] } })).toEqual([]);
+  });
+
+  it("refuse un effet sans valeur numérique", () => {
+    const decks = structuredClone(config.decks);
+    delete (decks[0].cards[0].effect as { amount?: number }).amount;
+    expect(validateConfig({ ...config, decks }).join()).toMatch(/amount/);
+  });
+
+  it("un texte de thème invalide retombe sur le texte par défaut", () => {
+    const g = new Game("T", { ...config, theme: { texts: { logJoin: 5 as unknown as string } } });
+    expect(() => g.join("a", "A")).not.toThrow();
+  });
+
+  it("une déconnexion dans le salon garde la place et le personnage", () => {
+    const g = new Game("T", config);
+    g.join("a", "A");
+    g.pickCharacter("a", config.characters[0].id);
+    g.setConnected("a", false);
+    g.join("a", "A");
+    expect(g.players).toHaveLength(1);
+    expect(g.players[0].characterId).toBe(config.characters[0].id);
+    expect(g.hostId).toBe("a");
+    g.leave("a");
+    expect(g.players).toHaveLength(0);
+  });
+
+  it("les KO de méchants ne comptent pas pour leur victoire", () => {
+    const g = setup(7, 5);
+    const villains = g.players.filter((p) => p.camp === "villain");
+    const neutral = g.players.find((p) => p.camp === "neutral")!;
+    for (const p of [villains[0], villains[1], neutral]) { p.ko = true; p.hp = 0; }
+    (g as unknown as { checkWin(): void }).checkWin();
+    expect(g.phase).not.toBe("over");
+  });
+});

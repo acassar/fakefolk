@@ -1,4 +1,4 @@
-import type { CampKind, GameConfig } from "./types";
+import type { CampKind, CardEffect, GameConfig, RoomEffect, TraitEffect } from "./types";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "4": [2, 2, 0],
@@ -22,6 +22,31 @@ const TRAIT_TYPES = new Set([
 ]);
 const CAMPS: CampKind[] = ["hero", "villain", "neutral"];
 
+const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+
+/** Champs numériques obligatoires de chaque effet. */
+function numericErrors(where: string, e: CardEffect | RoomEffect | TraitEffect): string[] {
+  const need: Record<string, string[]> = {
+    healSelf: ["amount"], damageSelf: ["amount"], healRoom: ["amount"], damageWing: ["amount"],
+    damageTarget: ["amount"], risky: ["amount"], healTargetAndSelf: ["target", "self"],
+    gamble: ["heal", "damage"], ragot: ["amount"], heal: ["amount"], hurtOrHeal: ["damage", "heal"],
+    bigEater: ["bonus"], nap: ["amount"], looter: ["count"], vengeful: ["amount"],
+  };
+  const errors = (need[e.type] ?? [])
+    .filter((k) => !posInt((e as unknown as Record<string, unknown>)[k]))
+    .map((k) => `${where} : « ${k} » doit être un entier positif.`);
+  if (e.type === "risky" && !(Array.isArray(e.failOn) && e.failOn.every((n) => posInt(n) && n <= 6)))
+    errors.push(`${where} : « failOn » doit être une liste de faces de 1 à 6.`);
+  if (e.type === "damageTarget" && e.range !== "any" && e.range !== "wing")
+    errors.push(`${where} : « range » doit valoir "any" ou "wing".`);
+  if (e.type === "ragot") {
+    if (!/^(not-)?(hero|villain|neutral)$/.test(e.condition)) errors.push(`${where} : « condition » invalide.`);
+    if (!["damage", "heal", "giveItemOrDamage"].includes(e.action)) errors.push(`${where} : « action » invalide.`);
+  }
+  if (e.type === "item" && (typeof e.mods !== "object" || !e.mods)) errors.push(`${where} : « mods » manquant.`);
+  return errors;
+}
+
 /** Vérifie un fichier de configuration. Renvoie la liste des erreurs (vide si OK). */
 export function validateConfig(raw: unknown): string[] {
   const errors: string[] = [];
@@ -42,16 +67,20 @@ export function validateConfig(raw: unknown): string[] {
     const covered = new Map<number, string>();
     for (const r of c.rooms) {
       if (!r.id || !r.name) errors.push("Chaque pièce doit avoir un id et un nom.");
-      for (const d of r.dice ?? []) {
+      for (const d of Array.isArray(r.dice) ? r.dice : []) {
         if (d === 7 || d < 2 || d > 10) errors.push(`Pièce « ${r.id} » : total de dés ${d} invalide.`);
         if (covered.has(d)) errors.push(`Le total ${d} mène à deux pièces.`);
         covered.set(d, r.id);
       }
       const eff = r.effect;
+      if (!Array.isArray(r.dice)) errors.push(`Pièce « ${r.id} » : « dice » doit être une liste.`);
       if (!eff || !["draw", "heal", "hurtOrHeal"].includes(eff.type))
         errors.push(`Pièce « ${r.id} » : effet inconnu.`);
-      else if (eff.type === "draw" && !c.decks?.some((d) => d.id === eff.deck))
-        errors.push(`Pièce « ${r.id} » : pioche « ${eff.deck} » inconnue.`);
+      else {
+        errors.push(...numericErrors(`Pièce « ${r.id} »`, eff));
+        if (eff.type === "draw" && !c.decks?.some((d) => d.id === eff.deck))
+          errors.push(`Pièce « ${r.id} » : pioche « ${eff.deck} » inconnue.`);
+      }
     }
     for (const d of [2, 3, 4, 5, 6, 8, 9, 10])
       if (!covered.has(d)) errors.push(`Aucune pièce pour le total ${d}.`);
@@ -62,6 +91,7 @@ export function validateConfig(raw: unknown): string[] {
     if (!deck.cards?.length) errors.push(`La pioche « ${deck.id} » est vide.`);
     for (const card of deck.cards ?? [])
       if (!CARD_TYPES.has(card.effect?.type)) errors.push(`Carte « ${card.id} » : effet inconnu.`);
+      else errors.push(...numericErrors(`Carte « ${card.id} »`, card.effect));
   }
 
   if (!Array.isArray(c.characters) || c.characters.length < 4)
@@ -73,10 +103,18 @@ export function validateConfig(raw: unknown): string[] {
     ids.add(ch.id);
     if (!(ch.hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
     if (!TRAIT_TYPES.has(ch.trait?.effect?.type)) errors.push(`Personnage « ${ch.id} » : trait inconnu.`);
+    else errors.push(...numericErrors(`Personnage « ${ch.id} »`, ch.trait.effect));
   }
 
   if (!Array.isArray(c.objectives) || c.objectives.length === 0)
     errors.push("Il faut au moins un objectif pour le camp neutre.");
   if (c.wings && c.wings.length !== 3) errors.push("« wings » doit contenir 3 noms.");
+  for (const [n, d] of Object.entries(c.distribution ?? {})) {
+    const ok = Array.isArray(d) && d.length === 3 && d.every((x) => Number.isInteger(x) && x >= 0) &&
+      d[0] + d[1] + d[2] === Number(n) && d[0] >= 1 && d[1] >= 1;
+    if (!ok) errors.push(`« distribution » pour ${n} joueurs : 3 nombres dont la somme fait ${n}, avec au moins 1 héros et 1 méchant.`);
+  }
+  for (const [k, v] of Object.entries(c.theme?.texts ?? {}))
+    if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
   return errors;
 }

@@ -1,15 +1,16 @@
 import { io } from "socket.io-client";
 
-function playerId(): string {
-  let id = localStorage.getItem("playerId");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("playerId", id);
+// Jeton secret propre à ce navigateur : il permet de retrouver sa place après un rechargement.
+function token(): string {
+  let t = localStorage.getItem("token");
+  if (!t) {
+    t = crypto.randomUUID();
+    localStorage.setItem("token", t);
   }
-  return id;
+  return t;
 }
 
-export const socket = io({ auth: { playerId: playerId() } });
+export const socket = io({ auth: { token: token() } });
 
 export type Res = { ok: true; code?: string } | { ok: false; error: string };
 
