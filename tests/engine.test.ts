@@ -513,6 +513,9 @@ describe("secrets", () => {
     } finally {
       Math.random = original;
     }
+  });
+});
+
 describe("équilibre", () => {
   it("les méchants gagnent à 3 KO hors de leur camp, 4 à partir de 9 joueurs", () => {
     expect(setup(8).villainKoGoal).toBe(3);
