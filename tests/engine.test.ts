@@ -221,3 +221,30 @@ describe("pause à la déconnexion", () => {
     expect(() => g.continueWithout(other, g.hostId!)).not.toThrow();
   });
 });
+
+describe("pause : cas limites", () => {
+  it("revenir via join lève le statut d'absent", () => {
+    const g = setup(4, 4);
+    const host = g.hostId!;
+    const absent = g.players.find((p) => p.id !== host)!.id;
+    g.setConnected(absent, false);
+    g.continueWithout(host, absent);
+    g.join(absent, "x");
+    expect(g.players.find((p) => p.id === absent)!.away).toBe(false);
+    expect(g.view(host).log.at(-1)!.text).toMatch(/reprend/);
+  });
+
+  it("refuse de continuer sans le dernier joueur présent", () => {
+    const g = setup(4, 6);
+    const host = g.players.find((p) => p.id === g.hostId)!;
+    const others = g.players.filter((p) => p.id !== host.id);
+    host.ko = true;
+    g.setConnected(others[1].id, false);
+    g.setConnected(others[2].id, false);
+    g.continueWithout(host.id, others[1].id);
+    g.continueWithout(host.id, others[2].id);
+    g.setConnected(others[0].id, false);
+    expect(() => g.continueWithout(host.id, others[0].id)).toThrow(/au moins un joueur/);
+    expect(g.waitingFor).toEqual([others[0].id]);
+  });
+});

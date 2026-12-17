@@ -287,7 +287,7 @@ export function Board({ view, onError, onLeave }: Props) {
           <div className="turn-banner">{t("yourTurn")}</div>
         </div>
       )}
-      {view.waitingFor.length > 0 && view.phase !== "over" && <PauseOverlay view={view} label={label} onError={onError} />}
+      {view.waitingFor.length > 0 && view.phase !== "over" && <PauseOverlay view={view} label={label} onError={onError} onLeave={onLeave} />}
       {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
   );
@@ -554,7 +554,9 @@ function Log({ view }: { view: GameView }) {
   );
 }
 
-function PauseOverlay({ view, label, onError }: { view: GameView; label: (p?: PlayerView) => string; onError: (e: string) => void }) {
+interface PauseProps { view: GameView; label: (p?: PlayerView) => string; onError: (e: string) => void; onLeave: () => void }
+
+function PauseOverlay({ view, label, onError, onLeave }: PauseProps) {
   const { t } = useTheme();
   const host = view.players.find((p) => p.isHost);
   const canDecide = host?.id === view.you || !host?.connected;
@@ -578,6 +580,7 @@ function PauseOverlay({ view, label, onError }: { view: GameView; label: (p?: Pl
             <p className="muted small" style={{ margin: 0 }}>{t("continueHelp")}</p>
           </>
         )}
+        <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
       </div>
     </div>
   );

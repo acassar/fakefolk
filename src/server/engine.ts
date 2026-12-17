@@ -147,7 +147,7 @@ export class Game {
   join(id: string, name: string) {
     const existing = this.players.find((x) => x.id === id);
     if (existing) {
-      existing.connected = true;
+      this.setConnected(id, true);
       return;
     }
     if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
@@ -195,6 +195,8 @@ export class Game {
     if (!by.connected) throw new GameError("Tu n'es pas connecté.");
     const t = this.p(targetId);
     if (t.connected || t.ko || t.away) throw new GameError("Ce joueur n'est pas absent.");
+    if (!this.alive().some((x) => x.connected && x.id !== t.id))
+      throw new GameError("Il faut au moins un joueur encore en jeu et présent.");
     t.away = true;
     this.say(this.t("logAway", { name: this.label(t) }));
     if (this.waitingFor.length === 0) this.say(this.t("logResumed"));
@@ -719,6 +721,7 @@ export class Game {
     for (let k = 1; k <= n; k++) {
       const idx = (this.currentIdx + k) % n;
       const next = this.p(this.order[idx]);
+      if (next.away && !next.connected) next.hasPlayed = true;
       if (!next.ko && !(next.away && !next.connected)) {
         this.currentIdx = idx;
         break;
