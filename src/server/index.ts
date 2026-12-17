@@ -79,6 +79,21 @@ io.on("connection", (socket) => {
     if (!id) throw new GameError("Rejoins d'abord un salon.");
     return id;
   };
+  /** Quitte proprement le salon courant de cette connexion (autre onglet du même navigateur encore là ou non). */
+  const detach = () => {
+    const g = games.get(socket.data.code)?.game;
+    const playerId = socket.data.playerId as string | undefined;
+    socket.data.code = undefined;
+    socket.data.playerId = undefined;
+    if (!g || !playerId) return;
+    const stillHere = [...io.of("/").sockets.values()].some(
+      (s) => s.id !== socket.id && s.data.playerId === playerId && s.data.code === g.code,
+    );
+    if (!stillHere) {
+      g.setConnected(playerId, false);
+      broadcast(g);
+    }
+  };
   const enter = (room: Room) => {
     let id = room.ids.get(token);
     if (!id) room.ids.set(token, (id = randomUUID()));
@@ -93,6 +108,7 @@ io.on("connection", (socket) => {
       if (errors.length) throw new GameError("Fichier de configuration invalide :\n" + errors.join("\n"));
       if (games.size >= MAX_ROOMS) throw new GameError("Trop de salons ouverts, réessaie plus tard.");
       if (++creates > MAX_CREATES_PER_SOCKET) throw new GameError("Trop de salons créés d'un coup.");
+      detach();
       const code = newCode();
       const game = new Game(code, msg.config);
       const room: Room = { game, touched: Date.now(), ids: new Map() };
@@ -117,6 +133,8 @@ io.on("connection", (socket) => {
       else if (isPlayer) g.join(id, name);
       else g.spectate(id, name);
       if (!known) entry.ids.set(token, id);
+      // Changer de salon sans recharger : l'ancien salon doit savoir qu'on est parti.
+      if (socket.data.code && (socket.data.code !== code || socket.data.playerId !== id)) detach();
       socket.data.code = code;
       socket.data.playerId = id;
       return entry.game;
@@ -177,18 +195,7 @@ io.on("connection", (socket) => {
     }),
   );
 
-  socket.on("disconnect", () => {
-    const g = games.get(socket.data.code)?.game;
-    const playerId = socket.data.playerId as string | undefined;
-    if (!g || !playerId) return;
-    const stillHere = [...io.of("/").sockets.values()].some(
-      (s) => s.id !== socket.id && s.data.playerId === playerId && s.data.code === g.code,
-    );
-    if (!stillHere) {
-      g.setConnected(playerId, false);
-      broadcast(g);
-    }
-  });
+  socket.on("disconnect", detach);
 });
 
 // Chrono des tours : une vérification par seconde suffit.
