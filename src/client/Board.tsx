@@ -122,7 +122,11 @@ export function Board({ view, onError, onLeave }: Props) {
   const { t, pawnColor, campColor, deckColor, icon } = useTheme();
   const cfg = view.config;
   const fx = useEffects(view);
-  const me = view.players.find((p) => p.id === view.you)!;
+  // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
+  const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
+    id: view.you, name: "", characterId: null, connected: true, isHost: false, hp: 0, maxHp: 0, room: null,
+    ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
+  };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
   const seat = (id: string) => view.players.findIndex((p) => p.id === id);
@@ -256,7 +260,14 @@ export function Board({ view, onError, onLeave }: Props) {
         </div>
 
         <aside className="side-col">
-          <CampCard view={view} me={me} />
+          {view.spectator ? (
+            <section className="panel">
+              <span className="label">{t("youWatch")}</span>
+              {view.spectators.length > 0 && <span className="muted small">{t("spectatorsList", { names: view.spectators.join(", ") })}</span>}
+            </section>
+          ) : (
+            <CampCard view={view} me={me} />
+          )}
           <section className={`panel actions ${myTurn ? "actions--mine" : ""}`} key={`${view.current}-${view.phase}`}>
             {myTurn ? (
               <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} />
@@ -559,7 +570,7 @@ interface PauseProps { view: GameView; label: (p?: PlayerView) => string; onErro
 function PauseOverlay({ view, label, onError, onLeave }: PauseProps) {
   const { t } = useTheme();
   const host = view.players.find((p) => p.isHost);
-  const canDecide = host?.id === view.you || !host?.connected;
+  const canDecide = !view.spectator && (host?.id === view.you || !host?.connected);
   const missing = view.players.filter((p) => view.waitingFor.includes(p.id));
   const skip = async (id: string) => {
     const r = await send("continueWithout", id);

@@ -39,7 +39,7 @@ export function ThemeSwitch() {
 
 export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e: string) => void; onLeave: () => void }) {
   const { t, pawnColor } = useTheme();
-  const me = view.players.find((p) => p.id === view.you)!;
+  const me = view.players.find((p) => p.id === view.you);
   const ready = view.players.length >= MIN_PLAYERS && view.players.every((p) => p.characterId);
   const seat = (id?: string) => Math.max(0, view.players.findIndex((p) => p.id === id));
 
@@ -80,12 +80,15 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
               );
             })}
           </ul>
-          {me.isHost ? (
+          {view.spectators.length > 0 && (
+            <p className="muted small" style={{ margin: 0 }}>{t("spectatorsList", { names: view.spectators.join(", ") })}</p>
+          )}
+          {me?.isHost ? (
             <button className={`btn btn--primary ${ready ? "btn--pulse" : ""}`} disabled={!ready} onClick={start}>
               {ready ? t("startGame") : t("needPlayers", { min: MIN_PLAYERS })}
             </button>
           ) : (
-            <p className="muted small">{t("waitingHost")}</p>
+            <p className="muted small">{view.spectator ? t("youWatch") : t("waitingHost")}</p>
           )}
         </section>
 
@@ -94,17 +97,17 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
           <div className="characters">
             {view.config.characters.map((c, i) => {
               const owner = view.players.find((p) => p.characterId === c.id);
-              const mine = owner?.id === me.id;
+              const mine = !!me && owner?.id === me.id;
               return (
                 <button
                   key={c.id}
                   className={`character ${mine ? "mine" : ""}`}
                   style={{ animationDelay: `${i * 40}ms` }}
-                  disabled={!!owner && !mine}
+                  disabled={view.spectator || (!!owner && !mine)}
                   onClick={() => pick(c.id)}
                 >
                   <div className="row" style={{ flexWrap: "nowrap" }}>
-                    <Avatar c={c} color={pawnColor(seat(owner?.id ?? me.id))} size={52} />
+                    <Avatar c={c} color={pawnColor(owner ? seat(owner.id) : view.players.length)} size={52} />
                     <div className="col" style={{ gap: 2 }}>
                       <h4>{c.name}</h4>
                       {c.nickname && <span className="muted small">{c.nickname}</span>}

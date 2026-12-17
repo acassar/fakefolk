@@ -102,14 +102,20 @@ io.on("connection", (socket) => {
     }),
   );
 
-  socket.on("join", (msg: { code: string; name: string }, ack: Ack) =>
+  socket.on("join", (msg: { code: string; name: string; spectate?: boolean }, ack: Ack) =>
     handle(socket, ack, () => {
       const code = String(msg?.code ?? "").toUpperCase().trim();
       const entry = games.get(code);
       if (!entry) throw new GameError("Aucun salon avec ce code.");
       const known = entry.ids.get(token);
       const id = known ?? randomUUID();
-      entry.game.join(id, String(msg.name ?? ""));
+      const g = entry.game;
+      const name = String(msg.name ?? "");
+      // Spectateur si demandé, ou si la partie a commencé sans nous.
+      const isPlayer = g.players.some((p) => p.id === id);
+      if (g.phase === "lobby") g.setRole(id, name, !!msg.spectate);
+      else if (isPlayer) g.join(id, name);
+      else g.spectate(id, name);
       if (!known) entry.ids.set(token, id);
       socket.data.code = code;
       socket.data.playerId = id;

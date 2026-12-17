@@ -248,3 +248,55 @@ describe("pause : cas limites", () => {
     expect(g.waitingFor).toEqual([others[0].id]);
   });
 });
+
+describe("spectateurs", () => {
+  it("un spectateur ne voit aucun secret et ne peut pas jouer", () => {
+    for (let seed = 1; seed < 200; seed++) {
+      const g = setup(5, seed);
+      g.spectate("spec", "Spec");
+      expect(() => g.act("spec", { type: "roll" })).toThrow(GameError);
+      const rnd = seeded(seed);
+      for (let k = 0; k < 400 && g.phase !== "over"; k++) {
+        const v = g.view("spec");
+        expect(v.spectator).toBe(true);
+        for (const p of v.players) if (!p.revealed) expect(p.camp).toBeNull();
+        expect(v.log.some((l) => l.private)).toBe(false);
+        expect(v.pendingCard).toBeNull();
+        for (const e of v.events) if (e.kind === "draw" && e.deck === "ragot") expect(e.card).toBeNull();
+        try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
+      }
+      if (g.view("spec").events.some((e) => e.kind === "draw" && e.deck === "ragot")) return;
+    }
+    throw new Error("aucun ragot vu par le spectateur");
+  });
+
+  it("un spectateur absent ne met pas la partie en pause", () => {
+    const g = setup(4, 1);
+    g.spectate("spec", "Spec");
+    g.setConnected("spec", false);
+    expect(g.waitingFor).toEqual([]);
+    expect(() => g.spectate(g.players[0].id, "x")).toThrow(/joues déjà/);
+  });
+});
+
+describe("spectateurs : cas limites", () => {
+  it("les spectateurs partis libèrent leur place", () => {
+    const g = new Game("T", config);
+    for (let i = 0; i < 20; i++) {
+      g.spectate(`s${i}`, "s");
+      g.setConnected(`s${i}`, false);
+    }
+    expect(() => g.spectate("new", "n")).not.toThrow();
+  });
+
+  it("dans le salon, on peut passer de spectateur à joueur et inversement", () => {
+    const g = new Game("T", config);
+    g.setRole("a", "A", true);
+    expect(g.isSpectator("a")).toBe(true);
+    g.setRole("a", "A", false);
+    expect(g.isSpectator("a")).toBe(false);
+    expect(g.players.map((p) => p.id)).toEqual(["a"]);
+    g.setRole("a", "A", true);
+    expect(g.players).toHaveLength(0);
+  });
+});

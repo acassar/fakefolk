@@ -16,7 +16,8 @@ export function App() {
     const onConnect = () => {
       const code = localStorage.getItem("lastCode");
       const name = localStorage.getItem("name") ?? "";
-      if (code) send("join", { code, name }).then((r) => !r.ok && localStorage.removeItem("lastCode"));
+      const spectate = localStorage.getItem("spectate") === "1";
+      if (code) send("join", { code, name, spectate }).then((r) => !r.ok && localStorage.removeItem("lastCode"));
     };
     socket.on("state", onState);
     socket.on("connect", onConnect);
@@ -65,6 +66,7 @@ function Home({ onError, config, setConfig }: HomeProps) {
   const { t } = useTheme();
   const [name, setName] = useState(localStorage.getItem("name") ?? "");
   const [code, setCode] = useState("");
+  const [spectate, setSpectate] = useState(false);
 
   const remember = (c?: string) => {
     localStorage.setItem("name", name);
@@ -94,12 +96,14 @@ function Home({ onError, config, setConfig }: HomeProps) {
     if (!config) return;
     const r = await send("create", { config, name });
     if (!r.ok) return onError(r.error);
+    localStorage.setItem("spectate", "0");
     remember(r.code);
   };
 
   const join = async () => {
-    const r = await send("join", { code, name });
+    const r = await send("join", { code, name, spectate });
     if (!r.ok) return onError(r.error);
+    localStorage.setItem("spectate", spectate ? "1" : "0");
     remember(r.code);
   };
 
@@ -128,6 +132,10 @@ function Home({ onError, config, setConfig }: HomeProps) {
           <h3>{t("joinRoom")}</h3>
           <p className="muted small" style={{ margin: 0 }}>{t("joinRoomHelp")}</p>
           <input className="field field--code" value={code} maxLength={4} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="····" />
+          <label className="row small" style={{ gap: 8 }}>
+            <input type="checkbox" checked={spectate} onChange={(e) => setSpectate(e.target.checked)} />
+            {t("justWatch")}
+          </label>
           <button className="btn btn--primary" onClick={join} disabled={code.length !== 4 || !name.trim()}>{t("join")}</button>
         </section>
       </div>
