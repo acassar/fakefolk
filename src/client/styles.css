@@ -134,6 +134,10 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .hp-bar i.lost { background: var(--surface-high); box-shadow: inset 0 0 0 1px var(--border); transform: scaleY(.7); }
 .player-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .player-extra { display: flex; flex-wrap: wrap; gap: 4px; }
+.player { cursor: pointer; }
+.player-more { max-width: 260px; white-space: normal; color: var(--text-muted); }
+[role="button"]:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+.camp-card { -webkit-touch-callout: none; user-select: none; }
 .item { font-size: 11px; line-height: 16px; background: var(--surface-high); border-radius: var(--radius-s); padding: 0 6px; }
 
 /* Nombres flottants */
@@ -244,6 +248,10 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 
 @media (max-width: 960px) {
   .layout, .lobby-grid, .home-cards { grid-template-columns: 1fr; }
+  /* Sur téléphone, les actions de ton tour restent sous le pouce au lieu d'être tout en bas de la page. */
+  .actions--mine { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 30; max-height: 55vh; overflow-y: auto;
+    box-shadow: var(--modal-shadow); }
+  .game:has(.actions--mine) { padding-bottom: 58vh; }
   .wings { grid-template-columns: 1fr 1fr; }
   .home h1 { font-size: 40px; }
 }

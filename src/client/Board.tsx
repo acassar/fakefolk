@@ -153,6 +153,8 @@ export function Board({ view, onError, onLeave }: Props) {
     <span
       key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
       title={`${label(p)} (${p.name})`}
+      role="img"
+      aria-label={`${label(p)} (${p.name})`}
       className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""}`}
       style={{ background: pawnColor(seat(p.id)) }}
     >
@@ -162,6 +164,15 @@ export function Board({ view, onError, onLeave }: Props) {
   );
 
   const revealedPlayer = fx.reveal && view.players.find((p) => p.id === fx.reveal!.player);
+  const [openPlayer, setOpenPlayer] = useState<string | null>(null);
+
+  // Échap ferme la révélation.
+  useEffect(() => {
+    if (!fx.reveal) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.closeReveal();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [fx.reveal, fx.closeReveal]);
 
   return (
     <div className="game">
@@ -217,7 +228,7 @@ export function Board({ view, onError, onLeave }: Props) {
               <div key={hp} className={`track-cell ${hp === 0 ? "track-cell--ko" : ""}`}>
                 <b>{hp === 0 ? t("ko") : hp}</b>
                 {view.players.filter((p) => p.hp === hp).map((p) => (
-                  <span key={p.id} className="pawn" title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
+                  <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${hp} ${t("hp")}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
                 ))}
               </div>
             ))}
@@ -233,6 +244,11 @@ export function Board({ view, onError, onLeave }: Props) {
                   key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
                   className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""}`}
                   title={c ? `${c.trait.name} : ${c.trait.text}` : ""}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={openPlayer === id}
+                  onClick={() => setOpenPlayer(openPlayer === id ? null : id)}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpenPlayer(openPlayer === id ? null : id))}
                 >
                   {fx.floats.filter((f) => f.player === id).map((f) => (
                     <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
@@ -242,7 +258,7 @@ export function Board({ view, onError, onLeave }: Props) {
                     <span className="name">
                       {label(p)} <span className="muted small">· {p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
-                    <span className="hp-bar" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
+                    <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
                       {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? "" : "lost"} />)}
                     </span>
                     {(showCamp || p.items.length > 0) && (
@@ -254,6 +270,12 @@ export function Board({ view, onError, onLeave }: Props) {
                           </span>
                         )}
                         {p.items.map((it, i) => <span key={i} className="item" title={it.text}>{it.name}</span>)}
+                      </span>
+                    )}
+                    {openPlayer === id && c && (
+                      <span className="player-more small">
+                        <strong>{c.trait.name}</strong> : {c.trait.text}
+                        {p.items.map((it, i) => <span key={i}><br /><strong>{it.name}</strong> : {it.text}</span>)}
                       </span>
                     )}
                   </div>
@@ -289,7 +311,7 @@ export function Board({ view, onError, onLeave }: Props) {
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
       {fx.reveal && (
         <div className="overlay" onClick={fx.closeReveal}>
-          <div className="reveal-box">
+          <div className="reveal-box" role="dialog" aria-live="assertive">
             <CampFace camp={fx.reveal.camp} view={view} />
             <h2 style={{ color: "var(--text)" }}>
               {t(fx.reveal.ko ? "logKo" : "logReveal", { name: label(revealedPlayer ?? undefined), camp: cfg.camps[fx.reveal.camp].name })}
@@ -363,6 +385,7 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
   const show = peek || me.revealed || view.phase === "over";
   const camp = me.camp ? view.config.camps[me.camp] : null;
   const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
+  const trait = view.config.characters.find((c) => c.id === me.characterId)?.trait;
   return (
     <section className="panel" style={{ alignItems: "center" }}>
       <span className="label" style={{ alignSelf: "flex-start" }}>
@@ -375,7 +398,8 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
         onPointerDown={() => setPeek(true)}
         onPointerUp={() => setPeek(false)}
         onPointerLeave={() => setPeek(false)}
-        onKeyDown={(e) => e.key === " " && setPeek(true)}
+        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setPeek(true))}
+        onContextMenu={(e) => e.preventDefault()}
         onKeyUp={() => setPeek(false)}
         tabIndex={0}
         role="button"
@@ -396,6 +420,11 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
           </>
         )}
       </div>
+      {trait && (
+        <p className="small" style={{ margin: 0, alignSelf: "stretch" }}>
+          <strong>{t("yourTrait")} : {trait.name}</strong> · {trait.text}
+        </p>
+      )}
     </section>
   );
 }
@@ -587,7 +616,7 @@ function Log({ view }: { view: GameView }) {
   return (
     <section className="panel" style={{ flex: 1 }}>
       <span className="label">{t("log")}</span>
-      <ul className="log" ref={ref}>
+      <ul className="log" ref={ref} role="log" aria-live="polite">
         {view.log.map((l, i) => (
           <li key={`${l.t}-${i}`} className={l.private ? "secret" : ""}>{l.text}</li>
         ))}

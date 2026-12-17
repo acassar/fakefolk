@@ -68,8 +68,7 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
     for (const k of ["hero", "villain", "neutral"] as CampKind[])
       root.setProperty(`--camp-${k}`, mode.camps?.[k] ?? DEFAULT_CAMPS[k]);
     for (let i = 0; i < 10; i++) root.setProperty(`--pawn-${i + 1}`, mode.pawns?.[i] ?? DEFAULT_PAWNS[i]);
-    document.title = config?.name ?? "Fakefolk";
-  }, [mode, th, config?.name]);
+  }, [mode, th]);
 
   useEffect(() => setThemeSounds(th?.sounds), [th?.sounds]);
 
