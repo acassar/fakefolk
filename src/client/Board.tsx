@@ -172,6 +172,9 @@ export function Board({ view, onError, onLeave }: Props) {
         </div>
         {view.phase !== "over" &&
           (myTurn ? <span className="chip chip--turn">{t("yourTurn")}</span> : <span className="chip">{t("turnOf", { name: label(current) })}</span>)}
+        {view.phase !== "over" && view.turnRemainingMs !== null && (
+          <TurnClock ms={view.turnRemainingMs} frozen={view.waitingFor.length > 0} mine={myTurn} />
+        )}
         <ThemeSwitch />
         <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
       </header>
@@ -302,6 +305,33 @@ export function Board({ view, onError, onLeave }: Props) {
       {view.waitingFor.length > 0 && view.phase !== "over" && <PauseOverlay view={view} label={label} onError={onError} onLeave={onLeave} />}
       {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
+  );
+}
+
+/** Compte à rebours local, recalé à chaque état reçu du serveur (qui seul décide de la fin du tour). */
+function TurnClock({ ms, frozen, mine }: { ms: number; frozen: boolean; mine: boolean }) {
+  const { t } = useTheme();
+  const [left, setLeft] = useState(ms);
+  useEffect(() => {
+    setLeft(ms);
+    if (frozen) return;
+    const start = performance.now();
+    const id = setInterval(() => setLeft(Math.max(0, ms - (performance.now() - start))), 250);
+    return () => clearInterval(id);
+  }, [ms, frozen]);
+  const s = Math.ceil(left / 1000);
+  const urgent = s <= 10;
+  const lastTick = useRef(-1);
+  useEffect(() => {
+    if (mine && urgent && s > 0 && s !== lastTick.current && !frozen) {
+      lastTick.current = s;
+      playSound("click");
+    }
+  }, [s, mine, urgent, frozen]);
+  return (
+    <span className={`chip turn-clock ${urgent ? "turn-clock--urgent" : ""}`} title={t("timeLeft")} aria-label={t("timeLeft")}>
+      {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+    </span>
   );
 }
 

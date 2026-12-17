@@ -133,6 +133,15 @@ export const DEFAULT_TEXTS = {
   logResumed: "Tout le monde est là, la partie reprend.",
   logAway: "On continue sans {name} : ses tours seront passés jusqu'à son retour.",
 
+  // Temps par tour
+  turnTimer: "Temps par tour",
+  timerOff: "Sans limite",
+  timerSeconds: "{n} s",
+  timerMinutes: "{n} min",
+  timeLeft: "Temps restant",
+  logTimeout: "Temps écoulé pour {name} : tour suivant.",
+  logTimer: "Temps par tour : {time}.",
+
   // Statistiques de fin de partie
   statsTitle: "Les chiffres de la partie",
   statsSummary: "{minutes} min · {turns} tours",

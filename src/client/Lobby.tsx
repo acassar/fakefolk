@@ -1,5 +1,5 @@
 import type { CharacterConfig, GameView } from "../shared/types";
-import { MAX_PLAYERS, MIN_PLAYERS } from "../shared/config";
+import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { send } from "./socket";
 import { useState } from "react";
 import { safeUrl, useTheme } from "./theme";
@@ -47,6 +47,10 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
     const r = await send("pick", id);
     if (!r.ok) onError(r.error);
   };
+  const setTimer = async (turnSeconds: number) => {
+    const r = await send("settings", { turnSeconds });
+    if (!r.ok) onError(r.error);
+  };
   const start = async () => {
     const r = await send("start");
     if (!r.ok) onError(r.error);
@@ -83,6 +87,19 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
           {view.spectators.length > 0 && (
             <p className="muted small" style={{ margin: 0 }}>{t("spectatorsList", { names: view.spectators.join(", ") })}</p>
           )}
+          <label className="row small" style={{ gap: 8 }}>
+            <span className="label">{t("turnTimer")}</span>
+            <select
+              className="field field--small"
+              value={view.settings.turnSeconds}
+              disabled={!me?.isHost}
+              onChange={(e) => setTimer(Number(e.target.value))}
+            >
+              {TURN_SECONDS_OPTIONS.map((n) => (
+                <option key={n} value={n}>{formatSeconds(t, n)}</option>
+              ))}
+            </select>
+          </label>
           {me?.isHost ? (
             <button className={`btn btn--primary ${ready ? "btn--pulse" : ""}`} disabled={!ready} onClick={start}>
               {ready ? t("startGame") : t("needPlayers", { min: MIN_PLAYERS })}
@@ -125,4 +142,9 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
       </div>
     </div>
   );
+}
+
+export function formatSeconds(t: ReturnType<typeof useTheme>["t"], n: number) {
+  if (!n) return t("timerOff");
+  return n % 60 === 0 ? t("timerMinutes", { n: n / 60 }) : t("timerSeconds", { n });
 }
