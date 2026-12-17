@@ -124,6 +124,8 @@ export function validateConfig(raw: unknown): string[] {
       d[0] + d[1] + d[2] === Number(n) && d[0] >= 1 && d[1] >= 1;
     if (!ok) errors.push(`« distribution » pour ${n} joueurs : 3 nombres dont la somme fait ${n}, avec au moins 1 héros et 1 méchant.`);
   }
+  for (const [n, v] of Object.entries(c.villainKoGoal ?? {}))
+    if (!posInt(v)) errors.push(`« villainKoGoal » pour ${n} joueurs : doit être un entier positif.`);
   for (const [k, v] of Object.entries(c.theme?.texts ?? {}))
     if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
   return errors;

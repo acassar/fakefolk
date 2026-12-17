@@ -541,5 +541,6 @@ describe("équilibre", () => {
   it("refuse un pouvoir « heal » sans montant", () => {
     const bad = { ...config, camps: { ...config.camps, hero: { ...config.camps.hero, power: { ...config.camps.hero.power, amount: undefined } } } };
     expect(validateConfig(bad).join()).toMatch(/amount/);
+    expect(validateConfig({ ...config, villainKoGoal: { "6": 0 } }).join()).toMatch(/villainKoGoal/);
   });
 });
