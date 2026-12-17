@@ -113,8 +113,9 @@ io.on("connection", (socket) => {
       const name = String(msg.name ?? "");
       // Spectateur si demandé, ou si la partie a commencé sans nous.
       const isPlayer = g.players.some((p) => p.id === id);
-      if (g.isSpectator(id) || (!isPlayer && (msg.spectate || g.phase !== "lobby"))) g.spectate(id, name);
-      else g.join(id, name);
+      if (g.phase === "lobby") g.setRole(id, name, !!msg.spectate);
+      else if (isPlayer) g.join(id, name);
+      else g.spectate(id, name);
       if (!known) entry.ids.set(token, id);
       socket.data.code = code;
       socket.data.playerId = id;

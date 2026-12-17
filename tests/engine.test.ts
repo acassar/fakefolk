@@ -278,3 +278,25 @@ describe("spectateurs", () => {
     expect(() => g.spectate(g.players[0].id, "x")).toThrow(/joues déjà/);
   });
 });
+
+describe("spectateurs : cas limites", () => {
+  it("les spectateurs partis libèrent leur place", () => {
+    const g = new Game("T", config);
+    for (let i = 0; i < 20; i++) {
+      g.spectate(`s${i}`, "s");
+      g.setConnected(`s${i}`, false);
+    }
+    expect(() => g.spectate("new", "n")).not.toThrow();
+  });
+
+  it("dans le salon, on peut passer de spectateur à joueur et inversement", () => {
+    const g = new Game("T", config);
+    g.setRole("a", "A", true);
+    expect(g.isSpectator("a")).toBe(true);
+    g.setRole("a", "A", false);
+    expect(g.isSpectator("a")).toBe(false);
+    expect(g.players.map((p) => p.id)).toEqual(["a"]);
+    g.setRole("a", "A", true);
+    expect(g.players).toHaveLength(0);
+  });
+});

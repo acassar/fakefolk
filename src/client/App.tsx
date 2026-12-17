@@ -16,7 +16,8 @@ export function App() {
     const onConnect = () => {
       const code = localStorage.getItem("lastCode");
       const name = localStorage.getItem("name") ?? "";
-      if (code) send("join", { code, name }).then((r) => !r.ok && localStorage.removeItem("lastCode"));
+      const spectate = localStorage.getItem("spectate") === "1";
+      if (code) send("join", { code, name, spectate }).then((r) => !r.ok && localStorage.removeItem("lastCode"));
     };
     socket.on("state", onState);
     socket.on("connect", onConnect);
@@ -95,12 +96,14 @@ function Home({ onError, config, setConfig }: HomeProps) {
     if (!config) return;
     const r = await send("create", { config, name });
     if (!r.ok) return onError(r.error);
+    localStorage.setItem("spectate", "0");
     remember(r.code);
   };
 
   const join = async () => {
     const r = await send("join", { code, name, spectate });
     if (!r.ok) return onError(r.error);
+    localStorage.setItem("spectate", spectate ? "1" : "0");
     remember(r.code);
   };
 

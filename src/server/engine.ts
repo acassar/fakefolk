@@ -184,8 +184,22 @@ export class Game {
       existing.connected = true;
       return;
     }
+    // Les spectateurs partis libèrent leur place.
+    this.spectators = this.spectators.filter((x) => x.connected);
     if (this.spectators.length >= MAX_SPECTATORS) throw new GameError("Trop de spectateurs.");
     this.spectators.push({ id, name: name.trim().slice(0, 20) || "Anonyme", connected: true });
+  }
+
+  /** Dans le salon, un spectateur peut devenir joueur (et inversement). */
+  setRole(id: string, name: string, spectate: boolean) {
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (spectate) {
+      if (this.isSpectator(id)) return this.spectate(id, name);
+      this.leave(id);
+      return this.spectate(id, name);
+    }
+    this.spectators = this.spectators.filter((x) => x.id !== id);
+    this.join(id, name);
   }
 
   isSpectator(id: string) {
