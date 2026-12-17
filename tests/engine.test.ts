@@ -355,3 +355,100 @@ describe("statistiques de fin de partie", () => {
     }
   });
 });
+
+describe("temps par tour", () => {
+  function timed(seconds: number) {
+    let t = 1_000_000;
+    const clock = { now: () => t, advance: (ms: number) => (t += ms) };
+    const g = new Game("TEST", config, seeded(9), clock.now);
+    for (let i = 0; i < 4; i++) {
+      g.join(`player-${i}`, `J${i}`);
+      g.pickCharacter(`player-${i}`, config.characters[i].id);
+    }
+    if (seconds) g.setTurnSeconds("player-0", seconds);
+    g.start("player-0");
+    return { g, clock };
+  }
+
+  it("sans limite par défaut", () => {
+    const { g, clock } = timed(0);
+    expect(g.settings.turnSeconds).toBe(0);
+    expect(g.view("player-0").turnRemainingMs).toBeNull();
+    const cur = g.current!.id;
+    clock.advance(3_600_000);
+    expect(g.tick()).toBe(false);
+    expect(g.current!.id).toBe(cur);
+  });
+
+  it("seul l'hôte règle la durée, dans le salon, parmi les valeurs proposées", () => {
+    const g = new Game("TEST", config, seeded(1));
+    g.join("a", "A");
+    g.join("b", "B");
+    expect(() => g.setTurnSeconds("b", 60)).toThrow(GameError);
+    expect(() => g.setTurnSeconds("a", 7)).toThrow(GameError);
+    g.setTurnSeconds("a", 90);
+    expect(g.view("b").settings.turnSeconds).toBe(90);
+    const { g: started } = timed(60);
+    expect(() => started.setTurnSeconds("player-0", 120)).toThrow(GameError);
+  });
+
+  it("passe le tour quand le temps est écoulé", () => {
+    const { g, clock } = timed(60);
+    const first = g.current!.id;
+    expect(g.view(first).turnRemainingMs).toBe(60_000);
+    clock.advance(59_000);
+    expect(g.tick()).toBe(false);
+    expect(g.view(first).turnRemainingMs).toBe(1_000);
+    clock.advance(1_000);
+    expect(g.tick()).toBe(true);
+    expect(g.current!.id).not.toBe(first);
+    expect(g.view(first).turnRemainingMs).toBe(60_000);
+    expect(g.view(first).log.some((l) => l.text.includes("Temps écoulé"))).toBe(true);
+  });
+
+  it("un tour en attente de cible est aussi passé", () => {
+    for (let seed = 1; seed < 300; seed++) {
+      let t = 0;
+      const g = new Game("TEST", config, seeded(seed), () => t);
+      for (let i = 0; i < 5; i++) {
+        g.join(`player-${i}`, `J${i}`);
+        g.pickCharacter(`player-${i}`, config.characters[i].id);
+      }
+      g.setTurnSeconds("player-0", 60);
+      g.start("player-0");
+      const rnd = seeded(seed);
+      for (let k = 0; k < 400 && g.phase !== "over"; k++) {
+        try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
+        if (g.phase === "cardTarget") {
+          const cur = g.current!.id;
+          t += 60_000;
+          expect(g.tick()).toBe(true);
+          expect(g.current!.id).not.toBe(cur);
+          expect(g.phase).toBe("move");
+          expect(g.pendingCard).toBeNull();
+          return;
+        }
+      }
+    }
+    throw new Error("aucune carte à cible trouvée");
+  });
+
+  it("le chrono est gelé pendant une pause, avec 10 s minimum à la reprise", () => {
+    const { g, clock } = timed(60);
+    const cur = g.current!.id;
+    clock.advance(55_000);
+    const other = g.players.find((p) => p.id !== cur)!.id;
+    g.setConnected(other, false);
+    g.tick();
+    clock.advance(600_000);
+    expect(g.tick()).toBe(false);
+    expect(g.view(cur).turnRemainingMs).toBe(5_000);
+    g.setConnected(other, true);
+    expect(g.tick()).toBe(true);
+    expect(g.current!.id).toBe(cur);
+    expect(g.view(cur).turnRemainingMs).toBe(10_000);
+    clock.advance(10_000);
+    expect(g.tick()).toBe(true);
+    expect(g.current!.id).not.toBe(cur);
+  });
+});

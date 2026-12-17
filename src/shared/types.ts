@@ -283,6 +283,11 @@ export interface GameStats {
   awards: Award[];
 }
 
+export interface GameSettings {
+  /** Secondes par tour, 0 = pas de limite (par défaut). */
+  turnSeconds: number;
+}
+
 export interface GameView {
   events: GameEvent[];
   code: string;
@@ -302,6 +307,9 @@ export interface GameView {
   spyUsed: boolean;
   winners: string[] | null;
   winText: string | null;
+  settings: GameSettings;
+  /** Temps restant pour le tour en cours (ms), null sans limite ou hors partie. */
+  turnRemainingMs: number | null;
   /** Statistiques de la partie, seulement une fois terminée (elles trahiraient les camps avant). */
   stats: GameStats | null;
   /** Joueurs déconnectés qu'on attend : la partie est en pause tant que la liste n'est pas vide. */

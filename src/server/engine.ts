@@ -1,8 +1,8 @@
 import type {
   Action, Award, AwardId, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
-  GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
+  GameSettings, GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
 } from "../shared/types";
-import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS } from "../shared/config";
+import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 
 export type Rng = () => number;
@@ -76,12 +76,18 @@ export class Game {
   winners: string[] | null = null;
   winText: string | null = null;
   private startedAt = 0;
+  settings: GameSettings = { turnSeconds: 0 };
+  /** Fin du tour en cours (horloge `now`), et temps restant gelé pendant une pause. */
+  private turnDeadline: number | null = null;
+  private pausedLeft: number | null = null;
+  private now: () => number;
   private stats: GameStats | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   private seq = 0;
 
-  constructor(code: string, config: GameConfig, rng: Rng = Math.random) {
+  constructor(code: string, config: GameConfig, rng: Rng = Math.random, now: () => number = Date.now) {
+    this.now = now;
     this.code = code;
     this.config = config;
     this.rng = rng;
@@ -332,10 +338,16 @@ export class Game {
     this.order = [...shuffled.filter((id) => !late.includes(id)), ...late];
     this.currentIdx = 0;
     this.phase = "move";
-    this.startedAt = Date.now();
+    this.startedAt = this.now();
     this.current!.stats.turns++;
+    this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
     this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim());
+    if (this.settings.turnSeconds) {
+      const n = this.settings.turnSeconds;
+      const time = n % 60 === 0 ? this.t("timerMinutes", { n: n / 60 }) : this.t("timerSeconds", { n });
+      this.say(this.t("logTimer", { time }));
+    }
     for (const pl of this.players) {
       const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
       this.say(
@@ -345,6 +357,49 @@ export class Game {
       );
     }
     this.say(this.t("logTurn", { name: this.label(this.current!) }));
+  }
+
+  // ------------------------------------------------------- temps par tour
+
+  setTurnSeconds(byId: string, seconds: number) {
+    if (byId !== this.hostId) throw new GameError("Seul l'hôte peut changer les réglages.");
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (!TURN_SECONDS_OPTIONS.includes(seconds)) throw new GameError("Durée invalide.");
+    this.settings = { ...this.settings, turnSeconds: seconds };
+  }
+
+  private startTurnClock() {
+    this.pausedLeft = null;
+    this.turnDeadline = this.settings.turnSeconds ? this.now() + this.settings.turnSeconds * 1000 : null;
+  }
+
+  private get turnRemainingMs(): number | null {
+    if (!this.running || this.turnDeadline === null) return null;
+    return Math.max(0, this.pausedLeft ?? this.turnDeadline - this.now());
+  }
+
+  /**
+   * Appelé régulièrement par le serveur. Gèle le chrono pendant une pause et passe le tour
+   * quand le temps est écoulé. Renvoie vrai si l'état a changé.
+   */
+  tick(): boolean {
+    if (!this.running || this.turnDeadline === null) return false;
+    const now = this.now();
+    if (this.waitingFor.length) {
+      if (this.pausedLeft === null) this.pausedLeft = Math.max(0, this.turnDeadline - now);
+      return false;
+    }
+    if (this.pausedLeft !== null) {
+      // Après une pause, on laisse au moins 10 s pour se remettre dans le bain.
+      this.turnDeadline = now + Math.max(this.pausedLeft, 10_000);
+      this.pausedLeft = null;
+      return true;
+    }
+    if (now < this.turnDeadline) return false;
+    const me = this.current!;
+    this.say(this.t("logTimeout", { name: this.label(me) }));
+    this.endTurn();
+    return true;
   }
 
   // ----------------------------------------------------------------- actions
@@ -805,7 +860,7 @@ export class Game {
       awards.push({ id, value, players: this.players.filter((pl) => pl.stats[key] === value).map((pl) => pl.id) });
     }
     return {
-      durationMs: Date.now() - this.startedAt,
+      durationMs: this.now() - this.startedAt,
       turns: this.players.reduce((n, pl) => n + pl.stats.turns, 0),
       players,
       awards,
@@ -832,6 +887,7 @@ export class Game {
     this.phase = "move";
     this.lastRoll = null;
     this.current!.stats.turns++;
+    this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
     this.say(this.t("logTurn", { name: this.label(this.current!) }));
   }
@@ -872,6 +928,8 @@ export class Game {
       winners: this.winners,
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,
+      settings: this.settings,
+      turnRemainingMs: this.turnRemainingMs,
       events: this.events
         .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))
         .map(({ to, except, ...e }) => e as GameEvent),

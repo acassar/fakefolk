@@ -41,6 +41,9 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--radius-s);
   font: 700 12px/16px var(--font-text); letter-spacing: .06em; text-transform: uppercase; background: var(--surface-high); color: var(--text); }
 .chip--colored { color: var(--on-color); }
+.field--small { font-size: 14px; line-height: 20px; padding: 4px 8px; width: auto; }
+.turn-clock { font-variant-numeric: tabular-nums; min-width: 52px; justify-content: center; }
+.turn-clock--urgent { background: var(--damage); color: var(--on-color); animation: bob .5s ease infinite; }
 .chip--turn { background: var(--accent); color: var(--on-color); }
 .field { font: 700 18px/26px var(--font-text); padding: 10px 14px; border-radius: var(--radius-m);
   border: 2px solid var(--text-muted); background: var(--background); color: var(--text); width: 100%; }

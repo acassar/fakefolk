@@ -118,3 +118,6 @@ export function validateConfig(raw: unknown): string[] {
     if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
   return errors;
 }
+
+/** Durées proposées dans le salon (0 = sans limite). */
+export const TURN_SECONDS_OPTIONS = [0, 60, 90, 120, 180, 300];

@@ -131,6 +131,14 @@ io.on("connection", (socket) => {
     }),
   );
 
+  socket.on("settings", (msg: { turnSeconds?: number }, ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.setTurnSeconds(me(), Number(msg?.turnSeconds));
+      return g;
+    }),
+  );
+
   socket.on("start", (ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
@@ -182,6 +190,17 @@ io.on("connection", (socket) => {
     }
   });
 });
+
+// Chrono des tours : une vérification par seconde suffit.
+setInterval(() => {
+  for (const e of games.values()) {
+    try {
+      if (e.game.tick()) broadcast(e.game);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}, 1000).unref();
 
 // Ménage : salons vides depuis 30 min, ou inactifs depuis 12 h.
 setInterval(() => {
