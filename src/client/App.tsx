@@ -5,6 +5,7 @@ import { send, socket } from "./socket";
 import { Lobby } from "./Lobby";
 import { Board } from "./Board";
 import { ThemeProvider, useTheme } from "./theme";
+import { makeT } from "../shared/texts";
 
 export function App() {
   const [view, setView] = useState<GameView | null>(null);
@@ -43,6 +44,16 @@ export function App() {
     const id = setTimeout(() => setError(null), 6000);
     return () => clearTimeout(id);
   }, [error]);
+
+  // Titre de l'onglet : signale ton tour et les pauses (on joue en vocal, la fenêtre n'est pas toujours devant).
+  const name = (view?.config ?? draft)?.name ?? "Fakefolk";
+  const running = !!view && view.phase !== "lobby" && view.phase !== "over";
+  const paused = running && view.waitingFor.length > 0;
+  const myTurn = running && view.current === view.you;
+  useEffect(() => {
+    const t = makeT((view?.config ?? draft)?.theme?.texts);
+    document.title = (paused ? `⏸ ${t("paused")} · ` : myTurn ? `▶ ${t("yourTurn")} · ` : "") + name;
+  }, [name, paused, myTurn, view?.config, draft]);
 
   const leave = async () => {
     await send("leave");
