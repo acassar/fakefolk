@@ -75,6 +75,9 @@ export const DEFAULT_TEXTS = {
   continueWithout: "Continuer sans {name}",
   continueHelp: "Ses tours seront passés jusqu'à son retour.",
   away: "absent(e)",
+  justWatch: "Juste regarder (spectateur)",
+  youWatch: "Tu regardes la partie",
+  spectatorsList: "Spectateurs : {names}",
   soundOn: "Son : oui",
   soundOff: "Son : non",
 

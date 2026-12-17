@@ -255,6 +255,9 @@ export interface GameView {
   config: GameConfig;
   phase: Phase;
   you: string;
+  /** Vrai si on regarde la partie sans jouer. */
+  spectator: boolean;
+  spectators: string[];
   players: PlayerView[];
   order: string[];
   current: string | null;

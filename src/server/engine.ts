@@ -35,6 +35,8 @@ interface Player {
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
+const MAX_SPECTATORS = 20;
+
 export class GameError extends Error {}
 
 export class Game {
@@ -55,7 +57,7 @@ export class Game {
   winners: string[] | null = null;
   winText: string | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
-  private events: (GameEvent & { to?: string[] })[] = [];
+  private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   private seq = 0;
 
   constructor(code: string, config: GameConfig, rng: Rng = Math.random) {
@@ -87,8 +89,8 @@ export class Game {
     if (this.log.length > 300) this.log.shift();
   }
 
-  private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[]) {
-    this.events.push({ ...(ev as GameEvent), seq: ++this.seq, to });
+  private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[], except?: string[]) {
+    this.events.push({ ...(ev as GameEvent), seq: ++this.seq, to, except });
     if (this.events.length > 60) this.events.shift();
   }
 
@@ -172,7 +174,30 @@ export class Game {
     return this.players.filter((x) => !x.ko && !x.connected && !x.away).map((x) => x.id);
   }
 
+  /** Spectateurs : voient la partie comme un joueur qui ne connaît aucun secret. */
+  spectators: { id: string; name: string; connected: boolean }[] = [];
+
+  spectate(id: string, name: string) {
+    if (this.players.some((x) => x.id === id)) throw new GameError("Tu joues déjà dans ce salon.");
+    const existing = this.spectators.find((x) => x.id === id);
+    if (existing) {
+      existing.connected = true;
+      return;
+    }
+    if (this.spectators.length >= MAX_SPECTATORS) throw new GameError("Trop de spectateurs.");
+    this.spectators.push({ id, name: name.trim().slice(0, 20) || "Anonyme", connected: true });
+  }
+
+  isSpectator(id: string) {
+    return this.spectators.some((x) => x.id === id);
+  }
+
   setConnected(id: string, connected: boolean) {
+    const sp = this.spectators.find((x) => x.id === id);
+    if (sp) {
+      sp.connected = connected;
+      return;
+    }
     const pl = this.players.find((x) => x.id === id);
     if (!pl || pl.connected === connected) return;
     const wasPaused = this.waitingFor.length > 0;
@@ -209,6 +234,10 @@ export class Game {
 
   /** Départ volontaire : dans le salon, la place est libérée ; en partie, le joueur reste (déconnecté). */
   leave(id: string) {
+    if (this.isSpectator(id)) {
+      this.spectators = this.spectators.filter((x) => x.id !== id);
+      return;
+    }
     if (this.phase !== "lobby") return this.setConnected(id, false);
     this.players = this.players.filter((x) => x.id !== id);
     if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
@@ -406,8 +435,7 @@ export class Game {
     const view = { deck: card.deck, id: card.id, name: card.name, text: card.text };
     if (e.type === "ragot") {
       this.emit({ kind: "draw", player: me.id, deck: card.deck, card: view }, [me.id]);
-      this.emit({ kind: "draw", player: me.id, deck: card.deck, card: null },
-        this.players.filter((x) => x.id !== me.id).map((x) => x.id));
+      this.emit({ kind: "draw", player: me.id, deck: card.deck, card: null }, undefined, [me.id]);
       this.say(this.t("logDrawSecret", { name: this.label(me), deck: deckName }));
       this.say(this.t("logYourCard", { deck: deckName, card: card.name, text: card.text }), [me.id]);
       this.pendingCard = card;
@@ -754,6 +782,8 @@ export class Game {
       config: this.config,
       phase: this.phase,
       you: forId,
+      spectator: !me,
+      spectators: this.spectators.filter((x) => x.connected).map((x) => x.name),
       players,
       order: this.order,
       current: cur?.id ?? null,
@@ -767,8 +797,8 @@ export class Game {
       winners: this.winners,
       winText: this.winText,
       events: this.events
-        .filter((e) => !e.to || e.to.includes(forId))
-        .map(({ to, ...e }) => e as GameEvent),
+        .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))
+        .map(({ to, except, ...e }) => e as GameEvent),
       log: this.log
         .filter((l) => !l.to || l.to.includes(forId))
         .slice(-80)
