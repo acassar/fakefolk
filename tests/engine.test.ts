@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { Game, GameError } from "../src/server/engine";
 import { validateConfig } from "../src/shared/config";
-import { DEFAULT_TEXTS } from "../src/shared/texts";
+import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
@@ -117,6 +117,14 @@ describe("thème", () => {
     }
     g.start("player-0");
     expect(g.view("player-1").log.at(-1)!.text).toMatch(/!!$/);
+  });
+
+  it("contracte « de Le » et « à Le » devant un nom du thème", () => {
+    const t = makeT({});
+    expect(t("turnOf", { name: "Le Débatteur" })).toBe("Au tour du Débatteur");
+    expect(t("logTurn", { name: "Les Jumeaux (Adri)" })).toBe("C'est aux Jumeaux (Adri) de jouer.");
+    expect(t("turnOf", { name: "La DJ" })).toBe("Au tour de La DJ");
+    expect(t("turnOf", { name: "Lecteur" })).toBe("Au tour de Lecteur");
   });
 
   it("les cartes piochées en secret ne fuient pas dans les événements", () => {

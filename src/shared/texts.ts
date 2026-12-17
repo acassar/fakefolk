@@ -36,6 +36,7 @@ export const DEFAULT_TEXTS = {
   turnOf: "Au tour de {name}",
   sevenAnywhere: "7 · au choix",
   yourCampCard: "Ta carte camp",
+  yourTrait: "Ton trait",
   secret: "Secret",
   holdToSee: "Maintiens appuyé pour la voir",
   revealed: "révélée",
@@ -176,6 +177,12 @@ export const DEFAULT_TEXTS = {
 
 export type TextKey = keyof typeof DEFAULT_TEXTS;
 
+/** « de Le Gourmand » → « du Gourmand », « à Les Jumeaux » → « aux Jumeaux » (noms venant du thème). */
+const CONTRACT: Record<string, Record<string, string>> = {
+  de: { le: "du", les: "des" }, De: { le: "Du", les: "Des" },
+  à: { le: "au", les: "aux" }, À: { le: "Au", les: "Aux" },
+};
+
 export function makeT(overrides?: Partial<Record<string, string>>) {
   const get = (k: string) => {
     const o = overrides?.[k];
@@ -183,12 +190,12 @@ export function makeT(overrides?: Partial<Record<string, string>>) {
   };
   return (key: TextKey, vars: Record<string, string | number> = {}) => {
     const tpl = get(key);
-    return tpl.replace(/\{(\w+)\}/g, (_, k) =>
-      k in vars
-        ? String(vars[k])
-        : k in DEFAULT_TEXTS
-          ? get(k)
-          : `{${k}}`,
-    );
+    return tpl.replace(/(?<=^|[\s(«'’])(?:(de|De|à|À) )?\{(\w+)\}/g, (_, prep: string | undefined, k: string) => {
+      const value = k in vars ? String(vars[k]) : k in DEFAULT_TEXTS ? get(k) : `{${k}}`;
+      if (!prep) return value;
+      const m = /^(le|les) (.*)$/is.exec(value);
+      const merged = m && CONTRACT[prep][m[1].toLowerCase()];
+      return merged ? `${merged} ${m[2]}` : `${prep} ${value}`;
+    });
   };
 }
