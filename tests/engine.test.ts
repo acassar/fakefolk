@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Game, GameError } from "../src/server/engine";
 import { validateConfig } from "../src/shared/config";
 import { DEFAULT_TEXTS } from "../src/shared/texts";
-import type { Action, GameConfig } from "../src/shared/types";
+import type { Action, GameConfig, Phase } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
   readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
@@ -488,7 +488,7 @@ describe("secrets", () => {
         for (let k = 0; k < 600 && g.phase !== "over"; k++) {
           const before = g.current!.id;
           try { g.act(before, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(before, { type: "endTurn" }); }
-          if (rnd() < 0.05 && g.phase !== "over") {
+          if (rnd() < 0.05 && (g.phase as Phase) !== "over") {
             const spy = g.players.find((p) => p.id === g.current!.id)!;
             try { g.act(spy.id, { type: "spy", target: g.players.find((p) => p.id !== spy.id)!.id }); } catch (e) { if (!(e instanceof GameError)) throw e; }
           }
