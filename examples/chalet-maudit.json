@@ -1,0 +1,688 @@
+{
+  "name": "Le Chalet Maudit",
+  "description": "Une tempête de neige vous coupe du monde. À minuit, certains d'entre vous ne sont plus tout à fait eux-mêmes.",
+  "camps": {
+    "hero": {
+      "name": "Les Fêtards",
+      "description": "Gagnent quand tous les Possédés sont KO.",
+      "power": {
+        "name": "Toast de minuit",
+        "text": "Une fois révélé : reviens à tes PV max.",
+        "effect": "healFull"
+      }
+    },
+    "villain": {
+      "name": "Les Possédés",
+      "description": "Gagnent quand tous les Fêtards sont KO, ou quand 3 personnages sont KO.",
+      "power": {
+        "name": "Regard vide",
+        "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+        "effect": "doubleAttack"
+      }
+    },
+    "neutral": {
+      "name": "Les Pique-assiettes",
+      "description": "Gagnent s'ils ont rempli leur objectif secret à la fin.",
+      "power": {
+        "name": "Dans les poches",
+        "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+        "effect": "stealItem"
+      }
+    }
+  },
+  "objectives": [
+    {
+      "id": "survive",
+      "name": "Survivant",
+      "text": "Être encore debout à la fin de la partie.",
+      "effect": "survive"
+    },
+    {
+      "id": "collect",
+      "name": "Collectionneur",
+      "text": "Posséder au moins 4 objets à la fin de la partie.",
+      "effect": "collect",
+      "count": 4
+    },
+    {
+      "id": "firstblood",
+      "name": "Opportuniste",
+      "text": "Mettre KO quelqu'un pendant ton propre tour.",
+      "effect": "koOnOwnTurn"
+    }
+  ],
+  "wings": [
+    "Rez-de-chaussée",
+    "Sous-sol",
+    "Étage"
+  ],
+  "rooms": [
+    {
+      "id": "cave",
+      "name": "Cave à vin",
+      "dice": [
+        2,
+        3
+      ],
+      "text": "Pioche une carte Bouteille.",
+      "effect": {
+        "type": "draw",
+        "deck": "bouteille"
+      }
+    },
+    {
+      "id": "jacuzzi",
+      "name": "Jacuzzi de la terrasse",
+      "dice": [
+        4,
+        5
+      ],
+      "text": "Soigne-toi de 2 PV.",
+      "effect": {
+        "type": "heal",
+        "amount": 2
+      }
+    },
+    {
+      "id": "cuisine",
+      "name": "Cuisine",
+      "dice": [
+        6
+      ],
+      "text": "Pioche une carte Apéro.",
+      "effect": {
+        "type": "draw",
+        "deck": "apero"
+      }
+    },
+    {
+      "id": "salon",
+      "name": "Salon et cheminée",
+      "dice": [
+        8
+      ],
+      "text": "Pioche une carte Ragot et donne-la en secret.",
+      "effect": {
+        "type": "draw",
+        "deck": "ragot"
+      }
+    },
+    {
+      "id": "garage",
+      "name": "Garage à skis",
+      "dice": [
+        9
+      ],
+      "text": "Pioche une carte Bagarre.",
+      "effect": {
+        "type": "draw",
+        "deck": "bagarre"
+      }
+    },
+    {
+      "id": "grenier",
+      "name": "Grenier",
+      "dice": [
+        10
+      ],
+      "text": "Inflige 2 dégâts à quelqu'un, ou soigne-toi de 1 PV.",
+      "effect": {
+        "type": "hurtOrHeal",
+        "damage": 2,
+        "heal": 1
+      }
+    }
+  ],
+  "decks": [
+    {
+      "id": "apero",
+      "name": "Apéro",
+      "cards": [
+        {
+          "id": "raclette",
+          "name": "Raclette généreuse",
+          "text": "Tout le monde dans ta pièce se soigne de 1 PV.",
+          "copies": 2,
+          "effect": {
+            "type": "healRoom",
+            "amount": 1
+          }
+        },
+        {
+          "id": "tisane",
+          "name": "Tisane réconfortante",
+          "text": "Soigne-toi de 3 PV.",
+          "copies": 2,
+          "effect": {
+            "type": "healSelf",
+            "amount": 3
+          }
+        },
+        {
+          "id": "vinchaud",
+          "name": "Thermos de vin chaud",
+          "text": "Objet : +2 PV max.",
+          "copies": 2,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "maxHp": 2
+            }
+          }
+        },
+        {
+          "id": "plaid",
+          "name": "Plaid en laine",
+          "text": "Objet : tu subis 1 dégât de moins par attaque.",
+          "copies": 2,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "defense": 1
+            }
+          }
+        },
+        {
+          "id": "chips",
+          "name": "Chips au paprika",
+          "text": "Objet : tes attaques ratées infligent quand même 1 dégât.",
+          "copies": 1,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "missToOne": true
+            }
+          }
+        },
+        {
+          "id": "fondue",
+          "name": "Fondue partagée",
+          "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
+          "copies": 2,
+          "effect": {
+            "type": "healTargetAndSelf",
+            "target": 2,
+            "self": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "bagarre",
+      "name": "Bagarre",
+      "cards": [
+        {
+          "id": "raquette",
+          "name": "Raquette de ping-pong",
+          "text": "Objet : +1 dégât par attaque.",
+          "copies": 2,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "attackBonus": 1
+            }
+          }
+        },
+        {
+          "id": "batte",
+          "name": "Crosse de hockey",
+          "text": "Objet : +1 dégât par attaque.",
+          "copies": 1,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "attackBonus": 1
+            }
+          }
+        },
+        {
+          "id": "boules",
+          "name": "Bataille de boules de neige",
+          "text": "1 dégât à tous les autres joueurs de ton aile.",
+          "copies": 2,
+          "effect": {
+            "type": "damageWing",
+            "amount": 1
+          }
+        },
+        {
+          "id": "fart",
+          "name": "Fart de ski renversé",
+          "text": "Un joueur au choix glisse jusque dans ta pièce.",
+          "copies": 2,
+          "effect": {
+            "type": "pullToMyRoom"
+          }
+        },
+        {
+          "id": "poussee",
+          "name": "Poussée dans la poudreuse",
+          "text": "2 dégâts à un joueur de ton aile.",
+          "copies": 2,
+          "effect": {
+            "type": "damageTarget",
+            "amount": 2,
+            "range": "wing"
+          }
+        },
+        {
+          "id": "petard",
+          "name": "Pétard mal allumé",
+          "text": "3 dégâts à un joueur… sauf sur un 1 ou 2 au dé, où c'est toi qui les prends.",
+          "copies": 2,
+          "effect": {
+            "type": "risky",
+            "amount": 3,
+            "failOn": [
+              1,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bouteille",
+      "name": "Bouteille",
+      "cards": [
+        {
+          "id": "grandcru",
+          "name": "Grand cru",
+          "text": "Soigne-toi de 3 PV.",
+          "copies": 2,
+          "effect": {
+            "type": "healSelf",
+            "amount": 3
+          }
+        },
+        {
+          "id": "piquette",
+          "name": "Piquette",
+          "text": "Tu perds 2 PV.",
+          "copies": 2,
+          "effect": {
+            "type": "damageSelf",
+            "amount": 2
+          }
+        },
+        {
+          "id": "mystere",
+          "name": "Bouteille mystère",
+          "text": "Vole un objet au joueur de ton choix.",
+          "copies": 2,
+          "effect": {
+            "type": "stealItem"
+          }
+        },
+        {
+          "id": "genepi",
+          "name": "Génépi maison",
+          "text": "Lance un dé : pair, +2 PV ; impair, -2 PV.",
+          "copies": 3,
+          "effect": {
+            "type": "gamble",
+            "heal": 2,
+            "damage": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "ragot",
+      "name": "Ragot",
+      "cards": [
+        {
+          "id": "r1",
+          "name": "Regard fuyant",
+          "text": "Si tu es Possédé, perds 1 PV.",
+          "copies": 2,
+          "effect": {
+            "type": "ragot",
+            "condition": "villain",
+            "action": "damage",
+            "amount": 1
+          }
+        },
+        {
+          "id": "r2",
+          "name": "Trop gentil pour être honnête",
+          "text": "Si tu es Fêtard, perds 1 PV.",
+          "copies": 1,
+          "effect": {
+            "type": "ragot",
+            "condition": "hero",
+            "action": "damage",
+            "amount": 1
+          }
+        },
+        {
+          "id": "r3",
+          "name": "Racket amical",
+          "text": "Si tu n'es pas Fêtard, donne-moi un objet, ou perds 1 PV si tu n'en as pas.",
+          "copies": 2,
+          "effect": {
+            "type": "ragot",
+            "condition": "not-hero",
+            "action": "giveItemOrDamage",
+            "amount": 1
+          }
+        },
+        {
+          "id": "r4",
+          "name": "Toujours là quand il y a à manger",
+          "text": "Si tu es Pique-assiette, perds 2 PV.",
+          "copies": 1,
+          "effect": {
+            "type": "ragot",
+            "condition": "neutral",
+            "action": "damage",
+            "amount": 2
+          }
+        },
+        {
+          "id": "r5",
+          "name": "Câlin sincère",
+          "text": "Si tu es Fêtard, soigne-toi de 1 PV.",
+          "copies": 1,
+          "effect": {
+            "type": "ragot",
+            "condition": "hero",
+            "action": "heal",
+            "amount": 1
+          }
+        },
+        {
+          "id": "r6",
+          "name": "Sourire en coin",
+          "text": "Si tu n'es pas Possédé, perds 1 PV.",
+          "copies": 1,
+          "effect": {
+            "type": "ragot",
+            "condition": "not-villain",
+            "action": "damage",
+            "amount": 1
+          }
+        },
+        {
+          "id": "r7",
+          "name": "Les yeux rouges",
+          "text": "Si tu es Possédé, soigne-toi de 1 PV.",
+          "copies": 1,
+          "effect": {
+            "type": "ragot",
+            "condition": "villain",
+            "action": "heal",
+            "amount": 1
+          }
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "retard",
+      "name": "Le Retardataire",
+      "hp": 12,
+      "quote": "J'arrive dans 5 minutes !",
+      "trait": {
+        "name": "À la bourre",
+        "text": "Joue en dernier, mais ne peut pas être attaqué avant son premier tour.",
+        "effect": {
+          "type": "lateStarter"
+        }
+      }
+    },
+    {
+      "id": "gourmand",
+      "name": "Le Gourmand",
+      "hp": 11,
+      "quote": "Tu finis pas ton assiette ?",
+      "trait": {
+        "name": "Estomac sur pattes",
+        "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
+        "effect": {
+          "type": "bigEater",
+          "bonus": 1
+        }
+      }
+    },
+    {
+      "id": "debatteur",
+      "name": "Le Débatteur",
+      "hp": 9,
+      "quote": "Techniquement, j'ai raison.",
+      "trait": {
+        "name": "Mauvaise foi",
+        "text": "Si son attaque rate, il relance automatiquement une fois.",
+        "effect": {
+          "type": "rerollMiss"
+        }
+      }
+    },
+    {
+      "id": "dormeur",
+      "name": "La Marmotte",
+      "hp": 13,
+      "quote": "Je ferme juste les yeux deux minutes.",
+      "trait": {
+        "name": "Sieste",
+        "text": "Au lieu de se déplacer, peut passer son tour pour se soigner de 2 PV.",
+        "effect": {
+          "type": "nap",
+          "amount": 2
+        }
+      }
+    },
+    {
+      "id": "radin",
+      "name": "Le Sans-portefeuille",
+      "hp": 10,
+      "quote": "Tu me dépannes ? Je te rembourse demain.",
+      "trait": {
+        "name": "Tu me dépannes ?",
+        "text": "Quand il met quelqu'un KO, récupère 2 objets au lieu d'un.",
+        "effect": {
+          "type": "looter",
+          "count": 2
+        }
+      }
+    },
+    {
+      "id": "perdu",
+      "name": "La Boussole cassée",
+      "hp": 14,
+      "quote": "C'est par là, j'en suis sûr(e).",
+      "trait": {
+        "name": "Perdu(e) sans GPS",
+        "text": "Sur un 7, va dans une pièce au hasard au lieu de choisir.",
+        "effect": {
+          "type": "lostOn7"
+        }
+      }
+    },
+    {
+      "id": "rancunier",
+      "name": "Le Rancunier",
+      "hp": 10,
+      "quote": "Je m'en souviendrai.",
+      "trait": {
+        "name": "Rancune tenace",
+        "text": "Quand il survit à une attaque, l'attaquant perd 1 PV.",
+        "effect": {
+          "type": "vengeful",
+          "amount": 1
+        }
+      }
+    },
+    {
+      "id": "paparazzi",
+      "name": "Le Paparazzi",
+      "hp": 11,
+      "quote": "Bouge pas, c'est pour la story !",
+      "trait": {
+        "name": "Toujours le téléphone",
+        "text": "Une fois par partie, découvre en secret le camp d'un joueur.",
+        "effect": {
+          "type": "spy"
+        }
+      }
+    },
+    {
+      "id": "bricoleur",
+      "name": "Le Bricoleur",
+      "hp": 12,
+      "quote": "Attends, je peux réparer ça.",
+      "trait": {
+        "name": "Système D",
+        "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
+        "effect": {
+          "type": "bigEater",
+          "bonus": 1
+        }
+      }
+    },
+    {
+      "id": "dj",
+      "name": "La DJ",
+      "hp": 10,
+      "quote": "Allez, une dernière chanson !",
+      "trait": {
+        "name": "Rappel",
+        "text": "Si son attaque rate, elle relance automatiquement une fois.",
+        "effect": {
+          "type": "rerollMiss"
+        }
+      }
+    }
+  ],
+  "theme": {
+    "fonts": {
+      "stylesheet": "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,700;9..144,800;9..144,900&display=swap",
+      "title": "\"Fraunces\", Georgia, serif",
+      "text": "\"Atkinson Hyperlegible\", system-ui, sans-serif"
+    },
+    "radius": {
+      "s": "6px",
+      "m": "12px",
+      "l": "20px"
+    },
+    "modes": [
+      {
+        "id": "nuit",
+        "name": "Nuit",
+        "colors": {
+          "background": "#121821",
+          "surface": "#1b2330",
+          "surfaceHigh": "#253042",
+          "border": "#3a4659",
+          "text": "#f3ede3",
+          "textMuted": "#a9b3c1",
+          "onColor": "#16120d",
+          "primary": "#f3ede3",
+          "onPrimary": "#16120d",
+          "accent": "#f08a3c",
+          "damage": "#e5533d",
+          "heal": "#5ec79a",
+          "board": "#5a3420",
+          "boardWing": "#8a5636",
+          "boardRoom": "#2a2019",
+          "boardLabel": "#fff4e6",
+          "veil": "rgba(8,11,16,0.72)",
+          "pieceShadow": "0 4px 0 rgba(0,0,0,0.45)",
+          "modalShadow": "0 24px 60px rgba(0,0,0,0.55)"
+        },
+        "camps": {
+          "hero": "#f2b134",
+          "villain": "#4a9be0",
+          "neutral": "#8fbf5a"
+        },
+        "decks": {
+          "apero": "#e0a43c",
+          "bagarre": "#e5533d",
+          "bouteille": "#cc6b8f",
+          "ragot": "#93a4bb"
+        },
+        "pawns": [
+          "#ff8a70",
+          "#4fd1b5",
+          "#efe36b",
+          "#b3a5f5",
+          "#f5a3cf",
+          "#d9b98c",
+          "#f3ede3",
+          "#7f8a99",
+          "#7ed957",
+          "#c084fc"
+        ]
+      },
+      {
+        "id": "neige",
+        "name": "Neige",
+        "colors": {
+          "background": "#f5f0e8",
+          "surface": "#fffaf2",
+          "surfaceHigh": "#ece4d6",
+          "border": "#cfc2ad",
+          "text": "#1f1a15",
+          "textMuted": "#5e5448",
+          "onColor": "#16120d",
+          "primary": "#1f1a15",
+          "onPrimary": "#fffaf2",
+          "accent": "#e8782c",
+          "damage": "#e0503a",
+          "heal": "#3fb07f",
+          "board": "#7a4528",
+          "boardWing": "#a8693f",
+          "boardRoom": "#e9d8bf",
+          "boardLabel": "#fff4e6",
+          "veil": "rgba(31,26,21,0.55)",
+          "pieceShadow": "0 4px 0 rgba(90,52,32,0.25)",
+          "modalShadow": "0 24px 60px rgba(31,26,21,0.25)"
+        },
+        "camps": {
+          "hero": "#e9a21c",
+          "villain": "#3f8fd6",
+          "neutral": "#86b84f"
+        },
+        "decks": {
+          "apero": "#dd9c2c",
+          "bagarre": "#e0503a",
+          "bouteille": "#cf6a90",
+          "ragot": "#8a9db6"
+        },
+        "pawns": [
+          "#ff8a70",
+          "#3cc2a5",
+          "#e3d33f",
+          "#9d8ef0",
+          "#f08fc3",
+          "#cfa871",
+          "#ffffff",
+          "#8a95a4",
+          "#5fbf3a",
+          "#a66be8"
+        ]
+      }
+    ],
+    "icons": {
+      "decks": {
+        "apero": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 18h18v-5L8 6 3 13z\"/><circle cx=\"9\" cy=\"14\" r=\"1.3\"/><circle cx=\"15\" cy=\"15\" r=\"1\"/></svg>",
+        "bagarre": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/></svg>",
+        "bouteille": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2h4M10.5 2v4L8 10v11h8V10l-2.5-4V2M8 14h8\"/></svg>",
+        "ragot": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H10l-5 4v-4H4z\"/><path d=\"M9 10.5h.01M12 10.5h.01M15 10.5h.01\" stroke-width=\"3\"/></svg>"
+      },
+      "camps": {
+        "hero": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5l-5.3 2.9 1.2-6-4.5-4.1 6-.7z\"/></svg>",
+        "villain": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5\"/></svg>",
+        "neutral": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 2v6a2 2 0 0 0 4 0V2M9 10v12M17 22V2c-2 1.5-3 4-3 7s1 4 3 4\"/></svg>"
+      },
+      "actions": {
+        "attack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"6.5\"/><path d=\"M14.8 14.8 21 21\"/><circle cx=\"18.5\" cy=\"5.5\" r=\"1.5\"/></svg>"
+      }
+    },
+    "texts": {
+      "logRagotDamage": "{name} perd {amount} {hp}. Tiens donc…",
+      "logGambleKo": "Dé : {roll}. Fallait pas."
+    }
+  }
+}

@@ -1,0 +1,598 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Action, CampKind, CardView, GameEvent, GameView, PlayerView } from "../shared/types";
+import { send } from "./socket";
+import { Avatar, ThemeSwitch } from "./Lobby";
+import { Icon, useTheme } from "./theme";
+import { D4, D6 } from "./Dice3D";
+import { playSound } from "./sound";
+
+interface Props {
+  view: GameView;
+  onError: (e: string) => void;
+  onLeave: () => void;
+}
+
+interface Float { id: number; player: string; kind: "damage" | "heal"; amount: number }
+type DiceState = { d6: number; d4: number; rolling: boolean };
+
+const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Transforme les événements du serveur en effets visuels éphémères. */
+function useEffects(view: GameView) {
+  const last = useRef<number | null>(null);
+  const [floats, setFloats] = useState<Float[]>([]);
+  const [hit, setHit] = useState<Record<string, number>>({});
+  const [healed, setHealed] = useState<Record<string, number>>({});
+  const [arrive, setArrive] = useState<Record<string, number>>({});
+  const [flashRoom, setFlashRoom] = useState<string | null>(null);
+  const [dice, setDice] = useState<DiceState | null>(null);
+  const [drawn, setDrawn] = useState<{ key: number; deck: string; card: CardView | null } | null>(null);
+  const [reveal, setReveal] = useState<{ key: number; player: string; camp: CampKind; ko: boolean } | null>(null);
+  const [banner, setBanner] = useState<number | null>(null);
+  const timers = useRef<number[]>([]);
+
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  useEffect(() => {
+    const later = (fn: () => void, ms: number) =>
+      timers.current.push(window.setTimeout(fn, reduced() ? Math.min(ms, 300) : ms));
+    const evs = view.events;
+    if (last.current === null) {
+      last.current = evs.at(-1)?.seq ?? 0;
+      const roll = [...evs].reverse().find((e) => e.kind === "roll") as Extract<GameEvent, { kind: "roll" }> | undefined;
+      if (roll && view.lastRoll) setDice({ d6: roll.d6, d4: roll.d4, rolling: false });
+      return;
+    }
+    const fresh = evs.filter((e) => e.seq > last.current!);
+    if (!fresh.length) return;
+    last.current = fresh.at(-1)!.seq;
+    let delay = 0;
+    for (const e of fresh) {
+      const at = delay;
+      switch (e.kind) {
+        case "roll":
+          setDice({ d6: e.d6, d4: e.d4, rolling: true });
+          playSound("roll");
+          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), at + 950);
+          delay += 1000;
+          break;
+        case "move":
+          later(() => {
+            setArrive((a) => ({ ...a, [e.player]: e.seq }));
+            setFlashRoom(e.room);
+            playSound("move");
+          }, at);
+          later(() => setFlashRoom(null), at + 1000);
+          break;
+        case "draw":
+          later(() => {
+            setDrawn({ key: e.seq, deck: e.deck, card: e.card });
+            playSound("draw");
+          }, at);
+          later(() => setDrawn((d) => (d?.key === e.seq ? null : d)), at + (e.card ? 2600 : 1500));
+          delay += 400;
+          break;
+        case "attack":
+          later(() => {
+            setHit((h) => ({ ...h, [e.target]: e.seq }));
+            playSound("attack");
+          }, at);
+          break;
+        case "damage":
+        case "heal": {
+          const f: Float = { id: e.seq, player: e.player, kind: e.kind, amount: e.amount };
+          later(() => {
+            setFloats((fs) => [...fs, f]);
+            playSound(e.kind);
+            if (e.kind === "damage") setHit((h) => ({ ...h, [e.player]: e.seq }));
+            else setHealed((h) => ({ ...h, [e.player]: e.seq }));
+          }, at);
+          later(() => setFloats((fs) => fs.filter((x) => x.id !== f.id)), at + 1400);
+          break;
+        }
+        case "reveal":
+        case "ko":
+          later(() => {
+            setReveal({ key: e.seq, player: e.player, camp: e.camp, ko: e.kind === "ko" });
+            playSound(e.kind);
+          }, at + 200);
+          later(() => setReveal((r) => (r?.key === e.seq ? null : r)), at + 3400);
+          delay += 400;
+          break;
+        case "win":
+          later(() => playSound("win"), at + 300);
+          break;
+        case "turn":
+          if (e.player === view.you) {
+            later(() => {
+              setBanner(e.seq);
+              playSound("turn");
+            }, at + 300);
+            later(() => setBanner((b) => (b === e.seq ? null : b)), at + 1900);
+          }
+          break;
+      }
+    }
+  }, [view.events, view.you, view.lastRoll]);
+
+  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, closeReveal: () => setReveal(null) };
+}
+
+export function Board({ view, onError, onLeave }: Props) {
+  const { t, pawnColor, campColor, deckColor, icon } = useTheme();
+  const cfg = view.config;
+  const fx = useEffects(view);
+  const me = view.players.find((p) => p.id === view.you)!;
+  const current = view.players.find((p) => p.id === view.current);
+  const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
+  const seat = (id: string) => view.players.findIndex((p) => p.id === id);
+  const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
+  const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
+  const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
+  const wingIdx = (room: string | null) => view.wings.findIndex((w) => room !== null && w.includes(room));
+  const deckName = (id: string) => cfg.decks.find((d) => d.id === id)?.name ?? id;
+
+  const act = async (a: Action) => {
+    const r = await send("act", a);
+    if (!r.ok) onError(r.error);
+  };
+
+  const others = view.players.filter((p) => !p.ko && p.id !== me.id);
+  const attackable = others.filter((p) => {
+    const late = charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
+    return me.room && wingIdx(p.room) === wingIdx(me.room) && !late;
+  });
+  const maxHp = Math.max(...view.players.map((p) => p.maxHp), 1);
+
+  const pawn = (p: PlayerView) => (
+    <span
+      key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
+      title={`${label(p)} (${p.name})`}
+      className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""}`}
+      style={{ background: pawnColor(seat(p.id)) }}
+    >
+      {label(p).replace(/^(le|la|les|l')\s*/i, "")[0]?.toUpperCase()}
+      {fx.hit[p.id] && <span className="impact" />}
+    </span>
+  );
+
+  const revealedPlayer = fx.reveal && view.players.find((p) => p.id === fx.reveal!.player);
+
+  return (
+    <div className="game">
+      <header className="topbar">
+        <div className="title">
+          {cfg.name}
+          <span className="chip">{view.code}</span>
+        </div>
+        {view.phase !== "over" &&
+          (myTurn ? <span className="chip chip--turn">{t("yourTurn")}</span> : <span className="chip">{t("turnOf", { name: label(current) })}</span>)}
+        <ThemeSwitch />
+        <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
+      </header>
+
+      <div className="layout">
+        <div className="main-col">
+          <div className="board">
+            <div className="roof"><span>{t("sevenAnywhere")}</span></div>
+            <div className="wings">
+              {view.wings.map((wing, wi) => (
+                <div key={wi} className={`wing ${wingIdx(me.room) === wi && !me.ko ? "wing--mine" : ""}`}>
+                  <div className="wing-name">{cfg.wings?.[wi] ?? `${wi + 1}`}</div>
+                  {wing.map((rid) => {
+                    const r = roomOf(rid)!;
+                    const deck = r.effect.type === "draw" ? r.effect.deck : null;
+                    return (
+                      <div key={rid} className={`room ${me.room === rid ? "room--here" : ""} ${fx.flashRoom === rid ? "room--flash" : ""}`}>
+                        <div className="room-top">
+                          <span className="room-dice">{r.dice.join("–")}</span>
+                          {deck && (
+                            <span className="chip chip--colored" style={{ background: deckColor(deck) }}>
+                              <Icon src={icon("decks", deck)} size={14} />
+                              {deckName(deck)}
+                            </span>
+                          )}
+                        </div>
+                        <h5>{r.name}</h5>
+                        <p>{r.text}</p>
+                        <div className="room-pawns">{view.players.filter((p) => p.room === rid && !p.ko).map(pawn)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="track" style={{ gridTemplateColumns: `repeat(${maxHp + 1}, 1fr)` }}>
+            {Array.from({ length: maxHp + 1 }, (_, hp) => (
+              <div key={hp} className={`track-cell ${hp === 0 ? "track-cell--ko" : ""}`}>
+                <b>{hp === 0 ? t("ko") : hp}</b>
+                {view.players.filter((p) => p.hp === hp).map((p) => (
+                  <span key={p.id} className="pawn" title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
+                ))}
+              </div>
+            ))}
+          </div>
+
+          <div className="players-strip">
+            {view.order.map((id) => {
+              const p = view.players.find((x) => x.id === id)!;
+              const c = charOf(p);
+              const showCamp = p.camp && (p.id !== me.id || p.revealed);
+              return (
+                <div
+                  key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
+                  className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""}`}
+                  title={c ? `${c.trait.name} : ${c.trait.text}` : ""}
+                >
+                  {fx.floats.filter((f) => f.player === id).map((f) => (
+                    <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
+                  ))}
+                  <Avatar c={c} color={pawnColor(seat(id))} size={38} />
+                  <div className="player-info">
+                    <span className="name">
+                      {label(p)} <span className="muted small">· {p.name}{!p.connected && ` · ${t("disconnected")}`}</span>
+                    </span>
+                    <span className="hp-bar" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
+                      {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? "" : "lost"} />)}
+                    </span>
+                    {(showCamp || p.items.length > 0) && (
+                      <span className="player-extra">
+                        {showCamp && (
+                          <span className="chip chip--colored" style={{ background: campColor(p.camp!) }}>
+                            <Icon src={icon("camps", p.camp!)} size={12} />
+                            {cfg.camps[p.camp!].name}
+                          </span>
+                        )}
+                        {p.items.map((it, i) => <span key={i} className="item" title={it.text}>{it.name}</span>)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <aside className="side-col">
+          <CampCard view={view} me={me} />
+          <section className={`panel actions ${myTurn ? "actions--mine" : ""}`} key={`${view.current}-${view.phase}`}>
+            {myTurn ? (
+              <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} />
+            ) : (
+              <>
+                <span className="label">{view.phase === "over" ? view.winText : t("turnOf", { name: label(current) })}</span>
+                {fx.dice && <Dice dice={fx.dice} />}
+              </>
+            )}
+          </section>
+          <Log view={view} />
+        </aside>
+      </div>
+
+      {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
+      {fx.reveal && (
+        <div className="overlay" onClick={fx.closeReveal}>
+          <div className="reveal-box">
+            <CampFace camp={fx.reveal.camp} view={view} />
+            <h2 style={{ color: "var(--text)" }}>
+              {t(fx.reveal.ko ? "logKo" : "logReveal", { name: label(revealedPlayer ?? undefined), camp: cfg.camps[fx.reveal.camp].name })}
+            </h2>
+          </div>
+        </div>
+      )}
+      {fx.banner && (
+        <div className="overlay overlay--soft">
+          <div className="turn-banner">{t("yourTurn")}</div>
+        </div>
+      )}
+      {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
+    </div>
+  );
+}
+
+function Dice({ dice }: { dice: DiceState }) {
+  return (
+    <div className="dice-row" aria-live="polite">
+      <D6 value={dice.d6} rolling={dice.rolling} />
+      <D4 value={dice.d4} rolling={dice.rolling} />
+      {!dice.rolling && <b className="flip-in dice-sum">= {dice.d6 + dice.d4}</b>}
+    </div>
+  );
+}
+
+function CampFace({ camp, view }: { camp: CampKind; view: GameView }) {
+  const { campColor, icon } = useTheme();
+  const c = view.config.camps[camp];
+  return (
+    <div className="camp-card" style={{ background: campColor(camp) }}>
+      <Icon src={icon("camps", camp)} size={64} />
+      <h4>{c.name}</h4>
+      {c.description && <p>{c.description}</p>}
+    </div>
+  );
+}
+
+function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
+  const { t, icon, campColor } = useTheme();
+  const [peek, setPeek] = useState(false);
+  const show = peek || me.revealed || view.phase === "over";
+  const camp = me.camp ? view.config.camps[me.camp] : null;
+  const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
+  return (
+    <section className="panel" style={{ alignItems: "center" }}>
+      <span className="label" style={{ alignSelf: "flex-start" }}>
+        {t("yourCampCard")} {me.revealed && `· ${t("revealed")}`}
+      </span>
+      <div
+        className={`camp-card ${show ? "flip-in" : "camp-card--hidden"}`}
+        key={String(show)}
+        style={show && me.camp ? { background: campColor(me.camp) } : undefined}
+        onPointerDown={() => setPeek(true)}
+        onPointerUp={() => setPeek(false)}
+        onPointerLeave={() => setPeek(false)}
+        onKeyDown={(e) => e.key === " " && setPeek(true)}
+        onKeyUp={() => setPeek(false)}
+        tabIndex={0}
+        role="button"
+        aria-label={t("holdToSee")}
+      >
+        {show && me.camp ? (
+          <>
+            <Icon src={icon("camps", me.camp)} size={44} />
+            <h4>{camp?.name}</h4>
+            {obj && <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>}
+            <p><strong>{t("power")} : {camp?.power.name}</strong>{me.campPowerUsed && ` (${t("used")})`}<br />{camp?.power.text}</p>
+          </>
+        ) : (
+          <>
+            <Icon src={icon("actions", "secret")} size={48} />
+            <h4>{t("secret")}</h4>
+            <p>{t("holdToSee")}</p>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function CardFace({ deck, deckName, card, style }: { deck: string; deckName: string; card: CardView; style?: React.CSSProperties }) {
+  const { deckColor, icon } = useTheme();
+  return (
+    <div className="card card--face" style={style}>
+      <div className="card-band" style={{ background: deckColor(deck) }}>
+        <span>{deckName}</span>
+        <Icon src={icon("decks", deck)} size={16} />
+      </div>
+      <div className="card-body">
+        <h4>{card.name}</h4>
+        <p>{card.text}</p>
+      </div>
+    </div>
+  );
+}
+
+function DrawnCard({ deck, deckName, card }: { deck: string; deckName: string; card: CardView | null }) {
+  const { deckColor, icon } = useTheme();
+  return (
+    <div className="overlay overlay--soft">
+      <div className={`card-fly ${card ? "" : "card-fly--back"}`}>
+        <div className="card-inner">
+          <div className="card card--back" style={{ background: deckColor(deck) }}>
+            <Icon src={icon("decks", deck)} size={56} />
+            <span className="card-name">{deckName}</span>
+          </div>
+          {card && <CardFace deck={deck} deckName={deckName} card={card} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ActionProps {
+  view: GameView;
+  me: PlayerView;
+  others: PlayerView[];
+  attackable: PlayerView[];
+  label: (p?: PlayerView) => string;
+  act: (a: Action) => void;
+  dice: DiceState | null;
+}
+
+function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionProps) {
+  const { t, icon, deckColor } = useTheme();
+  const cfg = view.config;
+  const room = cfg.rooms.find((r) => r.id === me.room);
+  const trait = cfg.characters.find((c) => c.id === me.characterId)?.trait;
+  const power = me.camp ? cfg.camps[me.camp].power : null;
+  const [powerTarget, setPowerTarget] = useState(false);
+  const [spyTarget, setSpyTarget] = useState(false);
+
+  const targets = (list: PlayerView[], f: (p: PlayerView) => void, text: (p: PlayerView) => string, cls = "") =>
+    list.length ? (
+      <div className="targets">
+        {list.map((p) => <button key={p.id} className={`btn ${cls}`} onClick={() => f(p)}>{text(p)}</button>)}
+      </div>
+    ) : (
+      <p className="muted small" style={{ margin: 0 }}>{t("nobodyInRange")}</p>
+    );
+
+  let step = "";
+  let main: ReactNode = null;
+  switch (view.phase) {
+    case "move":
+      step = t("stepMove");
+      main = (
+        <>
+          <button className="btn btn--primary btn--pulse" onClick={() => act({ type: "roll" })}>
+            <Icon src={icon("actions", "roll")} />{t("roll")}
+          </button>
+          {trait?.effect.type === "nap" && (
+            <button className="btn btn--ghost" onClick={() => act({ type: "nap" })}>
+              {t("napButton", { trait: trait.name, amount: trait.effect.amount })}
+            </button>
+          )}
+        </>
+      );
+      break;
+    case "chooseRoom":
+      step = t("stepMove");
+      main = (
+        <>
+          <p style={{ margin: 0 }}>{t("chooseRoom")}</p>
+          <div className="targets">
+            {cfg.rooms.filter((r) => r.id !== me.room).map((r) => (
+              <button key={r.id} className="btn" onClick={() => act({ type: "chooseRoom", room: r.id })}>{r.name}</button>
+            ))}
+          </div>
+        </>
+      );
+      break;
+    case "room": {
+      step = t("stepRoom");
+      const eff = room?.effect;
+      const deck = eff?.type === "draw" ? eff.deck : null;
+      main = (
+        <>
+          <p style={{ margin: 0 }}><strong>{room?.name}</strong> · {room?.text}</p>
+          {eff?.type === "hurtOrHeal" ? (
+            <>
+              {targets(others, (p) => act({ type: "useRoom", mode: "hurt", target: p.id }), (p) => t("hurtTarget", { amount: eff.damage, name: label(p) }), "btn--attack")}
+              <button className="btn" onClick={() => act({ type: "useRoom", mode: "heal" })}>{t("healMe", { amount: eff.heal })}</button>
+            </>
+          ) : (
+            <button
+              className="btn btn--primary"
+              style={deck ? { background: deckColor(deck), color: "var(--on-color)" } : undefined}
+              onClick={() => act({ type: "useRoom" })}
+            >
+              {deck && <Icon src={icon("decks", deck)} />}{t("useRoom")}
+            </button>
+          )}
+          <button className="btn btn--ghost btn--small" onClick={() => act({ type: "skipRoom" })}>{t("doNothing")}</button>
+        </>
+      );
+      break;
+    }
+    case "cardTarget": {
+      step = t("stepRoom");
+      const pc = view.pendingCard!;
+      main = (
+        <>
+          <CardFace
+            deck={pc.deck}
+            deckName={cfg.decks.find((d) => d.id === pc.deck)?.name ?? pc.deck}
+            card={pc}
+            style={{ width: "100%", height: "auto", boxShadow: "var(--piece-shadow)" }}
+          />
+          <span className="label">{t("chooseTarget")}</span>
+          {targets(view.players.filter((p) => pc.targets.includes(p.id)), (p) => act({ type: "cardTarget", target: p.id }), (p) => label(p))}
+        </>
+      );
+      break;
+    }
+    case "attack":
+      step = t("stepAttack");
+      main = (
+        <>
+          <p style={{ margin: 0 }}>
+            {t("attackQuestion")}
+            {view.doubleAttack && <strong style={{ color: "var(--damage)" }}> {t("doubled")}</strong>}
+          </p>
+          {targets(attackable, (p) => act({ type: "attack", target: p.id }), (p) => t("attack", { name: label(p) }), "btn--attack")}
+          <button className="btn btn--ghost" onClick={() => act({ type: "endTurn" })}>{t("endTurn")}</button>
+        </>
+      );
+      break;
+  }
+
+  const canPower = me.revealed && !me.campPowerUsed && power;
+  return (
+    <>
+      <span className="label">{step}</span>
+      {dice && view.phase !== "move" && <Dice dice={dice} />}
+      {main}
+      <div className="row" style={{ borderTop: "2px solid var(--border)", paddingTop: 12, gap: 8 }}>
+        {!me.revealed && (
+          <button className="btn btn--reveal btn--small" onClick={() => confirm(t("confirmReveal")) && act({ type: "reveal" })}>
+            <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
+          </button>
+        )}
+        {canPower && (
+          <button className="btn btn--small" onClick={() => (power.effect === "stealItem" ? setPowerTarget(!powerTarget) : act({ type: "campPower" }))}>
+            {t("usePower", { name: power.name })}
+          </button>
+        )}
+        {trait?.effect.type === "spy" && !view.spyUsed && (
+          <button className="btn btn--small" onClick={() => setSpyTarget(!spyTarget)}>{trait.name}</button>
+        )}
+      </div>
+      {powerTarget && canPower &&
+        targets(others.filter((p) => p.items.length), (p) => { setPowerTarget(false); act({ type: "campPower", target: p.id }); }, (p) => t("steal", { name: label(p) }))}
+      {spyTarget && targets(others, (p) => { setSpyTarget(false); act({ type: "spy", target: p.id }); }, (p) => t("spyOn", { name: label(p) }))}
+    </>
+  );
+}
+
+function Log({ view }: { view: GameView }) {
+  const { t } = useTheme();
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: ref.current.scrollHeight, behavior: reduced() ? "auto" : "smooth" });
+  }, [view.log.length]);
+  return (
+    <section className="panel" style={{ flex: 1 }}>
+      <span className="label">{t("log")}</span>
+      <ul className="log" ref={ref}>
+        {view.log.map((l, i) => (
+          <li key={`${l.t}-${i}`} className={l.private ? "secret" : ""}>{l.text}</li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function EndScreen({ view, label, onLeave }: { view: GameView; label: (p?: PlayerView) => string; onLeave: () => void }) {
+  const { t, campColor, icon } = useTheme();
+  const win = [...view.events].reverse().find((e) => e.kind === "win") as Extract<GameEvent, { kind: "win" }> | undefined;
+  const camp = win?.camp ?? "hero";
+  const color = campColor(camp);
+  const confetti = useMemo(
+    () =>
+      reduced()
+        ? []
+        : Array.from({ length: 70 }, (_, i) => ({
+            left: Math.random() * 100,
+            delay: Math.random() * 2.5,
+            dur: 2.5 + Math.random() * 2.5,
+            color: i % 3 === 0 ? "var(--accent)" : i % 3 === 1 ? color : "var(--text)",
+          })),
+    [color],
+  );
+  return (
+    <div className="end" style={{ background: `color-mix(in srgb, ${color} 80%, var(--background))` }}>
+      {confetti.map((c, i) => (
+        <span key={i} className="confetti" style={{ left: `${c.left}%`, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s` }} />
+      ))}
+      <div className="end-box">
+        <div className="row"><Icon src={icon("camps", camp)} size={48} /><h1>{view.winText}</h1></div>
+        <span className="label">{t("winners")}</span>
+        <div className="end-players">
+          {view.players.map((p, i) => (
+            <div
+              key={p.id}
+              className={`end-player ${view.winners?.includes(p.id) ? "" : "lost"}`}
+              style={{ background: p.camp ? campColor(p.camp) : "var(--surface-high)", animationDelay: `${300 + i * 90}ms` }}
+            >
+              <strong>{label(p)}</strong>
+              <span className="small">{p.name}</span>
+              {p.camp && <span className="small">{view.config.camps[p.camp].name}</span>}
+            </div>
+          ))}
+        </div>
+        <button className="btn btn--primary" onClick={onLeave}>{t("leave")}</button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,725 @@
+import type {
+  Action, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
+  GameView, ItemMods, LogEntry, Phase, PlayerView, TraitEffect,
+} from "../shared/types";
+import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS } from "../shared/config";
+import { makeT } from "../shared/texts";
+
+export type Rng = () => number;
+
+interface Card extends CardView {
+  effect: CardConfig["effect"];
+}
+
+interface Player {
+  id: string;
+  name: string;
+  characterId: string | null;
+  connected: boolean;
+  hp: number;
+  maxHp: number;
+  room: string | null;
+  ko: boolean;
+  revealed: boolean;
+  camp: CampKind | null;
+  objectiveId: string | null;
+  items: Card[];
+  campPowerUsed: boolean;
+  hasPlayed: boolean;
+  koOnOwnTurn: boolean;
+  spyUsed: boolean;
+  knownCamps: Set<string>;
+}
+
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+export class GameError extends Error {}
+
+export class Game {
+  readonly code: string;
+  readonly config: GameConfig;
+  private rng: Rng;
+  hostId: string | null = null;
+  phase: Phase = "lobby";
+  players: Player[] = [];
+  order: string[] = [];
+  currentIdx = 0;
+  wings: string[][] = [];
+  decks: Record<string, Card[]> = {};
+  discards: Record<string, Card[]> = {};
+  lastRoll: { d6: number; d4: number } | null = null;
+  pendingCard: Card | null = null;
+  doubleAttack = false;
+  winners: string[] | null = null;
+  winText: string | null = null;
+  private log: (LogEntry & { to?: string[] })[] = [];
+  private events: (GameEvent & { to?: string[] })[] = [];
+  private seq = 0;
+
+  constructor(code: string, config: GameConfig, rng: Rng = Math.random) {
+    this.code = code;
+    this.config = config;
+    this.rng = rng;
+    this.t = makeT(config.theme?.texts);
+  }
+
+  private t: ReturnType<typeof makeT>;
+
+  // ------------------------------------------------------------------ helpers
+
+  private d(n: number) {
+    return 1 + Math.floor(this.rng() * n);
+  }
+
+  private shuffle<T>(a: T[]): T[] {
+    const arr = [...a];
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  private say(text: string, to?: string[]) {
+    this.log.push({ t: Date.now(), text, to });
+    if (this.log.length > 300) this.log.shift();
+  }
+
+  private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[]) {
+    this.events.push({ ...(ev as GameEvent), seq: ++this.seq, to });
+    if (this.events.length > 60) this.events.shift();
+  }
+
+  private p(id: string): Player {
+    const pl = this.players.find((x) => x.id === id);
+    if (!pl) throw new GameError("Joueur inconnu.");
+    return pl;
+  }
+
+  private char(pl: Player): CharacterConfig | undefined {
+    return this.config.characters.find((c) => c.id === pl.characterId);
+  }
+
+  private trait(pl: Player): TraitEffect {
+    return this.char(pl)?.trait.effect ?? { type: "none" };
+  }
+
+  private label(pl: Player) {
+    const c = this.char(pl);
+    return c ? `${c.name} (${pl.name})` : pl.name;
+  }
+
+  private roomName(id: string | null) {
+    return this.config.rooms.find((r) => r.id === id)?.name ?? "nulle part";
+  }
+
+  private wingOf(roomId: string | null) {
+    if (!roomId) return -1;
+    return this.wings.findIndex((w) => w.includes(roomId));
+  }
+
+  get current(): Player | null {
+    if (this.phase === "lobby" || this.phase === "over") return null;
+    return this.p(this.order[this.currentIdx]);
+  }
+
+  private alive() {
+    return this.players.filter((x) => !x.ko);
+  }
+
+  private mods(pl: Player): Required<ItemMods> {
+    const m = { attackBonus: 0, defense: 0, maxHp: 0, missToOne: false };
+    for (const it of pl.items) {
+      if (it.effect.type !== "item") continue;
+      const im = it.effect.mods;
+      m.attackBonus += im.attackBonus ?? 0;
+      m.defense += im.defense ?? 0;
+      m.maxHp += im.maxHp ?? 0;
+      m.missToOne ||= !!im.missToOne;
+    }
+    return m;
+  }
+
+  // ------------------------------------------------------------------- lobby
+
+  join(id: string, name: string) {
+    const existing = this.players.find((x) => x.id === id);
+    if (existing) {
+      existing.connected = true;
+      return;
+    }
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (this.players.length >= MAX_PLAYERS) throw new GameError("Le salon est plein.");
+    name = name.trim().slice(0, 20) || "Anonyme";
+    this.players.push({
+      id, name, characterId: null, connected: true, hp: 0, maxHp: 0, room: null, ko: false,
+      revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
+      hasPlayed: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
+    });
+    if (!this.hostId) this.hostId = id;
+    this.say(this.t("logJoin", { name }));
+  }
+
+  setConnected(id: string, connected: boolean) {
+    const pl = this.players.find((x) => x.id === id);
+    if (!pl) return;
+    pl.connected = connected;
+    if (this.phase === "lobby" && !connected) {
+      this.players = this.players.filter((x) => x.id !== id);
+      if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
+    }
+  }
+
+  pickCharacter(id: string, characterId: string) {
+    if (this.phase !== "lobby") throw new GameError("Trop tard pour changer de personnage.");
+    if (!this.config.characters.some((c) => c.id === characterId))
+      throw new GameError("Personnage inconnu.");
+    if (this.players.some((x) => x.characterId === characterId && x.id !== id))
+      throw new GameError("Ce personnage est déjà pris.");
+    this.p(id).characterId = characterId;
+  }
+
+  start(byId: string) {
+    if (byId !== this.hostId) throw new GameError("Seul l'hôte peut lancer la partie.");
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    const n = this.players.length;
+    if (n < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
+    if (this.players.some((x) => !x.characterId))
+      throw new GameError("Tout le monde doit choisir un personnage.");
+
+    const dist = (this.config.distribution ?? DEFAULT_DISTRIBUTION)[String(n)] ??
+      DEFAULT_DISTRIBUTION[String(n)];
+    const camps: CampKind[] = [
+      ...Array(dist[0]).fill("hero"),
+      ...Array(dist[1]).fill("villain"),
+      ...Array(dist[2]).fill("neutral"),
+    ];
+    while (camps.length < n) camps.push("neutral");
+    const dealt = this.shuffle(camps);
+    const objectives = this.shuffle(this.config.objectives);
+    let oi = 0;
+    this.players.forEach((pl, i) => {
+      const c = this.char(pl)!;
+      pl.camp = dealt[i];
+      pl.hp = pl.maxHp = c.hp;
+      if (pl.camp === "neutral") pl.objectiveId = objectives[oi++ % objectives.length].id;
+    });
+
+    const rooms = this.shuffle(this.config.rooms.map((r) => r.id));
+    this.wings = [rooms.slice(0, 2), rooms.slice(2, 4), rooms.slice(4, 6)];
+
+    for (const deck of this.config.decks) {
+      const cards: Card[] = [];
+      for (const c of deck.cards)
+        for (let k = 0; k < (c.copies ?? 1); k++)
+          cards.push({ deck: deck.id, id: c.id, name: c.name, text: c.text, effect: c.effect });
+      this.decks[deck.id] = this.shuffle(cards);
+      this.discards[deck.id] = [];
+    }
+
+    const shuffled = this.shuffle(this.players.map((x) => x.id));
+    const late = shuffled.filter((id) => this.trait(this.p(id)).type === "lateStarter");
+    this.order = [...shuffled.filter((id) => !late.includes(id)), ...late];
+    this.currentIdx = 0;
+    this.phase = "move";
+    this.emit({ kind: "turn", player: this.current!.id });
+    this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim());
+    for (const pl of this.players) {
+      const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
+      this.say(
+        this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
+          (obj ? " " + this.t("logYourObjective", { name: obj.name, text: obj.text }) : ""),
+        [pl.id],
+      );
+    }
+    this.say(this.t("logTurn", { name: this.label(this.current!) }));
+  }
+
+  // ----------------------------------------------------------------- actions
+
+  act(id: string, a: Action) {
+    if (this.phase === "lobby" || this.phase === "over") throw new GameError("Pas de partie en cours.");
+    const me = this.p(id);
+    if (this.current!.id !== id) throw new GameError("Ce n'est pas ton tour.");
+    if (me.ko) throw new GameError("Tu es KO.");
+
+    this.dispatch(me, a);
+    // Si le joueur actif s'est mis KO tout seul, on passe au suivant.
+    if ((this.phase as Phase) !== "over" && this.current?.ko) this.endTurn();
+  }
+
+  private dispatch(me: Player, a: Action) {
+    switch (a.type) {
+      case "reveal": return this.reveal(me);
+      case "campPower": return this.campPower(me, a.target);
+      case "spy": return this.spy(me, a.target);
+      case "roll": this.need("move"); return this.roll(me);
+      case "nap": {
+        this.need("move");
+        const t = this.trait(me);
+        if (t.type !== "nap") throw new GameError("Tu n'as pas ce trait.");
+        this.heal(me, t.amount);
+        this.say(this.t("logNap", { name: this.label(me), amount: t.amount }));
+        return this.endTurn();
+      }
+      case "chooseRoom": {
+        this.need("chooseRoom");
+        if (a.room === me.room || !this.config.rooms.some((r) => r.id === a.room))
+          throw new GameError("Pièce invalide.");
+        return this.moveTo(me, a.room);
+      }
+      case "useRoom": this.need("room"); return this.useRoom(me, a.mode, a.target);
+      case "skipRoom": this.need("room"); this.phase = "attack"; return;
+      case "cardTarget": this.need("cardTarget"); return this.resolveTargeted(me, a.target);
+      case "attack": this.need("attack"); return this.attack(me, a.target);
+      case "endTurn":
+        if (this.phase !== "attack" && this.phase !== "room")
+          throw new GameError("Tu ne peux pas finir ton tour maintenant.");
+        return this.endTurn();
+    }
+  }
+
+  private need(phase: Phase) {
+    if (this.phase !== phase) throw new GameError("Action impossible à ce moment du tour.");
+  }
+
+  private roll(me: Player) {
+    let d6: number, d4: number, sum: number;
+    let guard = 0;
+    do {
+      d6 = this.d(6); d4 = this.d(4); sum = d6 + d4;
+      const r = this.config.rooms.find((x) => x.dice.includes(sum));
+      if (sum === 7 || !r || r.id !== me.room) break;
+    } while (++guard < 50);
+    this.lastRoll = { d6, d4 };
+    this.emit({ kind: "roll", player: me.id, d6, d4 });
+    if (sum === 7) {
+      if (this.trait(me).type === "lostOn7") {
+        const options = this.config.rooms.filter((r) => r.id !== me.room);
+        const r = options[Math.floor(this.rng() * options.length)];
+        this.say(this.t("logSevenLost", { name: this.label(me) }));
+        return this.moveTo(me, r.id);
+      }
+      this.say(this.t("logSevenChoose", { name: this.label(me) }));
+      this.phase = "chooseRoom";
+      return;
+    }
+    const room = this.config.rooms.find((x) => x.dice.includes(sum))!;
+    this.moveTo(me, room.id, sum);
+  }
+
+  private moveTo(me: Player, room: string, sum?: number) {
+    me.room = room;
+    this.emit({ kind: "move", player: me.id, room });
+    this.say(this.t(sum ? "logMove" : "logMoveNoRoll", { name: this.label(me), sum: sum ?? "", room: this.roomName(room) }));
+    this.phase = "room";
+  }
+
+  private useRoom(me: Player, mode?: "hurt" | "heal", target?: string) {
+    const room = this.config.rooms.find((r) => r.id === me.room)!;
+    const eff = room.effect;
+    if (eff.type === "heal") {
+      this.heal(me, eff.amount);
+      this.say(this.t("logRoomHeal", { name: this.label(me), room: room.name, amount: eff.amount }));
+      this.phase = "attack";
+    } else if (eff.type === "hurtOrHeal") {
+      if (mode === "heal") {
+        this.heal(me, eff.heal);
+        this.say(this.t("logRoomHeal", { name: this.label(me), room: room.name, amount: eff.heal }));
+      } else {
+        const t = this.p(target ?? "");
+        if (t.ko) throw new GameError("Cible invalide.");
+        this.say(this.t("logRoomHurt", { name: this.label(me), target: this.label(t), room: room.name, amount: eff.damage }));
+        this.phase = "attack";
+        this.damage(t, eff.damage, me);
+        return;
+      }
+      this.phase = "attack";
+    } else {
+      this.draw(me, eff.deck);
+    }
+  }
+
+  private draw(me: Player, deckId: string) {
+    let deck = this.decks[deckId];
+    if (!deck.length) {
+      deck = this.decks[deckId] = this.shuffle(this.discards[deckId]);
+      this.discards[deckId] = [];
+    }
+    const card = deck.pop();
+    const deckName = this.config.decks.find((d) => d.id === deckId)?.name ?? deckId;
+    this.phase = "attack";
+    if (!card) {
+      this.say(this.t("logEmptyDeck", { deck: deckName }));
+      return;
+    }
+    const e = card.effect;
+    const view = { deck: card.deck, id: card.id, name: card.name, text: card.text };
+    if (e.type === "ragot") {
+      this.emit({ kind: "draw", player: me.id, deck: card.deck, card: view }, [me.id]);
+      this.emit({ kind: "draw", player: me.id, deck: card.deck, card: null },
+        this.players.filter((x) => x.id !== me.id).map((x) => x.id));
+      this.say(this.t("logDrawSecret", { name: this.label(me), deck: deckName }));
+      this.say(this.t("logYourCard", { deck: deckName, card: card.name, text: card.text }), [me.id]);
+      this.pendingCard = card;
+      this.phase = "cardTarget";
+      return;
+    }
+    this.emit({ kind: "draw", player: me.id, deck: card.deck, card: view });
+    this.say(this.t("logDraw", { name: this.label(me), card: card.name, text: card.text }));
+    if (this.targetsFor(me, card).length && this.needsTarget(card)) {
+      this.pendingCard = card;
+      this.phase = "cardTarget";
+      return;
+    }
+    if (this.needsTarget(card)) {
+      this.say(this.t("logNoTarget"));
+      this.discards[card.deck].push(card);
+      return;
+    }
+    this.applyCard(me, card);
+  }
+
+  private needsTarget(card: Card) {
+    return ["healTargetAndSelf", "damageTarget", "risky", "stealItem", "pullToMyRoom", "ragot"]
+      .includes(card.effect.type);
+  }
+
+  targetsFor(me: Player, card: Card): string[] {
+    const others = this.alive().filter((x) => x.id !== me.id);
+    const e = card.effect;
+    if (e.type === "damageTarget" && e.range === "wing")
+      return others.filter((x) => this.wingOf(x.room) === this.wingOf(me.room) && x.room).map((x) => x.id);
+    if (e.type === "stealItem") return others.filter((x) => x.items.length).map((x) => x.id);
+    return others.map((x) => x.id);
+  }
+
+  private resolveTargeted(me: Player, targetId: string) {
+    const card = this.pendingCard!;
+    if (!this.targetsFor(me, card).includes(targetId)) throw new GameError("Cible invalide.");
+    this.pendingCard = null;
+    this.phase = "attack";
+    this.applyCard(me, card, this.p(targetId));
+  }
+
+  private applyCard(me: Player, card: Card, t?: Player) {
+    const e = card.effect;
+    if (e.type !== "item") this.discards[card.deck].push(card);
+    switch (e.type) {
+      case "item": {
+        me.items.push(card);
+        if (e.mods.maxHp) {
+          me.maxHp += e.mods.maxHp;
+          me.hp += e.mods.maxHp;
+        }
+        this.say(this.t("logKeepItem", { name: this.label(me), card: card.name }));
+        break;
+      }
+      case "healSelf": this.heal(me, e.amount, true); break;
+      case "damageSelf": this.damage(me, e.amount, null); break;
+      case "healRoom":
+        for (const x of this.alive().filter((x) => x.room === me.room)) this.heal(x, e.amount, true);
+        break;
+      case "healTargetAndSelf":
+        this.heal(t!, e.target, true);
+        this.heal(me, e.self, true);
+        this.say(this.t("logHealed", { name: this.label(t!), amount: e.target }));
+        break;
+      case "damageWing": {
+        const w = this.wingOf(me.room);
+        for (const x of this.alive().filter((x) => x.id !== me.id && x.room && this.wingOf(x.room) === w))
+          this.damage(x, e.amount, me);
+        break;
+      }
+      case "damageTarget":
+        this.say(this.t("logAim", { name: this.label(me), target: this.label(t!) }));
+        this.damage(t!, e.amount, me);
+        break;
+      case "risky": {
+        const roll = this.d(6);
+        if (e.failOn.includes(roll)) {
+          this.say(this.t("logRiskyFail", { roll }));
+          this.damage(me, e.amount, null);
+        } else {
+          this.say(this.t("logRiskyOk", { roll, target: this.label(t!), amount: e.amount }));
+          this.damage(t!, e.amount, me);
+        }
+        break;
+      }
+      case "gamble": {
+        const roll = this.d(6);
+        if (roll % 2 === 0) {
+          this.say(this.t("logGambleOk", { roll }));
+          this.heal(me, e.heal, true);
+        } else {
+          this.say(this.t("logGambleKo", { roll }));
+          this.damage(me, e.damage, null);
+        }
+        break;
+      }
+      case "stealItem": this.steal(me, t!); break;
+      case "pullToMyRoom":
+        t!.room = me.room;
+        this.emit({ kind: "move", player: t!.id, room: me.room! });
+        this.say(this.t("logPulled", { name: this.label(t!), room: this.roomName(me.room) }));
+        break;
+      case "ragot": this.ragot(me, t!, card); break;
+    }
+  }
+
+  private matches(camp: CampKind, cond: CampCondition) {
+    return cond.startsWith("not-") ? camp !== cond.slice(4) : camp === cond;
+  }
+
+  private ragot(me: Player, t: Player, card: Card) {
+    const e = card.effect as Extract<Card["effect"], { type: "ragot" }>;
+    const deckName = this.config.decks.find((d) => d.id === card.deck)?.name ?? "";
+    this.say(this.t("logRagotSent", { name: this.label(me), deck: deckName, target: this.label(t) }));
+    this.say(this.t("logRagotReceived", { name: this.label(me), card: card.name, text: card.text }), [t.id]);
+    if (!this.matches(t.camp!, e.condition)) {
+      this.say(this.t("logRagotNothing", { name: this.label(t) }));
+      return;
+    }
+    if (e.action === "heal") {
+      this.heal(t, e.amount);
+      this.say(this.t("logRagotHeal", { name: this.label(t), amount: e.amount }));
+    } else if (e.action === "giveItemOrDamage" && t.items.length) {
+      const it = t.items.splice(Math.floor(this.rng() * t.items.length), 1)[0];
+      this.giveItem(me, it);
+      this.say(this.t("logRagotGive", { target: this.label(t), card: it.name, name: this.label(me) }));
+    } else {
+      this.say(this.t("logRagotDamage", { name: this.label(t), amount: e.amount }));
+      this.damage(t, e.amount, null);
+    }
+  }
+
+  private giveItem(to: Player, it: Card) {
+    to.items.push(it);
+    if (it.effect.type === "item" && it.effect.mods.maxHp) to.maxHp += it.effect.mods.maxHp;
+  }
+
+  private takeItem(from: Player, idx: number) {
+    const it = from.items.splice(idx, 1)[0];
+    if (it.effect.type === "item" && it.effect.mods.maxHp) {
+      from.maxHp -= it.effect.mods.maxHp;
+      from.hp = Math.min(from.hp, from.maxHp);
+    }
+    return it;
+  }
+
+  private steal(me: Player, t: Player) {
+    if (!t.items.length) return;
+    const it = this.takeItem(t, Math.floor(this.rng() * t.items.length));
+    this.giveItem(me, it);
+    this.say(this.t("logSteal", { name: this.label(me), card: it.name, target: this.label(t) }));
+  }
+
+  private attack(me: Player, targetId: string) {
+    const t = this.p(targetId);
+    if (t.ko || t.id === me.id) throw new GameError("Cible invalide.");
+    if (!me.room || this.wingOf(t.room) !== this.wingOf(me.room))
+      throw new GameError("Cette personne n'est pas dans ton aile.");
+    if (this.trait(t).type === "lateStarter" && !t.hasPlayed)
+      throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
+
+    let d6 = this.d(6), d4 = this.d(4);
+    let base = Math.abs(d6 - d4);
+    if (base === 0 && this.trait(me).type === "rerollMiss") {
+      this.say(this.t("logRerollMiss", { name: this.label(me) }));
+      d6 = this.d(6); d4 = this.d(4); base = Math.abs(d6 - d4);
+    }
+    this.lastRoll = { d6, d4 };
+    const quote = this.char(me)?.quote;
+    if (quote) this.say(this.t("logQuote", { name: this.label(me), quote }));
+    const mm = this.mods(me);
+    if (base === 0 && mm.missToOne) base = 1;
+    if (base === 0) {
+      this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }));
+      this.emit({ kind: "attack", player: me.id, target: t.id, amount: 0, d6, d4 });
+      this.doubleAttack = false;
+      return this.endTurn();
+    }
+    let dmg = base + mm.attackBonus;
+    if (this.doubleAttack) dmg *= 2;
+    this.doubleAttack = false;
+    dmg = Math.max(0, dmg - this.mods(t).defense);
+    this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
+    this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }));
+    this.damage(t, dmg, me);
+    const v = this.trait(t);
+    if (!t.ko && dmg > 0 && v.type === "vengeful" && !me.ko && this.phase !== "over") {
+      this.say(this.t("logVengeful", { target: this.label(t), name: this.label(me), amount: v.amount }));
+      this.damage(me, v.amount, t);
+    }
+    if (this.phase !== "over") this.endTurn();
+  }
+
+  private reveal(me: Player) {
+    if (me.revealed) throw new GameError("Déjà révélé.");
+    me.revealed = true;
+    this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
+    this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }));
+  }
+
+  private campPower(me: Player, target?: string) {
+    if (!me.revealed) throw new GameError("Révèle-toi d'abord.");
+    if (me.campPowerUsed) throw new GameError("Pouvoir déjà utilisé.");
+    const power = this.config.camps[me.camp!].power;
+    if (power.effect === "stealItem") {
+      const t = this.p(target ?? "");
+      if (t.ko || t.id === me.id || !t.items.length) throw new GameError("Cible invalide.");
+      me.campPowerUsed = true;
+      this.say(this.t("logPower", { name: this.label(me), power: power.name }));
+      this.steal(me, t);
+    } else if (power.effect === "healFull") {
+      me.campPowerUsed = true;
+      me.hp = me.maxHp;
+      this.say(this.t("logPowerHeal", { name: this.label(me), power: power.name, amount: me.maxHp }));
+    } else {
+      if (this.phase !== "move" && this.phase !== "room" && this.phase !== "attack")
+        throw new GameError("Pas maintenant.");
+      me.campPowerUsed = true;
+      this.doubleAttack = true;
+      this.say(this.t("logPowerDouble", { name: this.label(me), power: power.name }));
+    }
+  }
+
+  private spy(me: Player, target: string) {
+    if (this.trait(me).type !== "spy") throw new GameError("Tu n'as pas ce trait.");
+    if (me.spyUsed) throw new GameError("Déjà utilisé.");
+    const t = this.p(target);
+    if (t.id === me.id) throw new GameError("Cible invalide.");
+    me.spyUsed = true;
+    me.knownCamps.add(t.id);
+    this.say(this.t("logSpy", { name: this.label(me), target: this.label(t) }));
+    this.say(this.t("logSpyResult", { target: this.label(t), camp: this.config.camps[t.camp!].name }), [me.id]);
+  }
+
+  // --------------------------------------------------------------- HP & fin
+
+  private heal(pl: Player, amount: number, fromCard = false) {
+    if (pl.ko) return;
+    const t = this.trait(pl);
+    if (fromCard && t.type === "bigEater") amount += t.bonus;
+    const before = pl.hp;
+    pl.hp = Math.min(pl.maxHp, pl.hp + amount);
+    if (pl.hp > before) this.emit({ kind: "heal", player: pl.id, amount: pl.hp - before });
+  }
+
+  private damage(pl: Player, amount: number, by: Player | null) {
+    if (pl.ko || amount <= 0 || this.phase === "over") return;
+    this.emit({ kind: "damage", player: pl.id, amount: Math.min(amount, pl.hp) });
+    pl.hp -= amount;
+    if (pl.hp > 0) return;
+    pl.hp = 0;
+    pl.ko = true;
+    pl.revealed = true;
+    this.emit({ kind: "ko", player: pl.id, camp: pl.camp! });
+    this.say(this.t("logKo", { name: this.label(pl), camp: this.config.camps[pl.camp!].name }));
+    if (by && by.id !== pl.id && !by.ko) {
+      if (this.current?.id === by.id) by.koOnOwnTurn = true;
+      const t = this.trait(by);
+      const n = Math.min(t.type === "looter" ? t.count : 1, pl.items.length);
+      for (let i = 0; i < n; i++) {
+        const it = this.takeItem(pl, Math.floor(this.rng() * pl.items.length));
+        this.giveItem(by, it);
+        this.say(this.t("logLoot", { name: this.label(by), card: it.name }));
+      }
+    }
+    this.checkWin();
+  }
+
+  private checkWin() {
+    const all = (k: CampKind) => this.players.filter((x) => x.camp === k);
+    const heroesDead = all("hero").every((x) => x.ko);
+    const villainsDead = all("villain").every((x) => x.ko);
+    const koCount = this.players.filter((x) => x.ko).length;
+    let camp: CampKind | null = null;
+    if (villainsDead) camp = "hero";
+    else if (heroesDead || koCount >= 3) camp = "villain";
+    if (!camp) return;
+
+    const winners = all(camp).map((x) => x.id);
+    for (const pl of all("neutral")) {
+      const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
+      if (!obj) continue;
+      const ok =
+        (obj.effect === "survive" && !pl.ko) ||
+        (obj.effect === "collect" && pl.items.length >= (obj.count ?? 4)) ||
+        (obj.effect === "koOnOwnTurn" && pl.koOnOwnTurn);
+      if (ok) winners.push(pl.id);
+    }
+    this.phase = "over";
+    this.pendingCard = null;
+    this.winners = winners;
+    this.emit({ kind: "win", camp, winners });
+    this.winText = this.t("logWin", { camp: this.config.camps[camp].name });
+    for (const pl of this.players) pl.revealed = true;
+    this.say(`${this.winText} ${this.t("logWinners", { names: winners.map((id) => this.label(this.p(id))).join(", ") })}`);
+  }
+
+  private endTurn() {
+    if (this.phase === "over") return;
+    const me = this.current!;
+    me.hasPlayed = true;
+    this.doubleAttack = false;
+    this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
+    this.pendingCard = null;
+    const n = this.order.length;
+    for (let k = 1; k <= n; k++) {
+      const idx = (this.currentIdx + k) % n;
+      if (!this.p(this.order[idx]).ko) {
+        this.currentIdx = idx;
+        break;
+      }
+    }
+    this.phase = "move";
+    this.lastRoll = null;
+    this.emit({ kind: "turn", player: this.current!.id });
+    this.say(this.t("logTurn", { name: this.label(this.current!) }));
+  }
+
+  // ------------------------------------------------------------------- vues
+
+  view(forId: string): GameView {
+    const me = this.players.find((x) => x.id === forId);
+    const over = this.phase === "over";
+    const players: PlayerView[] = this.players.map((pl) => ({
+      id: pl.id, name: pl.name, characterId: pl.characterId, connected: pl.connected,
+      isHost: pl.id === this.hostId, hp: pl.hp, maxHp: pl.maxHp, room: pl.room, ko: pl.ko,
+      revealed: pl.revealed,
+      camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
+      objectiveId: pl.id === forId || over ? pl.objectiveId : null,
+      items: pl.items.map(({ deck, id, name, text }) => ({ deck, id, name, text })),
+      campPowerUsed: pl.campPowerUsed, hasPlayed: pl.hasPlayed,
+    }));
+    const cur = this.current;
+    const pc = this.pendingCard;
+    return {
+      code: this.code,
+      config: this.config,
+      phase: this.phase,
+      you: forId,
+      players,
+      order: this.order,
+      current: cur?.id ?? null,
+      wings: this.wings,
+      lastRoll: this.lastRoll,
+      pendingCard: pc && cur?.id === forId
+        ? { deck: pc.deck, id: pc.id, name: pc.name, text: pc.text, targets: this.targetsFor(cur, pc) }
+        : null,
+      doubleAttack: this.doubleAttack,
+      spyUsed: me?.spyUsed ?? false,
+      winners: this.winners,
+      winText: this.winText,
+      events: this.events
+        .filter((e) => !e.to || e.to.includes(forId))
+        .map(({ to, ...e }) => e as GameEvent),
+      log: this.log
+        .filter((l) => !l.to || l.to.includes(forId))
+        .slice(-80)
+        .map(({ t, text, to }) => ({ t, text, private: !!to })),
+      deckCounts: Object.fromEntries(Object.entries(this.decks).map(([k, v]) => [k, v.length])),
+    };
+  }
+}
