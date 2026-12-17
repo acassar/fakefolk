@@ -125,6 +125,8 @@ describe("thème", () => {
     expect(t("logTurn", { name: "Les Jumeaux (Adri)" })).toBe("C'est aux Jumeaux (Adri) de jouer.");
     expect(t("turnOf", { name: "La DJ" })).toBe("Au tour de La DJ");
     expect(t("turnOf", { name: "Lecteur" })).toBe("Au tour de Lecteur");
+    const custom = makeT({ x: "{name}{hp} monde {name}" });
+    expect(custom("x" as never, { name: "Le Z" })).toBe("Le ZPV monde Le Z");
   });
 
   it("les cartes piochées en secret ne fuient pas dans les événements", () => {

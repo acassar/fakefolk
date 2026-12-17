@@ -190,12 +190,13 @@ export function makeT(overrides?: Partial<Record<string, string>>) {
   };
   return (key: TextKey, vars: Record<string, string | number> = {}) => {
     const tpl = get(key);
-    return tpl.replace(/(?<=^|[\s(«'’])(?:(de|De|à|À) )?\{(\w+)\}/g, (_, prep: string | undefined, k: string) => {
+    // Sans lookbehind : les vieux Safari (iOS < 16.4) refuseraient de charger le jeu.
+    return tpl.replace(/(?:(^|[\s(«'’])(de|De|à|À) )?\{(\w+)\}/g, (_, lead: string | undefined, prep: string | undefined, k: string) => {
       const value = k in vars ? String(vars[k]) : k in DEFAULT_TEXTS ? get(k) : `{${k}}`;
       if (!prep) return value;
       const m = /^(le|les) (.*)$/is.exec(value);
       const merged = m && CONTRACT[prep][m[1].toLowerCase()];
-      return merged ? `${merged} ${m[2]}` : `${prep} ${value}`;
+      return (lead ?? "") + (merged ? `${merged} ${m[2]}` : `${prep} ${value}`);
     });
   };
 }
