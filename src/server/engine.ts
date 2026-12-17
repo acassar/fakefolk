@@ -4,8 +4,15 @@ import type {
 } from "../shared/types";
 import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
+import { randomBytes } from "node:crypto";
 
 export type Rng = () => number;
+
+/**
+ * Hasard du serveur, tiré par la crypto du système. Math.random suffirait pour des dés, mais son état
+ * interne peut se deviner à partir d'assez de résultats publics (les dés), et avec lui le tirage des camps.
+ */
+export const secureRandom: Rng = () => randomBytes(6).readUIntBE(0, 6) / 2 ** 48;
 
 interface Card extends CardView {
   effect: CardConfig["effect"];
@@ -86,7 +93,7 @@ export class Game {
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   private seq = 0;
 
-  constructor(code: string, config: GameConfig, rng: Rng = Math.random, now: () => number = Date.now) {
+  constructor(code: string, config: GameConfig, rng: Rng = secureRandom, now: () => number = Date.now) {
     this.now = now;
     this.code = code;
     this.config = config;

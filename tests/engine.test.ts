@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Game, GameError } from "../src/server/engine";
 import { validateConfig } from "../src/shared/config";
 import { DEFAULT_TEXTS } from "../src/shared/texts";
-import type { Action, GameConfig } from "../src/shared/types";
+import type { Action, GameConfig, Phase } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
   readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
@@ -450,5 +450,68 @@ describe("temps par tour", () => {
     clock.advance(10_000);
     expect(g.tick()).toBe(true);
     expect(g.current!.id).not.toBe(cur);
+  });
+});
+
+describe("secrets", () => {
+  /** Vérifie, du point de vue d'un observateur, qu'aucun secret d'un autre joueur ne fuit. */
+  function checkView(g: Game, observer: string) {
+    const v = g.view(observer);
+    const seen = new Set(v.log.map((l) => l.text));
+    const over = g.phase === "over";
+    const knows = (id: string) => g.players.find((p) => p.id === observer)?.knownCamps.has(id) ?? false;
+    for (const p of g.players) {
+      const pv = v.players.find((x) => x.id === p.id)!;
+      if (p.id === observer || over) continue;
+      if (!p.revealed && !knows(p.id)) expect(pv.camp, `camp de ${p.id} vu par ${observer}`).toBeNull();
+      expect(pv.objectiveId).toBeNull();
+    }
+    if (!over) {
+      expect(v.stats).toBeNull();
+      expect(v.winners).toBeNull();
+    }
+    if (g.current?.id !== observer) expect(v.pendingCard).toBeNull();
+    // Messages privés adressés à d'autres : jamais dans la vue.
+    const log = (g as unknown as { log: { text: string; to?: string[] }[] }).log;
+    const allowed = new Set(log.filter((l) => !l.to || l.to.includes(observer)).map((l) => l.text));
+    for (const l of log.slice(-80))
+      if (l.to && !allowed.has(l.text))
+        expect(seen.has(l.text), `message privé vu par ${observer}`).toBe(false);
+  }
+
+  for (const n of [4, 7, 10]) {
+    it(`aucun camp ni message privé ne fuit, à ${n} joueurs et pour un spectateur`, () => {
+      for (let seed = 1; seed <= 6; seed++) {
+        const g = setup(n, seed * 31 + n);
+        g.spectate("spec", "Curieux");
+        const rnd = seeded(seed * 17);
+        for (let k = 0; k < 600 && g.phase !== "over"; k++) {
+          const before = g.current!.id;
+          try { g.act(before, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(before, { type: "endTurn" }); }
+          if (rnd() < 0.05 && (g.phase as Phase) !== "over") {
+            const spy = g.players.find((p) => p.id === g.current!.id)!;
+            try { g.act(spy.id, { type: "spy", target: g.players.find((p) => p.id !== spy.id)!.id }); } catch (e) { if (!(e instanceof GameError)) throw e; }
+          }
+          for (const p of g.players) checkView(g, p.id);
+          checkView(g, "spec");
+        }
+      }
+    }, 30_000);
+  }
+
+  it("le hasard du serveur ne vient pas de Math.random", () => {
+    const original = Math.random;
+    Math.random = () => { throw new Error("Math.random utilisé"); };
+    try {
+      const g = new Game("TEST", config);
+      for (let i = 0; i < 4; i++) {
+        g.join(`player-${i}`, `J${i}`);
+        g.pickCharacter(`player-${i}`, config.characters[i].id);
+      }
+      g.start("player-0");
+      g.act(g.current!.id, { type: "roll" });
+    } finally {
+      Math.random = original;
+    }
   });
 });
