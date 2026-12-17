@@ -26,6 +26,8 @@ interface Player {
   items: Card[];
   campPowerUsed: boolean;
   hasPlayed: boolean;
+  /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
+  away: boolean;
   koOnOwnTurn: boolean;
   spyUsed: boolean;
   knownCamps: Set<string>;
@@ -154,16 +156,53 @@ export class Game {
     this.players.push({
       id, name, characterId: null, connected: true, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
-      hasPlayed: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
+      hasPlayed: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
     });
     if (!this.hostId) this.hostId = id;
     this.say(this.t("logJoin", { name }));
   }
 
+  private get running() {
+    return this.phase !== "lobby" && this.phase !== "over";
+  }
+
+  /** Joueurs encore en jeu dont on attend le retour (la partie est en pause tant qu'il y en a). */
+  get waitingFor(): string[] {
+    if (!this.running) return [];
+    return this.players.filter((x) => !x.ko && !x.connected && !x.away).map((x) => x.id);
+  }
+
   setConnected(id: string, connected: boolean) {
     const pl = this.players.find((x) => x.id === id);
-    if (!pl) return;
+    if (!pl || pl.connected === connected) return;
+    const wasPaused = this.waitingFor.length > 0;
     pl.connected = connected;
+    if (connected) pl.away = false;
+    if (!this.running || pl.ko) return;
+    if (!connected) {
+      if (!pl.away) this.say(this.t("logPaused", { name: this.label(pl) }));
+    } else if (wasPaused && this.waitingFor.length === 0) {
+      this.say(this.t("logResumed"));
+    }
+  }
+
+  /** L'hôte (ou un joueur présent si l'hôte est absent) décide de continuer sans un joueur déconnecté. */
+  continueWithout(byId: string, targetId: string) {
+    if (!this.running) throw new GameError("Pas de partie en cours.");
+    const by = this.p(byId);
+    const host = this.players.find((x) => x.id === this.hostId);
+    if (byId !== this.hostId && host?.connected) throw new GameError("Seul l'hôte peut décider ça.");
+    if (!by.connected) throw new GameError("Tu n'es pas connecté.");
+    const t = this.p(targetId);
+    if (t.connected || t.ko || t.away) throw new GameError("Ce joueur n'est pas absent.");
+    t.away = true;
+    this.say(this.t("logAway", { name: this.label(t) }));
+    if (this.waitingFor.length === 0) this.say(this.t("logResumed"));
+    if (this.current?.id === t.id) {
+      this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
+      this.pendingCard = null;
+      this.endTurn();
+    }
   }
 
   /** Départ volontaire : dans le salon, la place est libérée ; en partie, le joueur reste (déconnecté). */
@@ -245,6 +284,7 @@ export class Game {
     const me = this.p(id);
     if (this.current!.id !== id) throw new GameError("Ce n'est pas ton tour.");
     if (me.ko) throw new GameError("Tu es KO.");
+    if (this.waitingFor.length) throw new GameError("Partie en pause : on attend un joueur.");
 
     this.dispatch(me, a);
     // Si le joueur actif s'est mis KO tout seul, on passe au suivant.
@@ -678,7 +718,8 @@ export class Game {
     const n = this.order.length;
     for (let k = 1; k <= n; k++) {
       const idx = (this.currentIdx + k) % n;
-      if (!this.p(this.order[idx]).ko) {
+      const next = this.p(this.order[idx]);
+      if (!next.ko && !(next.away && !next.connected)) {
         this.currentIdx = idx;
         break;
       }
@@ -701,7 +742,7 @@ export class Game {
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,
       items: pl.items.map(({ deck, id, name, text }) => ({ deck, id, name, text })),
-      campPowerUsed: pl.campPowerUsed, hasPlayed: pl.hasPlayed,
+      campPowerUsed: pl.campPowerUsed, hasPlayed: pl.hasPlayed, away: pl.away,
     }));
     const cur = this.current;
     const pc = this.pendingCard;
@@ -729,6 +770,7 @@ export class Game {
         .filter((l) => !l.to || l.to.includes(forId))
         .slice(-80)
         .map(({ t, text, to }) => ({ t, text, private: !!to })),
+      waitingFor: this.waitingFor,
       deckCounts: Object.fromEntries(Object.entries(this.decks).map(([k, v]) => [k, v.length])),
     };
   }
