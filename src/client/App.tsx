@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GameConfig, GameView } from "../shared/types";
 import { validateConfig } from "../shared/config";
 import { send, socket } from "./socket";
@@ -12,8 +12,17 @@ export function App() {
   const [draft, setDraft] = useState<GameConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Le fichier de configuration arrive une fois à l'entrée dans un salon ; ensuite, seul l'état change.
+  const configRef = useRef<GameConfig | null>(null);
+
   useEffect(() => {
-    const onState = (v: GameView) => setView(v);
+    const onConfig = (c: GameConfig) => {
+      configRef.current = c;
+    };
+    const onState = (v: Omit<GameView, "config">) => {
+      if (configRef.current) setView({ ...v, config: configRef.current });
+    };
+    socket.on("config", onConfig);
     const onConnect = () => {
       const code = localStorage.getItem("lastCode");
       const name = localStorage.getItem("name") ?? "";
@@ -25,6 +34,7 @@ export function App() {
     if (socket.connected) onConnect();
     return () => {
       socket.off("state", onState);
+      socket.off("config", onConfig);
       socket.off("connect", onConnect);
     };
   }, []);
