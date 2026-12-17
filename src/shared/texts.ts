@@ -70,6 +70,11 @@ export const DEFAULT_TEXTS = {
   winners: "Gagnants",
   ko: "KO",
   theme: "Thème",
+  paused: "Partie en pause",
+  waitingFor: "On attend le retour de {names}.",
+  continueWithout: "Continuer sans {name}",
+  continueHelp: "Ses tours seront passés jusqu'à son retour.",
+  away: "absent(e)",
   soundOn: "Son : oui",
   soundOff: "Son : non",
 
@@ -121,6 +126,9 @@ export const DEFAULT_TEXTS = {
   logLoot: "{name} récupère {card}.",
   logWin: "Victoire : {camp} !",
   logWinners: "Gagnants : {names}.",
+  logPaused: "{name} s'est déconnecté(e) : partie en pause.",
+  logResumed: "Tout le monde est là, la partie reprend.",
+  logAway: "On continue sans {name} : ses tours seront passés jusqu'à son retour.",
 };
 
 export type TextKey = keyof typeof DEFAULT_TEXTS;

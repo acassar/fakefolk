@@ -232,7 +232,7 @@ export function Board({ view, onError, onLeave }: Props) {
                   <Avatar c={c} color={pawnColor(seat(id))} size={38} />
                   <div className="player-info">
                     <span className="name">
-                      {label(p)} <span className="muted small">· {p.name}{!p.connected && ` · ${t("disconnected")}`}</span>
+                      {label(p)} <span className="muted small">· {p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
                     <span className="hp-bar" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
                       {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? "" : "lost"} />)}
@@ -287,6 +287,7 @@ export function Board({ view, onError, onLeave }: Props) {
           <div className="turn-banner">{t("yourTurn")}</div>
         </div>
       )}
+      {view.waitingFor.length > 0 && view.phase !== "over" && <PauseOverlay view={view} label={label} onError={onError} onLeave={onLeave} />}
       {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
   );
@@ -550,6 +551,38 @@ function Log({ view }: { view: GameView }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+interface PauseProps { view: GameView; label: (p?: PlayerView) => string; onError: (e: string) => void; onLeave: () => void }
+
+function PauseOverlay({ view, label, onError, onLeave }: PauseProps) {
+  const { t } = useTheme();
+  const host = view.players.find((p) => p.isHost);
+  const canDecide = host?.id === view.you || !host?.connected;
+  const missing = view.players.filter((p) => view.waitingFor.includes(p.id));
+  const skip = async (id: string) => {
+    const r = await send("continueWithout", id);
+    if (!r.ok) onError(r.error);
+  };
+  return (
+    <div className="overlay overlay--pause" role="status">
+      <div className="panel pause-box">
+        <h2>{t("paused")}</h2>
+        <p style={{ margin: 0 }}>{t("waitingFor", { names: missing.map((p) => `${label(p)} (${p.name})`).join(", ") })}</p>
+        {canDecide && (
+          <>
+            <div className="targets">
+              {missing.map((p) => (
+                <button key={p.id} className="btn" onClick={() => skip(p.id)}>{t("continueWithout", { name: label(p) })}</button>
+              ))}
+            </div>
+            <p className="muted small" style={{ margin: 0 }}>{t("continueHelp")}</p>
+          </>
+        )}
+        <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
+      </div>
+    </div>
   );
 }
 

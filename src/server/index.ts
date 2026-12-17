@@ -141,6 +141,14 @@ io.on("connection", (socket) => {
     }),
   );
 
+  socket.on("continueWithout", (target: string, ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.continueWithout(me(), String(target));
+      return g;
+    }),
+  );
+
   socket.on("leave", (ack: Ack) =>
     handle(socket, ack, () => {
       const room = games.get(socket.data.code);

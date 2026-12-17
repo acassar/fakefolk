@@ -261,3 +261,11 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .d4-face:nth-child(3) { filter: brightness(.76); }
 .d4-face b { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font: 900 16px/1 var(--font-title); }
 @keyframes throw { 0% { transform: translateY(-10px) scale(.8); } 35% { transform: translateY(-34px) scale(1.15); } 70% { transform: translateY(2px) scale(1); } 85% { transform: translateY(-6px); } 100% { transform: none; } }
+
+/* Pause */
+.overlay--pause { cursor: default; }
+.pause-box { max-width: 460px; text-align: center; align-items: center; box-shadow: var(--modal-shadow); animation: drop-in .4s cubic-bezier(.3,1.5,.6,1) both; }
+.pause-box h2 { font-size: 30px; line-height: 34px; }
+.pause-box h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
+  margin-right: 10px; vertical-align: middle; animation: blink 1.2s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .2; } }

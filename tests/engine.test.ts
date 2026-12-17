@@ -178,3 +178,73 @@ describe("corrections de relecture", () => {
     expect(g.phase).not.toBe("over");
   });
 });
+
+describe("pause à la déconnexion", () => {
+  it("met la partie en pause puis la reprend au retour du joueur", () => {
+    const g = setup(5, 9);
+    const other = g.players.find((p) => p.id !== g.current!.id)!;
+    g.setConnected(other.id, false);
+    expect(g.view(g.current!.id).waitingFor).toEqual([other.id]);
+    expect(() => g.act(g.current!.id, { type: "roll" })).toThrow(/pause/);
+    g.setConnected(other.id, true);
+    expect(g.waitingFor).toEqual([]);
+    expect(() => g.act(g.current!.id, { type: "roll" })).not.toThrow();
+  });
+
+  it("l'hôte peut continuer sans le joueur absent, dont les tours sont passés", () => {
+    const g = setup(5, 11);
+    const cur = g.current!.id;
+    const host = g.hostId!;
+    const absent = cur !== host ? cur : g.players.find((p) => p.id !== host)!.id;
+    g.setConnected(absent, false);
+    const notHost = g.players.find((p) => p.id !== host && p.id !== absent)!.id;
+    expect(() => g.continueWithout(notHost, absent)).toThrow(/hôte/);
+    g.continueWithout(host, absent);
+    expect(g.waitingFor).toEqual([]);
+    expect(g.current!.id).not.toBe(absent);
+    // Sur un tour complet, l'absent n'est jamais le joueur actif.
+    for (let k = 0; k < 6 && g.phase !== "over"; k++) {
+      expect(g.current!.id).not.toBe(absent);
+      g.act(g.current!.id, { type: "roll" });
+      if (g.phase === "chooseRoom") g.act(g.current!.id, { type: "chooseRoom", room: config.rooms.find((r) => r.id !== g.current!.room)!.id });
+      if (g.phase === "room") g.act(g.current!.id, { type: "skipRoom" });
+      if (g.phase === "attack") g.act(g.current!.id, { type: "endTurn" });
+    }
+    g.setConnected(absent, true);
+    expect(g.players.find((p) => p.id === absent)!.away).toBe(false);
+  });
+
+  it("si l'hôte est absent, un joueur présent peut décider", () => {
+    const g = setup(4, 2);
+    g.setConnected(g.hostId!, false);
+    const other = g.players.find((p) => p.id !== g.hostId)!.id;
+    expect(() => g.continueWithout(other, g.hostId!)).not.toThrow();
+  });
+});
+
+describe("pause : cas limites", () => {
+  it("revenir via join lève le statut d'absent", () => {
+    const g = setup(4, 4);
+    const host = g.hostId!;
+    const absent = g.players.find((p) => p.id !== host)!.id;
+    g.setConnected(absent, false);
+    g.continueWithout(host, absent);
+    g.join(absent, "x");
+    expect(g.players.find((p) => p.id === absent)!.away).toBe(false);
+    expect(g.view(host).log.at(-1)!.text).toMatch(/reprend/);
+  });
+
+  it("refuse de continuer sans le dernier joueur présent", () => {
+    const g = setup(4, 6);
+    const host = g.players.find((p) => p.id === g.hostId)!;
+    const others = g.players.filter((p) => p.id !== host.id);
+    host.ko = true;
+    g.setConnected(others[1].id, false);
+    g.setConnected(others[2].id, false);
+    g.continueWithout(host.id, others[1].id);
+    g.continueWithout(host.id, others[2].id);
+    g.setConnected(others[0].id, false);
+    expect(() => g.continueWithout(host.id, others[0].id)).toThrow(/au moins un joueur/);
+    expect(g.waitingFor).toEqual([others[0].id]);
+  });
+});

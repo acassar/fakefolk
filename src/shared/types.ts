@@ -227,6 +227,7 @@ export interface PlayerView {
   items: CardView[];
   campPowerUsed: boolean;
   hasPlayed: boolean;
+  away: boolean;
 }
 
 export interface LogEntry {
@@ -264,6 +265,8 @@ export interface GameView {
   spyUsed: boolean;
   winners: string[] | null;
   winText: string | null;
+  /** Joueurs déconnectés qu'on attend : la partie est en pause tant que la liste n'est pas vide. */
+  waitingFor: string[];
   log: LogEntry[];
   deckCounts: Record<string, number>;
 }
