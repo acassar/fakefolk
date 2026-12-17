@@ -40,9 +40,15 @@ function newCode() {
   return code;
 }
 
+/** État d'un joueur, sans le fichier de configuration (envoyé une seule fois, à l'entrée dans le salon). */
+function stateFor(game: Game, playerId: string) {
+  const { config: _config, ...state } = game.view(playerId);
+  return state;
+}
+
 function broadcast(game: Game) {
   for (const [, s] of io.of("/").sockets) {
-    if (s.data.code === game.code && s.data.playerId) s.emit("state", game.view(s.data.playerId));
+    if (s.data.code === game.code && s.data.playerId) s.emit("state", stateFor(game, s.data.playerId));
   }
 }
 
@@ -99,6 +105,7 @@ io.on("connection", (socket) => {
     if (!id) room.ids.set(token, (id = randomUUID()));
     socket.data.code = room.game.code;
     socket.data.playerId = id;
+    socket.emit("config", room.game.config);
     return id;
   };
 
@@ -135,6 +142,7 @@ io.on("connection", (socket) => {
       if (!known) entry.ids.set(token, id);
       // Changer de salon sans recharger : l'ancien salon doit savoir qu'on est parti.
       if (socket.data.code && (socket.data.code !== code || socket.data.playerId !== id)) detach();
+      if (socket.data.code !== code) socket.emit("config", g.config);
       socket.data.code = code;
       socket.data.playerId = id;
       return entry.game;
