@@ -30,6 +30,9 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 3. Chaque joueur reçoit en secret un camp (héros, méchants, neutres). À son tour : lancer les dés
    (d6 + d4) pour changer de pièce, utiliser la pièce, puis attaquer quelqu'un de la même aile.
 4. Recharger la page ou perdre la connexion n'est pas grave : on revient dans la partie automatiquement.
+5. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
+   et un tableau de chiffres par joueur. Ces chiffres restent cachés pendant la partie, ils trahiraient les camps.
+   Les noms des titres se changent dans `theme.texts` (clés `award_…`).
 
 ## Fichier de configuration
 

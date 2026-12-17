@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Action, CampKind, CardView, GameEvent, GameView, PlayerView } from "../shared/types";
+import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, PlayerStats, PlayerView } from "../shared/types";
+import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
 import { Icon, useTheme } from "./theme";
@@ -635,8 +636,57 @@ function EndScreen({ view, label, onLeave }: { view: GameView; label: (p?: Playe
             </div>
           ))}
         </div>
+        {view.stats && <EndStats view={view} stats={view.stats} label={label} />}
         <button className="btn btn--primary" onClick={onLeave}>{t("leave")}</button>
       </div>
     </div>
+  );
+}
+
+function EndStats({ view, stats, label }: { view: GameView; stats: GameStats; label: (p?: PlayerView) => string }) {
+  const { t } = useTheme();
+  const byId = (id: string) => view.players.find((p) => p.id === id);
+  const cols: [TextKey, keyof PlayerStats][] = [
+    ["statTurns", "turns"], ["statDealt", "damageDealt"], ["statTaken", "damageTaken"],
+    ["statHealed", "healed"], ["statKos", "kos"], ["statCards", "cardsDrawn"], ["statMisses", "misses"],
+  ];
+  return (
+    <>
+      {stats.awards.length > 0 && (
+        <>
+          <span className="label">{t("awardsTitle")}</span>
+          <div className="awards">
+            {stats.awards.map((a, i) => (
+              <div key={a.id} className="award" style={{ animationDelay: `${900 + i * 120}ms` }}>
+                <strong>{t(`award_${a.id}` as TextKey)}</strong>
+                <span>{a.players.map((id) => label(byId(id))).join(", ")}</span>
+                <span className="small">{t(`award_${a.id}_text` as TextKey, { value: a.value })}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+      <details className="stats">
+        <summary>
+          <span className="label">{t("statsTitle")}</span>{" "}
+          <span className="small">{t("statsSummary", { minutes: Math.max(1, Math.round(stats.durationMs / 60000)), turns: stats.turns })}</span>
+        </summary>
+        <div className="stats-scroll">
+          <table>
+            <thead>
+              <tr><th>{t("statPlayer")}</th>{cols.map(([k]) => <th key={k}>{t(k)}</th>)}</tr>
+            </thead>
+            <tbody>
+              {view.players.map((p) => (
+                <tr key={p.id}>
+                  <td>{label(p)}</td>
+                  {cols.map(([k, f]) => <td key={k}>{stats.players[p.id]?.[f] ?? 0}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
   );
 }

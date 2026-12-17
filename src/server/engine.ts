@@ -1,6 +1,6 @@
 import type {
-  Action, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
-  GameView, ItemMods, LogEntry, Phase, PlayerView, TraitEffect,
+  Action, Award, AwardId, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
+  GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
 } from "../shared/types";
 import { DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS } from "../shared/config";
 import { makeT } from "../shared/texts";
@@ -31,7 +31,26 @@ interface Player {
   koOnOwnTurn: boolean;
   spyUsed: boolean;
   knownCamps: Set<string>;
+  stats: PlayerStats;
 }
+
+const emptyStats = (): PlayerStats => ({
+  turns: 0, moves: 0, sevens: 0, cardsDrawn: 0, attacks: 0, misses: 0,
+  damageDealt: 0, damageTaken: 0, biggestHit: 0, healed: 0, kos: 0, itemsGained: 0,
+});
+
+/** Titres de fin de partie : la statistique qui départage chacun. */
+const AWARDS: [AwardId, keyof PlayerStats][] = [
+  ["bruiser", "damageDealt"],
+  ["bigHit", "biggestHit"],
+  ["hunter", "kos"],
+  ["punchingBag", "damageTaken"],
+  ["survivor", "healed"],
+  ["unlucky", "misses"],
+  ["tourist", "moves"],
+  ["reader", "cardsDrawn"],
+  ["hoarder", "itemsGained"],
+];
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -56,6 +75,8 @@ export class Game {
   doubleAttack = false;
   winners: string[] | null = null;
   winText: string | null = null;
+  private startedAt = 0;
+  private stats: GameStats | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   private seq = 0;
@@ -159,6 +180,7 @@ export class Game {
       id, name, characterId: null, connected: true, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
       hasPlayed: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
+      stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
     this.say(this.t("logJoin", { name }));
@@ -289,6 +311,7 @@ export class Game {
       const c = this.char(pl)!;
       pl.camp = dealt[i];
       pl.hp = pl.maxHp = c.hp;
+      pl.stats = emptyStats();
       if (pl.camp === "neutral") pl.objectiveId = objectives[oi++ % objectives.length].id;
     });
 
@@ -309,6 +332,8 @@ export class Game {
     this.order = [...shuffled.filter((id) => !late.includes(id)), ...late];
     this.currentIdx = 0;
     this.phase = "move";
+    this.startedAt = Date.now();
+    this.current!.stats.turns++;
     this.emit({ kind: "turn", player: this.current!.id });
     this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim());
     for (const pl of this.players) {
@@ -386,6 +411,7 @@ export class Game {
     this.lastRoll = { d6, d4 };
     this.emit({ kind: "roll", player: me.id, d6, d4 });
     if (sum === 7) {
+      me.stats.sevens++;
       if (this.trait(me).type === "lostOn7") {
         const options = this.config.rooms.filter((r) => r.id !== me.room);
         const r = options[Math.floor(this.rng() * options.length)];
@@ -401,6 +427,7 @@ export class Game {
   }
 
   private moveTo(me: Player, room: string, sum?: number) {
+    if (me.room !== room) me.stats.moves++;
     me.room = room;
     this.emit({ kind: "move", player: me.id, room });
     this.say(this.t(sum ? "logMove" : "logMoveNoRoll", { name: this.label(me), sum: sum ?? "", room: this.roomName(room) }));
@@ -445,6 +472,7 @@ export class Game {
       this.say(this.t("logEmptyDeck", { deck: deckName }));
       return;
     }
+    me.stats.cardsDrawn++;
     const e = card.effect;
     const view = { deck: card.deck, id: card.id, name: card.name, text: card.text };
     if (e.type === "ragot") {
@@ -499,6 +527,7 @@ export class Game {
     switch (e.type) {
       case "item": {
         me.items.push(card);
+        me.stats.itemsGained++;
         if (e.mods.maxHp) {
           me.maxHp += e.mods.maxHp;
           me.hp += e.mods.maxHp;
@@ -586,6 +615,7 @@ export class Game {
 
   private giveItem(to: Player, it: Card) {
     to.items.push(it);
+    to.stats.itemsGained++;
     if (it.effect.type === "item" && it.effect.mods.maxHp) to.maxHp += it.effect.mods.maxHp;
   }
 
@@ -624,7 +654,9 @@ export class Game {
     if (quote) this.say(this.t("logQuote", { name: this.label(me), quote }));
     const mm = this.mods(me);
     if (base === 0 && mm.missToOne) base = 1;
+    me.stats.attacks++;
     if (base === 0) {
+      me.stats.misses++;
       this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }));
       this.emit({ kind: "attack", player: me.id, target: t.id, amount: 0, d6, d4 });
       this.doubleAttack = false;
@@ -664,6 +696,7 @@ export class Game {
       this.steal(me, t);
     } else if (power.effect === "healFull") {
       me.campPowerUsed = true;
+      me.stats.healed += me.maxHp - me.hp;
       me.hp = me.maxHp;
       this.say(this.t("logPowerHeal", { name: this.label(me), power: power.name, amount: me.maxHp }));
     } else {
@@ -694,12 +727,21 @@ export class Game {
     if (fromCard && t.type === "bigEater") amount += t.bonus;
     const before = pl.hp;
     pl.hp = Math.min(pl.maxHp, pl.hp + amount);
-    if (pl.hp > before) this.emit({ kind: "heal", player: pl.id, amount: pl.hp - before });
+    if (pl.hp > before) {
+      pl.stats.healed += pl.hp - before;
+      this.emit({ kind: "heal", player: pl.id, amount: pl.hp - before });
+    }
   }
 
   private damage(pl: Player, amount: number, by: Player | null) {
     if (pl.ko || amount <= 0 || this.phase === "over") return;
-    this.emit({ kind: "damage", player: pl.id, amount: Math.min(amount, pl.hp) });
+    const dealt = Math.min(amount, pl.hp);
+    this.emit({ kind: "damage", player: pl.id, amount: dealt });
+    pl.stats.damageTaken += dealt;
+    if (by && by.id !== pl.id) {
+      by.stats.damageDealt += dealt;
+      by.stats.biggestHit = Math.max(by.stats.biggestHit, dealt);
+    }
     pl.hp -= amount;
     if (pl.hp > 0) return;
     pl.hp = 0;
@@ -707,6 +749,7 @@ export class Game {
     pl.revealed = true;
     this.emit({ kind: "ko", player: pl.id, camp: pl.camp! });
     this.say(this.t("logKo", { name: this.label(pl), camp: this.config.camps[pl.camp!].name }));
+    if (by && by.id !== pl.id) by.stats.kos++;
     if (by && by.id !== pl.id && !by.ko) {
       if (this.current?.id === by.id) by.koOnOwnTurn = true;
       const t = this.trait(by);
@@ -746,10 +789,27 @@ export class Game {
     this.phase = "over";
     this.pendingCard = null;
     this.winners = winners;
+    this.stats = this.computeStats();
     this.emit({ kind: "win", camp, winners });
     this.winText = this.t("logWin", { camp: this.config.camps[camp].name });
     for (const pl of this.players) pl.revealed = true;
     this.say(`${this.winText} ${this.t("logWinners", { names: winners.map((id) => this.label(this.p(id))).join(", ") })}`);
+  }
+
+  private computeStats(): GameStats {
+    const players = Object.fromEntries(this.players.map((pl) => [pl.id, { ...pl.stats }]));
+    const awards: Award[] = [];
+    for (const [id, key] of AWARDS) {
+      const value = Math.max(0, ...this.players.map((pl) => pl.stats[key]));
+      if (value <= 0) continue;
+      awards.push({ id, value, players: this.players.filter((pl) => pl.stats[key] === value).map((pl) => pl.id) });
+    }
+    return {
+      durationMs: Date.now() - this.startedAt,
+      turns: this.players.reduce((n, pl) => n + pl.stats.turns, 0),
+      players,
+      awards,
+    };
   }
 
   private endTurn() {
@@ -771,6 +831,7 @@ export class Game {
     }
     this.phase = "move";
     this.lastRoll = null;
+    this.current!.stats.turns++;
     this.emit({ kind: "turn", player: this.current!.id });
     this.say(this.t("logTurn", { name: this.label(this.current!) }));
   }
@@ -810,6 +871,7 @@ export class Game {
       spyUsed: me?.spyUsed ?? false,
       winners: this.winners,
       winText: this.winText,
+      stats: this.phase === "over" ? this.stats : null,
       events: this.events
         .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))
         .map(({ to, except, ...e }) => e as GameEvent),

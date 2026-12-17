@@ -204,6 +204,15 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .end-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .end-player { border-radius: var(--radius-m); padding: 10px; color: var(--on-color); display: flex; flex-direction: column; gap: 4px; animation: rise .4s ease both; }
 .end-player.lost { filter: saturate(.25) brightness(.8); }
+.end-box { max-height: calc(100vh - 32px); overflow-y: auto; }
+.awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.award { background: var(--surface-high); border-radius: var(--radius-m); padding: 10px; display: flex; flex-direction: column; gap: 2px;
+  border-left: 4px solid var(--accent); animation: rise .4s ease both; }
+.stats summary { cursor: pointer; }
+.stats-scroll { overflow-x: auto; margin-top: 8px; }
+.stats table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.stats th, .stats td { padding: 4px 8px; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--text) 15%, transparent); white-space: nowrap; }
+.stats th:first-child, .stats td:first-child { text-align: left; }
 .confetti { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: confetti linear forwards; z-index: 1; }
 
 @keyframes pulse { 0%, 100% { box-shadow: var(--piece-shadow); } 50% { box-shadow: var(--piece-shadow), 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent); } }

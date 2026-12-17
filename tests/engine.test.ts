@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { Game, GameError } from "../src/server/engine";
 import { validateConfig } from "../src/shared/config";
+import { DEFAULT_TEXTS } from "../src/shared/texts";
 import type { Action, GameConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
@@ -298,5 +299,59 @@ describe("spectateurs : cas limites", () => {
     expect(g.players.map((p) => p.id)).toEqual(["a"]);
     g.setRole("a", "A", true);
     expect(g.players).toHaveLength(0);
+  });
+});
+
+describe("statistiques de fin de partie", () => {
+  function playOut(g: Game, seed: number) {
+    const rnd = seeded(seed);
+    for (let k = 0; k < 5000 && g.phase !== "over"; k++) {
+      try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
+    }
+  }
+
+  it("restent cachées pendant la partie", () => {
+    const g = setup(5, 4);
+    expect(g.view("player-0").stats).toBeNull();
+  });
+
+  it("sont cohérentes avec la partie jouée", () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = setup(6, seed);
+      playOut(g, seed * 3);
+      expect(g.phase).toBe("over");
+      const st = g.view("player-0").stats!;
+      expect(st).not.toBeNull();
+      const all = Object.values(st.players);
+      expect(all).toHaveLength(6);
+      expect(st.turns).toBe(all.reduce((n, p) => n + p.turns, 0));
+      // Chaque KO causé par un joueur est compté chez son auteur, jamais plus que les KO réels.
+      const kos = g.players.filter((p) => p.ko).length;
+      expect(all.reduce((n, p) => n + p.kos, 0)).toBeLessThanOrEqual(kos);
+      // Les dégâts infligés par des joueurs ne dépassent jamais les dégâts encaissés.
+      expect(all.reduce((n, p) => n + p.damageDealt, 0)).toBeLessThanOrEqual(all.reduce((n, p) => n + p.damageTaken, 0));
+      for (const p of all) {
+        expect(p.misses).toBeLessThanOrEqual(p.attacks);
+        expect(p.biggestHit).toBeLessThanOrEqual(p.damageDealt);
+      }
+      for (const a of st.awards) {
+        expect(a.value).toBeGreaterThan(0);
+        expect(a.players.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("chaque titre a ses textes par défaut", () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const g = setup(7, seed);
+      playOut(g, seed);
+      for (const a of g.view("player-0").stats!.awards) seen.add(a.id);
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    for (const id of seen) {
+      expect(DEFAULT_TEXTS).toHaveProperty(`award_${id}`);
+      expect(DEFAULT_TEXTS).toHaveProperty(`award_${id}_text`);
+    }
   });
 });
