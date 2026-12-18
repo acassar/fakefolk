@@ -6,6 +6,10 @@ import { Avatar, ThemeSwitch } from "./Lobby";
 import { Icon, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
+import { DealOverlay } from "./Deal";
+
+/** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
+const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
 
 interface Props {
   view: GameView;
@@ -144,7 +148,7 @@ export function Board({ view, onError, onLeave }: Props) {
 
   const others = view.players.filter((p) => !p.ko && p.id !== me.id);
   const attackable = others.filter((p) => {
-    const late = charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
+    const late = traitAwake(view, p) && charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
     return me.room && wingIdx(p.room) === wingIdx(me.room) && !late;
   });
   const maxHp = Math.max(...view.players.map((p) => p.maxHp), 1);
@@ -164,7 +168,10 @@ export function Board({ view, onError, onLeave }: Props) {
   );
 
   const revealedPlayer = fx.reveal && view.players.find((p) => p.id === fx.reveal!.player);
+  const revealedTrait = view.settings.revealMode && !fx.reveal?.ko ? charOf(revealedPlayer ?? undefined)?.trait : undefined;
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
+  // Mode révélation : animation de distribution au lancement (reprise au bon endroit après un rechargement).
+  const [dealing, setDealing] = useState(() => (view.dealRemainingMs ?? 0) > 0);
 
   // Échap ferme la révélation.
   useEffect(() => {
@@ -243,7 +250,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 <div
                   key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
                   className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""}`}
-                  title={c ? `${c.trait.name} : ${c.trait.text}` : ""}
+                  title={c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
                   role="button"
                   tabIndex={0}
                   aria-expanded={openPlayer === id}
@@ -274,7 +281,10 @@ export function Board({ view, onError, onLeave }: Props) {
                     )}
                     {openPlayer === id && c && (
                       <span className="player-more small">
-                        <strong>{c.trait.name}</strong> : {c.trait.text}
+                        <span className={traitAwake(view, p) ? "" : "trait-asleep"}>
+                          <strong>{c.trait.name}</strong> : {c.trait.text}
+                          {!traitAwake(view, p) && <em> ({t("traitAsleep")})</em>}
+                        </span>
                         {p.items.map((it, i) => <span key={i}><br /><strong>{it.name}</strong> : {it.text}</span>)}
                       </span>
                     )}
@@ -316,6 +326,11 @@ export function Board({ view, onError, onLeave }: Props) {
             <h2 style={{ color: "var(--text)" }}>
               {t(fx.reveal.ko ? "logKo" : "logReveal", { name: label(revealedPlayer ?? undefined), camp: cfg.camps[fx.reveal.camp].name })}
             </h2>
+            {revealedTrait && revealedTrait.effect.type !== "none" && (
+              <p className="flip-in" style={{ margin: 0, color: "var(--text)" }}>
+                {t("logTraitAwake", { name: label(revealedPlayer ?? undefined), trait: revealedTrait.name })}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -325,6 +340,9 @@ export function Board({ view, onError, onLeave }: Props) {
         </div>
       )}
       {view.waitingFor.length > 0 && view.phase !== "over" && <PauseOverlay view={view} label={label} onError={onError} onLeave={onLeave} />}
+      {dealing && (
+        <DealOverlay view={view} me={view.spectator ? null : me} remainingMs={view.dealRemainingMs ?? 0} onDone={() => setDealing(false)} />
+      )}
       {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
   );
@@ -421,8 +439,9 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
         )}
       </div>
       {trait && (
-        <p className="small" style={{ margin: 0, alignSelf: "stretch" }}>
+        <p className={`small ${traitAwake(view, me) ? "" : "trait-asleep"}`} style={{ margin: 0, alignSelf: "stretch" }}>
           <strong>{t("yourTrait")} : {trait.name}</strong> · {trait.text}
+          {!traitAwake(view, me) && <em> ({t("traitAsleep")})</em>}
         </p>
       )}
     </section>
@@ -476,7 +495,8 @@ function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionP
   const { t, icon, deckColor } = useTheme();
   const cfg = view.config;
   const room = cfg.rooms.find((r) => r.id === me.room);
-  const trait = cfg.characters.find((c) => c.id === me.characterId)?.trait;
+  // Un trait endormi (mode révélation) n'offre aucun bouton.
+  const trait = traitAwake(view, me) ? cfg.characters.find((c) => c.id === me.characterId)?.trait : undefined;
   const power = me.camp ? cfg.camps[me.camp].power : null;
   const [powerTarget, setPowerTarget] = useState(false);
   const [spyTarget, setSpyTarget] = useState(false);
@@ -587,7 +607,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionP
       {main}
       <div className="row" style={{ borderTop: "2px solid var(--border)", paddingTop: 12, gap: 8 }}>
         {!me.revealed && (
-          <button className="btn btn--reveal btn--small" onClick={() => confirm(t("confirmReveal")) && act({ type: "reveal" })}>
+          <button className="btn btn--reveal btn--small" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>
             <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
           </button>
         )}

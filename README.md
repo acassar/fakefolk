@@ -38,7 +38,11 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 5. Pas de limite de temps par défaut. Dans le salon, l'hôte peut fixer un temps par tour (1 à 5 min) :
    un compte à rebours s'affiche et le tour passe tout seul à zéro. Le chrono est gelé pendant une pause,
    avec au moins 10 s pour reprendre.
-6. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
+6. **Mode révélation** (case à cocher dans le salon) : on ne choisit plus son personnage. Au lancement, le paquet
+   est mélangé et distribué, puis chacun découvre sa carte (personnage + camp secret) pendant quelques secondes.
+   Les traits ne s'activent qu'une fois le joueur révélé : se révéler devient un vrai choix. Les bots jouent aussi
+   dans ce mode. `npm run simulate -- --reveal` mesure l'équilibre de ce mode.
+7. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
    et un tableau de chiffres par joueur. Ces chiffres restent cachés pendant la partie, ils trahiraient les camps.
    Les noms des titres se changent dans `theme.texts` (clés `award_…`).
 

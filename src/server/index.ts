@@ -66,7 +66,9 @@ function scheduleBot(game: Game) {
   const cur = game.current;
   if (!cur?.bot || game.waitingFor.length) return;
   // Un peu plus long après un lancer de dés : on laisse l'animation se finir.
-  const delay = game.phase === "move" ? BOT_DELAY_MS * 0.8 : game.lastRoll ? BOT_DELAY_MS * 1.4 : BOT_DELAY_MS;
+  // Mode révélation : on attend aussi la fin de la distribution des cartes.
+  const delay = (game.phase === "move" ? BOT_DELAY_MS * 0.8 : game.lastRoll ? BOT_DELAY_MS * 1.4 : BOT_DELAY_MS) +
+    game.dealRemainingMs;
   const timer = setTimeout(() => {
     botTimers.delete(game.code);
     // Salon fermé, ou partie mise en pause (déconnexion) pendant l'attente : rien à jouer.
@@ -188,10 +190,11 @@ io.on("connection", (socket) => {
     }),
   );
 
-  socket.on("settings", (msg: { turnSeconds?: number }, ack: Ack) =>
+  socket.on("settings", (msg: { turnSeconds?: number; revealMode?: boolean }, ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
-      g.setTurnSeconds(me(), Number(msg?.turnSeconds));
+      if (msg?.turnSeconds !== undefined) g.setTurnSeconds(me(), Number(msg.turnSeconds));
+      if (msg?.revealMode !== undefined) g.setRevealMode(me(), msg.revealMode === true);
       return g;
     }),
   );

@@ -86,6 +86,7 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
   box-shadow: var(--piece-shadow); transition: transform .15s, border-color .15s; animation: rise .5s ease both; }
 .character:hover:not(:disabled) { transform: translateY(-3px) rotate(-.4deg); }
 .character:disabled { opacity: .5; cursor: not-allowed; }
+.character.character--deck:disabled { opacity: 1; cursor: default; }
 .character.mine { border-color: var(--accent); transform: translateY(-3px); }
 .character h4 { font-size: 19px; line-height: 22px; }
 .quote { font-style: italic; color: var(--text-muted); font-size: 14px; }
@@ -289,3 +290,41 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .pause-box h2::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--accent);
   margin-right: 10px; vertical-align: middle; animation: blink 1.2s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .2; } }
+
+/* Mode révélation : mélange, distribution et découverte de sa carte */
+.deal { cursor: default; grid-template-rows: auto 1fr auto; padding: 24px; overflow: hidden;
+  background: color-mix(in srgb, var(--background) 94%, transparent); }
+.deal-title { font: 900 32px/1.1 var(--font-title); color: var(--text); text-align: center; animation: rise .4s ease both; }
+.deal-table { position: relative; width: 0; height: 0; }
+.deal-card { position: absolute; width: 90px; height: 126px; left: -45px; top: -63px; }
+.deal-card .icon, .deal-card .icon-img { opacity: .85; }
+.deal-card--shuffle { animation: riffle .9s ease-in-out infinite both; }
+.deal-card--fly { animation: deal-fly .6s cubic-bezier(.2,.8,.3,1) both; }
+.deal-card--seated { transform: translate(var(--x), var(--y)) scale(.8); }
+.deal-seat { position: absolute; left: -60px; top: -14px; width: 120px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--text); text-align: center; font-weight: 700; animation: fade .4s ease both; }
+.deal-mine { position: absolute; left: -130px; top: -170px; perspective: 1000px; z-index: 5; }
+.deal-mine-inner { position: relative; width: 260px; height: 340px; transform-style: preserve-3d; animation: mine-flip 1.3s cubic-bezier(.2,.8,.3,1) both; }
+.deal-mine .card { position: absolute; inset: 0; width: auto; height: auto; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.deal-mine-face { transform: rotateY(180deg); overflow-y: auto; }
+.deal-mine-face .card-body p { font-size: 13px; line-height: 18px; }
+.deal-timer { width: min(320px, 80vw); height: 6px; background: var(--surface-high); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+.deal-timer i { display: block; height: 100%; background: var(--accent); transition: width .1s linear; }
+@keyframes riffle {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  35% { transform: translate(calc(var(--side) * 75px), -4px) rotate(calc(var(--side) * 9deg)); }
+  65% { transform: translate(calc(var(--side) * 18px), -10px) rotate(calc(var(--side) * -3deg)); }
+}
+@keyframes deal-fly {
+  from { transform: translate(0, 0) rotate(0) scale(1); }
+  to { transform: translate(var(--x), var(--y)) rotate(360deg) scale(.8); }
+}
+@keyframes mine-flip {
+  0% { transform: translateY(220px) scale(.35) rotateY(0); }
+  45% { transform: translateY(0) scale(1.05) rotateY(0); }
+  100% { transform: rotateY(180deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-card--shuffle, .deal-card--fly, .deal-mine-inner { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
+}
+.trait-asleep { opacity: .6; }
