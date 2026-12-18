@@ -74,6 +74,8 @@ export const DEFAULT_TEXTS = {
   stepAttack: "Ton tour · étape 3 sur 3",
   roll: "Lancer les dés",
   chooseRoom: "Tu as fait 7 : choisis où aller.",
+  goTo: "Aller : {room}",
+  boardPickHint: "Astuce : tu peux aussi cliquer directement sur le plateau ou sur les joueurs.",
   useRoom: "Utiliser la pièce",
   doNothing: "Ne rien faire",
   hurtTarget: "{amount} dégâts à {name}",
