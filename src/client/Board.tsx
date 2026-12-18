@@ -163,7 +163,9 @@ export function Board({ view, onError, onLeave }: Props) {
     const late = traitAwake(view, p) && charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
     return me.room && wingIdx(p.room) === wingIdx(me.room) && !late;
   });
-  const maxHp = Math.max(...view.players.map((p) => p.maxHp ?? 0), 1);
+  // Piste des dégâts : tout le monde part de 0 et avance à chaque coup encaissé. Elle ne dit rien du
+  // personnage (ses PV max restent secrets), et la dernière case est le KO.
+  const trackTop = Math.max(...cfg.characters.map((c) => c.hp - 1), ...view.players.map((p) => p.damage), 1);
 
   const pawn = (p: PlayerView) => (
     <span
@@ -240,16 +242,19 @@ export function Board({ view, onError, onLeave }: Props) {
             </div>
           </div>
 
-          <div className="track" style={{ gridTemplateColumns: `repeat(${maxHp + 1}, 1fr)` }}>
-            {Array.from({ length: maxHp + 1 }, (_, hp) => (
-              <div key={hp} className={`track-cell ${hp === 0 ? "track-cell--ko" : ""}`}>
-                <b>{hp === 0 ? t("ko") : hp}</b>
-                {/* Les personnages cachés (mode révélation) n'y sont pas : leurs PV les trahiraient. */}
-                {view.players.filter((p) => p.hp === hp).map((p) => (
-                  <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${hp} ${t("hp")}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
-                ))}
-              </div>
-            ))}
+          <div className="track" style={{ gridTemplateColumns: `repeat(${trackTop + 2}, 1fr)` }} aria-label={t("damageTrack")}>
+            {Array.from({ length: trackTop + 2 }, (_, d) => {
+              const ko = d === trackTop + 1;
+              const here = view.players.filter((p) => (ko ? p.ko : !p.ko && Math.min(p.damage, trackTop) === d));
+              return (
+                <div key={d} className={`track-cell ${ko ? "track-cell--ko" : ""}`}>
+                  <b>{ko ? t("ko") : d}</b>
+                  {here.map((p) => (
+                    <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
+                  ))}
+                </div>
+              );
+            })}
           </div>
 
           <div className="players-strip">
