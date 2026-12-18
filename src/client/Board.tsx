@@ -7,6 +7,7 @@ import { Icon, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
+import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -34,6 +35,8 @@ function useEffects(view: GameView) {
   const [drawn, setDrawn] = useState<{ key: number; deck: string; card: CardView | null } | null>(null);
   const [reveal, setReveal] = useState<{ key: number; player: string; camp: CampKind; ko: boolean } | null>(null);
   const [banner, setBanner] = useState<number | null>(null);
+  /** Joueurs tout juste révélés : leur place sur le plateau brille un moment. */
+  const [revealedFx, setRevealedFx] = useState<Record<string, number>>({});
   const timers = useRef<number[]>([]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -97,13 +100,22 @@ function useEffects(view: GameView) {
         }
         case "reveal":
         case "ko":
+        {
+          const ms = e.kind === "ko" ? KO_REVEAL_MS : REVEAL_MS;
           later(() => {
             setReveal({ key: e.seq, player: e.player, camp: e.camp, ko: e.kind === "ko" });
-            playSound(e.kind);
+            playSound("draw");
           }, at + 200);
-          later(() => setReveal((r) => (r?.key === e.seq ? null : r)), at + 3400);
+          // Le son de révélation tombe pile au retournement de la carte.
+          later(() => playSound(e.kind), at + 1300);
+          later(() => {
+            setReveal((r) => (r?.key === e.seq ? null : r));
+            setRevealedFx((m) => ({ ...m, [e.player]: e.seq }));
+          }, at + 200 + ms);
+          later(() => setRevealedFx((m) => (m[e.player] === e.seq ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== e.player)) : m)), at + 200 + ms + 3000);
           delay += 400;
           break;
+        }
         case "win":
           later(() => playSound("win"), at + 300);
           break;
@@ -120,7 +132,7 @@ function useEffects(view: GameView) {
     }
   }, [view.events, view.you, view.lastRoll]);
 
-  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, closeReveal: () => setReveal(null) };
+  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -167,8 +179,6 @@ export function Board({ view, onError, onLeave }: Props) {
     </span>
   );
 
-  const revealedPlayer = fx.reveal && view.players.find((p) => p.id === fx.reveal!.player);
-  const revealedTrait = view.settings.revealMode && !fx.reveal?.ko ? charOf(revealedPlayer ?? undefined)?.trait : undefined;
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
   // Mode révélation : animation de distribution au lancement (reprise au bon endroit après un rechargement).
   const [dealing, setDealing] = useState(() => (view.dealRemainingMs ?? 0) > 0);
@@ -250,7 +260,8 @@ export function Board({ view, onError, onLeave }: Props) {
               return (
                 <div
                   key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
-                  className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""}`}
+                  className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""} ${fx.revealedFx[id] ? "player--revealed" : ""}`}
+                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as React.CSSProperties) : undefined}
                   title={c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
                   role="button"
                   tabIndex={0}
@@ -327,19 +338,7 @@ export function Board({ view, onError, onLeave }: Props) {
 
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
       {fx.reveal && (
-        <div className="overlay" onClick={fx.closeReveal}>
-          <div className="reveal-box" role="dialog" aria-live="assertive">
-            <CampFace camp={fx.reveal.camp} view={view} />
-            <h2 style={{ color: "var(--text)" }}>
-              {t(fx.reveal.ko ? "logKo" : "logReveal", { name: label(revealedPlayer ?? undefined), camp: cfg.camps[fx.reveal.camp].name })}
-            </h2>
-            {revealedTrait && revealedTrait.effect.type !== "none" && (
-              <p className="flip-in" style={{ margin: 0, color: "var(--text)" }}>
-                {t("logTraitAwake", { name: label(revealedPlayer ?? undefined), trait: revealedTrait.name })}
-              </p>
-            )}
-          </div>
-        </div>
+        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={fx.closeReveal} />
       )}
       {fx.banner && (
         <div className="overlay overlay--soft">
@@ -388,18 +387,6 @@ function Dice({ dice }: { dice: DiceState }) {
       <D6 value={dice.d6} rolling={dice.rolling} />
       <D4 value={dice.d4} rolling={dice.rolling} />
       {!dice.rolling && <b className="flip-in dice-sum">= {dice.d6 + dice.d4}</b>}
-    </div>
-  );
-}
-
-function CampFace({ camp, view }: { camp: CampKind; view: GameView }) {
-  const { campColor, icon } = useTheme();
-  const c = view.config.camps[camp];
-  return (
-    <div className="camp-card" style={{ background: campColor(camp) }}>
-      <Icon src={icon("camps", camp)} size={64} />
-      <h4>{c.name}</h4>
-      {c.description && <p>{c.description.replaceAll("{kos}", String(view.villainKoGoal))}</p>}
     </div>
   );
 }
