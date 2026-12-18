@@ -197,9 +197,6 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .card-fly .card { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .card-fly .card--face { transform: rotateY(180deg); }
 .card-fly--back .card-inner { animation-name: card-draw-back; }
-.reveal-box { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
-.reveal-box .camp-card { width: 220px; height: 308px; animation: reveal-spin 1s cubic-bezier(.2,.8,.3,1.2) both; }
-.reveal-box h2 { font-size: 34px; line-height: 38px; animation: rise .5s .6s ease both; }
 .turn-banner { background: var(--accent); color: var(--on-color); font: 900 40px/1 var(--font-title); padding: 18px 40px; border-radius: var(--radius-l);
   box-shadow: var(--modal-shadow); animation: banner 1.6s ease both; }
 .impact { position: absolute; inset: -14px; border-radius: 999px; border: 4px solid var(--damage); animation: impact .5s ease-out forwards; pointer-events: none; }
@@ -242,7 +239,6 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 @keyframes flip-in { from { transform: rotateY(90deg); } to { transform: none; } }
 @keyframes card-draw { 0% { transform: translate(-40vw, 30vh) rotate(-30deg) rotateY(0) scale(.3); } 35% { transform: translate(0, 0) rotate(-4deg) rotateY(0) scale(1.1); } 70% { transform: rotateY(180deg) scale(1.15); } 100% { transform: rotateY(180deg) scale(1.1); } }
 @keyframes card-draw-back { 0% { transform: translate(-40vw, 30vh) rotate(-30deg) scale(.3); } 50% { transform: rotate(-4deg) scale(1.05); } 100% { transform: rotate(3deg) scale(1); } }
-@keyframes reveal-spin { 0% { transform: rotateY(540deg) scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
 @keyframes banner { 0% { transform: scale(.4) rotate(-6deg); opacity: 0; } 20% { transform: scale(1.08) rotate(2deg); opacity: 1; } 30% { transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
 @keyframes impact { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
 @keyframes confetti { to { transform: translateY(110vh) rotate(720deg); } }
@@ -328,3 +324,50 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
   .deal-card--shuffle, .deal-card--fly, .deal-mine-inner { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
 }
 .trait-asleep { opacity: .6; }
+
+/* Révélation : la carte tombe, tremble, se retourne dans un éclair aux couleurs du camp */
+.reveal-anim { overflow: hidden; background: color-mix(in srgb, var(--background) 88%, transparent); }
+.reveal-stage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 16px; }
+.reveal-burst { position: absolute; left: 50%; top: calc(16px + 160px); width: 0; height: 0; pointer-events: none; }
+.reveal-rays { position: absolute; width: 1000px; height: 1000px; left: -500px; top: -500px; border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--camp) 55%, transparent) 0 7deg, transparent 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 62%); mask: radial-gradient(circle, #000 12%, transparent 62%);
+  animation: rv-fade-in .5s 1.1s ease-out forwards, rv-spin 14s 1.1s linear infinite; }
+.reveal-flash { position: absolute; width: 40px; height: 40px; left: -20px; top: -20px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff, var(--camp) 60%, transparent 70%); animation: rv-flash .8s 1.1s ease-out; }
+.reveal-spark { position: absolute; width: 10px; height: 10px; left: -5px; top: -5px; border-radius: 2px; background: var(--camp); opacity: 0;
+  animation: rv-spark 1.1s calc(1.15s + var(--d)) cubic-bezier(.1,.8,.3,1) forwards; }
+.reveal-spark:nth-child(odd) { background: #fff; width: 6px; height: 6px; border-radius: 50%; }
+.reveal-drop { perspective: 1200px; animation: rv-drop .5s cubic-bezier(.3,1.5,.6,1) both, rv-shake .55s .5s ease-in-out; }
+.reveal-flip { position: relative; width: 240px; height: 320px; transform-style: preserve-3d; animation: rv-flip .8s 1s cubic-bezier(.2,.9,.3,1.25) forwards; }
+.reveal-flip .card { position: absolute; inset: 0; width: auto; height: auto; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.reveal-face { transform: rotateY(180deg); background: var(--surface); color: var(--text); border-color: var(--camp);
+  box-shadow: 0 0 0 4px var(--camp), 0 0 60px color-mix(in srgb, var(--camp) 60%, transparent), var(--modal-shadow); }
+.reveal-face-body { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 14px; flex: 1; text-align: center; }
+.reveal-face-body h3 { font: 900 24px/28px var(--font-title); }
+.reveal-face-body p { margin: 0; }
+.reveal-face-body .avatar { box-shadow: 0 0 0 4px var(--camp); animation: rv-pop .55s 1.55s cubic-bezier(.3,1.8,.6,1) both; }
+.reveal-stage--ko .reveal-face-body { filter: grayscale(.75) brightness(.85); }
+.reveal-stamp { position: absolute; top: 46%; left: 50%; font: 900 64px/1 var(--font-title); color: var(--damage); border: 6px solid var(--damage);
+  border-radius: var(--radius-m); padding: 2px 16px; background: color-mix(in srgb, var(--surface) 70%, transparent);
+  transform: translate(-50%, -50%) rotate(-14deg); animation: rv-stamp .45s 1.75s cubic-bezier(.3,1.6,.6,1) both; }
+.reveal-title { font-size: 32px; line-height: 36px; color: var(--text); max-width: 680px; animation: rise .5s 1.7s ease both; position: relative; }
+.reveal-trait { margin: 0; font-weight: 800; color: var(--on-color); background: var(--camp); padding: 6px 16px; border-radius: var(--radius-m);
+  position: relative; animation: rv-pop .5s 2.1s cubic-bezier(.3,1.8,.6,1) both, glow 1.4s 2.6s ease-in-out infinite; }
+.player--revealed { animation: rv-ring 1s ease-in-out 3; border-color: var(--camp); }
+@keyframes rv-drop { from { transform: translateY(-70vh) rotate(-18deg); } to { transform: none; } }
+@keyframes rv-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-4deg) scale(1.02); } 40% { transform: rotate(4deg) scale(1.04); }
+  60% { transform: rotate(-5deg) scale(1.06); } 80% { transform: rotate(5deg) scale(1.08); } }
+@keyframes rv-flip { from { transform: rotateY(0) scale(1.08); } to { transform: rotateY(180deg); } }
+@keyframes rv-flash { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(22); } }
+@keyframes rv-fade-in { to { opacity: 1; } }
+@keyframes rv-spin { to { transform: rotate(360deg); } }
+@keyframes rv-spark { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(var(--r)) rotate(220deg); } }
+@keyframes rv-pop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rv-stamp { from { transform: translate(-50%, -50%) rotate(-14deg) scale(3); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-14deg); opacity: 1; } }
+@keyframes rv-ring { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 50% { box-shadow: 0 0 0 6px var(--camp), 0 0 24px var(--camp); } }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-drop, .reveal-rays, .reveal-spark, .reveal-flash { animation: none; }
+  .reveal-flip { animation-duration: .01ms; animation-delay: 0s; }
+  .reveal-face-body .avatar, .reveal-stamp, .reveal-title, .reveal-trait { animation-delay: 0s; }
+}
