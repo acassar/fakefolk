@@ -43,13 +43,16 @@ export function D6({ value, rolling }: { value: number; rolling: boolean }) {
     const [fx, fy] = D6_FACE[value];
     // On repart de la position courante + plusieurs tours, pour finir sur la bonne face.
     base.current = [base.current[0] + spin(), base.current[1] + spin()];
+    // L'inclinaison (rotateZ) est appliquée en dernier, dans le plan de l'écran : appliquée
+    // avant les autres rotations, elle faisait pivoter le cube de biais et laissait voir
+    // une tranche d'une face voisine.
     setRot([base.current[0] + fx, base.current[1] + fy, (Math.random() - 0.5) * 20]);
   }, [rolling, value]);
   return (
     <div className={`d3-scene ${rolling && !reduced() ? "d3-throw" : ""}`} aria-label={String(value)}>
       <div
         className="d6"
-        style={{ transform: `rotateX(${rot[0]}deg) rotateY(${rot[1]}deg) rotateZ(${rot[2]}deg)` }}
+        style={{ transform: `rotateZ(${rot[2]}deg) rotateX(${rot[0]}deg) rotateY(${rot[1]}deg)` }}
       >
         {D6_LAYOUT.map(([n, tr]) => (
           <div key={n} className="d6-face" style={{ transform: `${tr} translateZ(var(--d6-half))` }}>
