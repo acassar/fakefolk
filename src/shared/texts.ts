@@ -61,6 +61,9 @@ export const DEFAULT_TEXTS = {
 
   // Partie
   yourTurn: "À toi de jouer",
+  announceAttacks: "attaque",
+  announceMiss: "Raté !",
+  announceNoDamage: "Aucun dégât",
   turnOf: "Au tour de {name}",
   sevenAnywhere: "7 · au choix",
   yourCampCard: "Ta carte camp",

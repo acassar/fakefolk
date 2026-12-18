@@ -62,12 +62,14 @@ const botTimers = new Map<string, NodeJS.Timeout>();
 const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 1600);
 
 function scheduleBot(game: Game) {
+  // Toujours appelé, même hors tour d'un bot, pour tenir à jour le temps d'affichage des annonces.
+  const screenFree = Math.max(0, game.screenBusyUntil() - Date.now());
   if (botTimers.has(game.code)) return;
   const cur = game.current;
   if (!cur?.bot || game.waitingFor.length) return;
-  // Un peu plus long après un lancer de dés : on laisse l'animation se finir.
-  // Mode révélation : on attend aussi la fin de la distribution des cartes.
-  const delay = (game.phase === "move" ? BOT_DELAY_MS * 0.8 : game.lastRoll ? BOT_DELAY_MS * 1.4 : BOT_DELAY_MS) +
+  // Le bot attend que les annonces en cours (« A attaque B », dégâts, cartes…) aient été lues, puis
+  // marque encore une petite pause. Mode révélation : on attend aussi la fin de la distribution des cartes.
+  const delay = Math.max(game.phase === "move" ? BOT_DELAY_MS * 0.8 : BOT_DELAY_MS, screenFree + BOT_DELAY_MS * 0.5) +
     game.dealRemainingMs;
   const timer = setTimeout(() => {
     botTimers.delete(game.code);

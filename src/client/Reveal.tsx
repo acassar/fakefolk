@@ -3,9 +3,7 @@ import type { CampKind, GameView } from "../shared/types";
 import { Avatar } from "./Lobby";
 import { Icon, useTheme } from "./theme";
 
-/** Durée de l'animation de révélation, réglée sur les étapes du CSS (chute, tremblement, retournement, éclat). */
-export const REVEAL_MS = 4800;
-export const KO_REVEAL_MS = 4200;
+export { KO_REVEAL_MS, REVEAL_MS } from "../shared/pace";
 
 const SPARKS = 18;
 
