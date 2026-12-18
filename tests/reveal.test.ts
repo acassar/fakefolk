@@ -227,3 +227,67 @@ describe("mode révélation", () => {
     expect(reveals).toBeGreaterThan(0);
   });
 });
+
+describe("mode révélation : le retardataire", () => {
+  /** Partie lancée où le premier joueur de l'ordre a tiré le Retardataire. */
+  function withLate() {
+    const { g, clock } = lobby(4, 0, 3);
+    g.start("p0");
+    clock.now += DEAL_MS;
+    const order = [...g.order];
+    const late = g.players.find((p) => p.id === order[0])!;
+    const holder = g.players.find((p) => p.characterId === "retard");
+    if (holder && holder !== late) holder.characterId = late.characterId;
+    late.characterId = "retard";
+    return { g, order, late };
+  }
+  const finish = (g: Game) => {
+    g.phase = "attack";
+    g.act(g.current!.id, { type: "endTurn" });
+  };
+
+  it("son trait dort avant la révélation : il joue à sa place et peut être attaqué", () => {
+    const { g, order, late } = withLate();
+    expect(g.current!.id).toBe(late.id);
+    finish(g);
+    const attacker = g.current!;
+    expect(g.view(attacker.id).players.find((p) => p.id === late.id)!.notArrived).toBe(false);
+    expect(g.order).toEqual(order);
+  });
+
+  it("une fois révélé, il passe en dernier au tour de table suivant, sans que personne ne saute son tour", () => {
+    const { g, order, late } = withLate();
+    g.act(late.id, { type: "reveal" });
+    const seen: string[] = [];
+    for (let k = 0; k < 7; k++) {
+      finish(g);
+      seen.push(g.current!.id);
+    }
+    // Chacun joue une fois entre deux tours du retardataire, qui finit chaque tour de table.
+    expect(seen).toEqual([order[1], order[2], order[3], late.id, order[1], order[2], order[3]]);
+    expect(g.order).toEqual([order[1], order[2], order[3], late.id]);
+  });
+
+  it("une fois révélé, on ne peut pas l'attaquer avant son tour suivant", () => {
+    const { g, late } = withLate();
+    g.act(late.id, { type: "reveal" });
+    finish(g);
+    const attacker = g.players.find((p) => p.id === g.current!.id)!;
+    attacker.room = late.room = g.wings[0][0];
+    g.phase = "attack";
+    expect(g.view(attacker.id).players.find((p) => p.id === late.id)!.notArrived).toBe(true);
+    expect(() => g.act(attacker.id, { type: "attack", target: late.id })).toThrow(/pas encore arrivé/);
+    // Son tour revient : il est arrivé, on peut l'attaquer.
+    while (g.current!.id !== late.id) finish(g);
+    finish(g);
+    expect(g.view(g.current!.id).players.find((p) => p.id === late.id)!.notArrived).toBe(false);
+  });
+});
+
+describe("but des camps", () => {
+  it("le nombre de KO visé par les méchants remplace {kos}", async () => {
+    const { campGoal } = await import("../src/shared/config");
+    expect(campGoal(config, "villain", 4)).toContain("4 personnages hors des Possédés");
+    expect(campGoal(config, "hero", 3)).not.toContain("{kos}");
+  });
+});

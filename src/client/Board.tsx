@@ -9,6 +9,7 @@ import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
 import { DeckPiles } from "./DeckPiles";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
+import { campGoal } from "../shared/config";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -143,7 +144,7 @@ export function Board({ view, onError, onLeave }: Props) {
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
     id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
-    ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
+    ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false, notArrived: false,
   };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
@@ -160,8 +161,7 @@ export function Board({ view, onError, onLeave }: Props) {
 
   const others = view.players.filter((p) => !p.ko && p.id !== me.id);
   const attackable = others.filter((p) => {
-    const late = traitAwake(view, p) && charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
-    return me.room && wingIdx(p.room) === wingIdx(me.room) && !late;
+    return me.room && wingIdx(p.room) === wingIdx(me.room) && !p.notArrived;
   });
   // Piste des dégâts : tout le monde part de 0 et avance à chaque coup encaissé. Elle ne dit rien du
   // personnage (ses PV max restent secrets), et la dernière case est le KO.
@@ -443,6 +443,8 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
   const show = peek || me.revealed || view.phase === "over";
   const camp = me.camp ? view.config.camps[me.camp] : null;
   const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
+  // But du camp (ex. nombre de KO visé par les méchants), quand le joueur n'a pas d'objectif personnel.
+  const goal = me.camp ? campGoal(view.config, me.camp, view.villainKoGoal) : "";
   const trait = view.config.characters.find((c) => c.id === me.characterId)?.trait;
   return (
     <section className="panel" style={{ alignItems: "center" }}>
@@ -467,7 +469,11 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
           <>
             <Icon src={icon("camps", me.camp)} size={44} />
             <h4>{camp?.name}</h4>
-            {obj && <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>}
+            {obj ? (
+              <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>
+            ) : (
+              goal && <p><strong>{t("objective")}</strong><br />{goal}</p>
+            )}
             <p><strong>{t("power")} : {camp?.power.name}</strong>{me.campPowerUsed && ` (${t("used")})`}<br />{camp?.power.text}</p>
           </>
         ) : (
