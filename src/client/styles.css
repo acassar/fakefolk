@@ -128,7 +128,9 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .pile-tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--deck); }
 .pile-tip b { font: 800 15px/20px var(--font-title); }
 .pile-tip p { margin: 4px 0 0; }
-.pile:hover .pile-tip, .pile:focus .pile-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+/* L'aide s'ouvre au survol (souris), au clavier, ou d'un appui (téléphone, voir tapTip.ts). */
+@media (hover: hover) { .pile:hover .pile-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); } }
+.pile:focus-visible .pile-tip, .pile--open .pile-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 @keyframes pile-draw {
   0% { transform: translateY(0); }
   40% { transform: translateY(-14px) rotate(-8deg) scale(1.08); }
@@ -250,18 +252,7 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 
 @media (max-width: 960px) {
   .layout, .lobby-grid, .home-cards { grid-template-columns: 1fr; }
-  /* Sur téléphone, les actions de ton tour restent sous le pouce au lieu d'être tout en bas de la page. */
-  .actions--mine { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 30; max-height: 55vh; overflow-y: auto;
-    box-shadow: var(--modal-shadow); }
-  .game:has(.actions--mine) { padding-bottom: 58vh; }
   .home h1 { font-size: 40px; }
-}
-/* Petit écran : l'aide se centre sur la rangée de pioches pour ne pas déborder. */
-@media (max-width: 560px) {
-  .piles { position: relative; }
-  .pile { position: static; }
-  .pile-tip { width: min(280px, 92%); }
-  .pile-tip::after { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -415,7 +406,8 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
   font: 400 13px/18px var(--font-text); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; text-decoration: none;
   opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; }
 .tip-box--up { top: auto; bottom: calc(100% + 10px); transform: translateY(-4px); }
-.tip:hover > .tip-box, .tip:focus > .tip-box, .tip:focus-within > .tip-box { opacity: 1; visibility: visible; transform: none; }
+@media (hover: hover) { .tip:hover > .tip-box { opacity: 1; visibility: visible; transform: none; } }
+.tip:focus-visible > .tip-box, .tip--open > .tip-box { opacity: 1; visibility: visible; transform: none; }
 
 /* Les autres joueurs, assis en rangée au-dessus du plateau */
 .seats { display: flex; gap: 10px; margin-bottom: 14px; padding: 4px 2px 6px; }
@@ -432,7 +424,8 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .seat-dmg.muted { color: var(--text-muted); }
 .seat-hp { color: var(--heal); font-weight: 700; }
 .seat--turn { border-color: var(--accent); animation: glow 1.8s ease-in-out infinite; }
-.seat--ko { opacity: .55; filter: grayscale(.85); }
+.seat--ko { opacity: .55; }
+.seat--ko > :not(.seat-info), .seat--ko .chip { filter: grayscale(.85); }
 .seat--hit { animation: shake .45s ease; }
 .seat--healed { animation: healed .8s ease; }
 .seat--revealed { animation: rv-ring 1s ease-in-out 3; border-color: var(--camp); }
@@ -509,7 +502,8 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   border-left: 2px dashed var(--border); }
 .pile { padding: 6px; }
 .pile-tip { left: auto; right: 0; transform: translate(0, 6px); }
-.pile:hover .pile-tip, .pile:focus .pile-tip { transform: none; }
+@media (hover: hover) { .pile:hover .pile-tip { transform: none; } }
+.pile:focus-visible .pile-tip, .pile--open .pile-tip { transform: none; }
 .pile-tip::after { left: auto; right: 24px; }
 .pile:hover, .pile:focus-visible { background: var(--surface-high); }
 
@@ -550,29 +544,117 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .camp-card:active { transform: scale(.97); }
 .player--hit { animation: shake .45s ease; }
 .player--healed { animation: healed .8s ease; }
-.player--ko { opacity: .55; filter: grayscale(.85); }
+.player--ko { opacity: .55; }
+.player--ko .avatar, .player--ko .pawn, .player--ko .camp-card { filter: grayscale(.85); }
 
 @media (max-width: 1100px) {
   .board-top { flex-direction: column; }
   .piles { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 12px 0 0; border-left: 0; border-top: 2px dashed var(--border); }
   .pile-tip { left: 50%; right: auto; transform: translate(-50%, 6px); }
-  .pile:hover .pile-tip, .pile:focus .pile-tip { transform: translate(-50%, 0); }
+  .pile:hover .pile-tip, .pile:focus-visible .pile-tip, .pile--open .pile-tip { transform: translate(-50%, 0); }
   .pile-tip::after { left: 50%; right: auto; }
   .my-card { flex-wrap: wrap; }
 }
 @media (max-width: 960px) {
   .layout { grid-template-columns: 1fr; }
-  .seats { flex-wrap: nowrap; overflow-x: auto; }
-  .seat .tip-box { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
-}
-@media (max-width: 640px) {
-  .floor { flex-wrap: wrap; }
-  .floor .room { flex-basis: calc(100% - 30px); }
-  .stairs { display: none; }
-  .roof-sign { font-size: 11px; }
-  .room-art { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .walker-hop, .seat--turn, .seat--revealed { animation: none; }
   .tip-box { transition: none; }
+}
+
+/* ───────── Téléphone et tablette ───────── */
+.sheet-toggle { display: none; }
+@media (max-width: 960px) {
+  /* Les autres joueurs : une rangée qui défile au doigt. */
+  .seats { flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; margin: 0 -4px 10px; padding: 4px 4px 6px; }
+  .seats::-webkit-scrollbar { display: none; }
+  .seat { flex: 0 0 auto; min-width: 0; max-width: 240px; scroll-snap-align: start; }
+  /* Les actions de ton tour restent sous le pouce, en bas de l'écran, et se replient pour voir le plateau. */
+  .actions--mine { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 30;
+    max-height: 52vh; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--modal-shadow); padding-top: 12px; }
+  .actions--mine .sheet-toggle { display: inline-flex; position: absolute; top: 8px; right: 10px; z-index: 1; }
+  .actions--mine > .label:nth-child(2) { padding-right: 130px; min-height: 30px; display: flex; align-items: center; }
+  .actions--folded > :not(.sheet-toggle):not(:nth-child(2)) { display: none; }
+  .game:has(.actions--mine) { padding-bottom: var(--sheet-h, 0px); }
+  /* Info-bulles : pas de survol au doigt, l'aide s'affiche en carte au bas de l'écran, au-dessus des actions. */
+  .tip-box, .pile-tip { position: fixed; z-index: 35; left: 12px; right: 12px; top: auto; width: auto; max-width: none;
+    bottom: calc(12px + var(--sheet-h, 0px) + env(safe-area-inset-bottom)); transform: translateY(8px); font-size: 14px; line-height: 20px; text-align: left; }
+  .tip-box--up { bottom: calc(12px + var(--sheet-h, 0px) + env(safe-area-inset-bottom)); }
+  .tip:focus-visible > .tip-box, .tip--open > .tip-box, .pile:focus-visible .pile-tip, .pile--open .pile-tip { transform: none; }
+  .pile-tip::after { display: none; }
+}
+@media (max-width: 640px) {
+  .app { padding: 10px 10px 24px; }
+  .topbar { gap: 8px; margin-bottom: 10px; }
+  .topbar .title { flex: 1 1 100%; font-size: 22px; flex-wrap: wrap; gap: 8px; }
+  .topbar .btn--small { padding: 3px 10px; font-size: 13px; line-height: 20px; }
+  .home { margin: 20px auto; }
+  .home h1 { font-size: 36px; }
+  .big-code { font-size: 48px; }
+  .characters { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .character { padding: 10px; }
+  .character h4 { font-size: 16px; line-height: 19px; }
+
+  .seat { gap: 8px; padding: 4px 10px 4px 4px; }
+  .seat .avatar, .seat > .pawn { width: 34px !important; height: 34px !important; }
+  .seat-role { font-size: 14px; line-height: 18px; }
+
+  /* Le chalet : les deux pièces d'un étage côte à côte, l'illustration en vignette à côté du nom. */
+  .board { padding: 8px; }
+  .roof { height: 46px; }
+  .roof-sign { top: 14px; font-size: 11px; line-height: 14px; padding: 3px 10px 3px 4px; gap: 6px; }
+  .roof-sign b { font-size: 14px; padding: 2px 6px; }
+  .floors { padding: 4px; gap: 4px; }
+  .floor { gap: 4px; padding: 4px; }
+  .floor-name { width: 16px; }
+  .floor-name span { font-size: 9px; letter-spacing: .1em; }
+  .stairs { display: none; }
+  .room { border-radius: 8px; }
+  .room-body { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 6px; align-items: center; padding: 6px 6px 4px; }
+  .room-body:not(:has(.room-art)) { grid-template-columns: minmax(0, 1fr); }
+  .room-text { display: contents; }
+  .room-art { width: 30px; height: 30px; border-radius: 7px; border-width: 1.5px; box-shadow: none; }
+  .room-top { grid-column: -2; gap: 4px; align-items: center; }
+  .room h5 { font-size: 13.5px; line-height: 16px; overflow-wrap: break-word; }
+  .room p, .room-deck { grid-column: 1 / -1; }
+  .room p { font-size: 11.5px; line-height: 15px; }
+  .room-dice { font-size: 12px; padding: 2px 5px; border-radius: 5px; box-shadow: 0 2px 0 var(--on-color); }
+  .room-deck { font-size: 9px; line-height: 13px; padding: 0 5px 0 4px; }
+  .room-floor { min-height: 32px; padding: 3px 6px; gap: 4px; }
+
+  /* Pioches : une rangée de quatre petits tas. */
+  .piles { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 4px; padding-top: 8px; }
+  .pile { flex-direction: column; gap: 4px; padding: 4px 2px; text-align: center; }
+  .pile-stack { width: 30px; height: 40px; }
+  .pile-label { align-items: center; }
+  .pile-label b { font-size: 13px; line-height: 16px; }
+  .pile-count { font-size: 11px; }
+
+  .track { gap: 2px; padding: 4px; margin-top: 8px; }
+  .track-cell { min-height: 30px; padding: 2px 0; }
+  .track-cell b { font-size: 11px; }
+  .track-cell .pawn { width: 11px !important; height: 11px !important; border-width: 1px; }
+
+  /* Ma carte : identité en haut, pouvoir et objets côte à côte, camp secret en entier. */
+  .my-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: dense; gap: 8px; padding: 10px; }
+  .my-id { grid-column: 1 / -1; min-width: 0; }
+  .my-slot, .my-items { flex: none; padding: 8px 10px; }
+  .my-slot .label { font-size: 11px; letter-spacing: .05em; }
+  .my-power { font-size: 15px; line-height: 20px; }
+  .camp-card { grid-column: 1 / -1; width: auto; min-height: 76px; }
+
+  .log { max-height: 220px; }
+  .end-box { padding: 20px 16px; }
+  .end-box h1 { font-size: 36px; }
+  .turn-banner { font-size: 30px; padding: 14px 26px; }
+  .announce--text { font-size: 22px; padding: 18px 22px; }
+}
+/* Très petit téléphone : la vignette de la pièce laisse toute la place au nom. */
+@media (max-width: 380px) {
+  .room-art { display: none; }
+  .room-body { grid-template-columns: minmax(0, 1fr); }
+  .room h5 { font-size: 13px; }
+  .floor-name { width: 14px; }
+  .pile-label b { font-size: 12px; }
 }

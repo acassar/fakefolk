@@ -1,6 +1,7 @@
 import { useId, type CSSProperties } from "react";
 import type { GameConfig } from "../shared/types";
 import { Icon, useTheme } from "./theme";
+import { useTapTip } from "./tapTip";
 
 interface Props {
   config: GameConfig;
@@ -30,6 +31,7 @@ export function DeckPiles({ config, counts, drawn }: Props) {
 function Pile({ config, deckId, count, animKey }: { config: GameConfig; deckId: string; count: number; animKey: number }) {
   const { t, deckColor, icon } = useTheme();
   const tipId = useId();
+  const tap = useTapTip<HTMLDivElement>();
   const deck = config.decks.find((d) => d.id === deckId)!;
   const total = deck.cards.reduce((n, c) => n + (c.copies ?? 1), 0);
   const rooms = config.rooms.filter((r) => r.effect.type === "draw" && r.effect.deck === deckId).map((r) => r.name);
@@ -37,7 +39,9 @@ function Pile({ config, deckId, count, animKey }: { config: GameConfig; deckId: 
   const layers = count === 0 ? 0 : Math.min(3, Math.ceil((count / Math.max(total, 1)) * 3));
   return (
     <div
-      className={`pile ${count === 0 ? "pile--empty" : ""}`}
+      ref={tap.ref}
+      {...tap.props}
+      className={`pile ${count === 0 ? "pile--empty" : ""} ${tap.open ? "pile--open" : ""}`}
       role="listitem"
       tabIndex={0}
       aria-describedby={tipId}
