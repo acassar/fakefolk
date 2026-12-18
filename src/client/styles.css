@@ -273,7 +273,7 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .d4 { --d4-in: 16.2px; width: 56px; height: 48.5px; position: relative; transform-style: preserve-3d;
   transition: transform .9s cubic-bezier(.15,.75,.25,1.05); }
 .d4-face { position: absolute; inset: 0; background: var(--accent); clip-path: polygon(50% 0, 100% 100%, 0 100%);
-  transform-origin: 50% 100%; color: var(--on-color); }
+  transform-origin: 50% 100%; color: var(--on-color); backface-visibility: hidden; }
 .d4-face:nth-child(2) { filter: brightness(.88); }
 .d4-face:nth-child(3) { filter: brightness(.76); }
 .d4-face b { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font: 900 16px/1 var(--font-title); }
