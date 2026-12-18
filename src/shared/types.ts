@@ -82,6 +82,8 @@ export interface CardConfig {
 export interface DeckConfig {
   id: string;
   name: string;
+  /** Ce que représente la pioche, affiché au survol sur le plateau. */
+  description?: string;
   cards: CardConfig[];
 }
 

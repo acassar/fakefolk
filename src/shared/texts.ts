@@ -34,6 +34,12 @@ export const DEFAULT_TEXTS = {
   needPlayersReveal: "Il faut au moins {min} joueurs",
   tooManyPlayers: "Trop de joueurs pour {count} personnages",
 
+  // Pioches sur le plateau
+  decksTitle: "Pioches",
+  deckCount: "Reste : {n}",
+  deckDrawnIn: "Se pioche : {rooms}.",
+  deckLeft: "Encore {n} carte(s) sur {total}. Vide, elle est remélangée avec sa défausse.",
+
   // Mode révélation
   revealModeDeck: "Le paquet",
   revealModeDeckHelp: "Chacun recevra une de ces cartes au hasard, avec son camp. Les deux restent secrets jusqu'à sa révélation.",

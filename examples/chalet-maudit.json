@@ -138,6 +138,7 @@
     {
       "id": "apero",
       "name": "Apéro",
+      "description": "Le réconfort du chalet : des soins et des objets qui protègent. Plutôt de bonnes surprises.",
       "cards": [
         {
           "id": "raclette",
@@ -211,6 +212,7 @@
     {
       "id": "bagarre",
       "name": "Bagarre",
+      "description": "Les coups bas : des armes et des attaques pour blesser les autres. À garder pour ses ennemis.",
       "cards": [
         {
           "id": "raquette",
@@ -285,6 +287,7 @@
     {
       "id": "bouteille",
       "name": "Bouteille",
+      "description": "La loterie de la cave : un bon cru, une piquette ou un vol d'objet. Ça peut tourner dans les deux sens.",
       "cards": [
         {
           "id": "grandcru",
@@ -331,6 +334,7 @@
     {
       "id": "ragot",
       "name": "Ragot",
+      "description": "Les rumeurs : on glisse la carte en secret à un joueur, qui réagit selon son camp. Utile pour démasquer les autres.",
       "cards": [
         {
           "id": "r1",
