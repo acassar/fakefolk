@@ -53,9 +53,9 @@
     }
   ],
   "wings": [
+    "Étage",
     "Rez-de-chaussée",
-    "Sous-sol",
-    "Étage"
+    "Sous-sol"
   ],
   "rooms": [
     {
@@ -69,7 +69,8 @@
       "effect": {
         "type": "draw",
         "deck": "bouteille"
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%235a3420\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cellipse%20cx=\"22\"%20cy=\"44\"%20rx=\"14\"%20ry=\"18\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M8%2036h28M8%2052h28\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cellipse%20cx=\"22\"%20cy=\"44\"%20rx=\"5\"%20ry=\"6\"%20fill=\"%235a3420\"%20stroke=\"%2316120d\"%20stroke-width=\"1.5\"/%3E%3Cpath%20d=\"M46%2062V30l3-6v-8h4v8l3%206v32z\"%20fill=\"%23cc6b8f\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3Cpath%20d=\"M58%2062V36l2-5v-7h3v7l2%205v26z\"%20fill=\"%235ec79a\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3C/g%3E%3C/svg%3E"
     },
     {
       "id": "jacuzzi",
@@ -82,7 +83,8 @@
       "effect": {
         "type": "heal",
         "amount": 2
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%237fb6e6\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M22%2020c-3-4%203-6%200-10M36%2018c-3-4%203-6%200-10M50%2020c-3-4%203-6%200-10\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M8%2036h56l-5%2022a6%206%200%200%201-6%205H19a6%206%200%200%201-6-5z\"%20fill=\"%23f3ede3\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M10%2038h52v4H10z\"%20fill=\"%234fd1b5\"/%3E%3Ccircle%20cx=\"24\"%20cy=\"32\"%20r=\"3\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"44\"%20cy=\"30\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"34\"%20cy=\"27\"%20r=\"2\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3C/g%3E%3C/svg%3E"
     },
     {
       "id": "cuisine",
@@ -94,7 +96,8 @@
       "effect": {
         "type": "draw",
         "deck": "apero"
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23e0a43c\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M26%2018c-3-4%203-6%200-10M38%2018c-3-4%203-6%200-10\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Crect%20x=\"12\"%20y=\"24\"%20width=\"40\"%20height=\"24\"%20rx=\"4\"%20fill=\"%2393a4bb\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M8%2028h4M52%2028h6\"%20stroke=\"%2316120d\"%20stroke-width=\"3\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M6%2054h60v8H6z\"%20fill=\"%233a4659\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M40%2052l22-10v10z\"%20fill=\"%23efe36b\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3Ccircle%20cx=\"52\"%20cy=\"48\"%20r=\"1.5\"%20fill=\"%2316120d\"/%3E%3C/g%3E%3C/svg%3E"
     },
     {
       "id": "salon",
@@ -106,7 +109,8 @@
       "effect": {
         "type": "draw",
         "deck": "ragot"
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23e5533d\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M8%2014h56v8H8z\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M12%2022h48v42H12z\"%20fill=\"%2393a4bb\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M22%2064V36a14%2014%200%200%201%2028%200v28z\"%20fill=\"%2316120d\"/%3E%3Cpath%20d=\"M36%2062c-9%200-11-8-6-14%201%204%203%205%204%204-1-6%202-10%206-13-1%206%206%209%205%2015-1%205-4%208-9%208z\"%20fill=\"%23f08a3c\"/%3E%3Cpath%20d=\"M36%2062c-4%200-5-4-2-7%201%202%202%202%203%201%200-2%201-3%202-4%201%203%202%204%201%206-1%203-2%204-4%204z\"%20fill=\"%23efe36b\"/%3E%3C/g%3E%3C/svg%3E"
     },
     {
       "id": "garage",
@@ -118,7 +122,8 @@
       "effect": {
         "type": "draw",
         "deck": "bagarre"
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23d9e3ee\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M16%2064L30%206M26%2064L40%206\"%20stroke=\"%23e5533d\"%20stroke-width=\"5\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M13%2062q-3%204%202%204M23%2062q-3%204%202%204\"%20stroke=\"%23e5533d\"%20stroke-width=\"4\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M50%2010v54M60%2010v54\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2.5\"/%3E%3Ccircle%20cx=\"50\"%20cy=\"56\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"60\"%20cy=\"56\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M47%2010h6M57%2010h6\"%20stroke=\"%2316120d\"%20stroke-width=\"4\"%20stroke-linecap=\"round\"/%3E%3C/g%3E%3C/svg%3E"
     },
     {
       "id": "grenier",
@@ -131,7 +136,8 @@
         "type": "hurtOrHeal",
         "damage": 2,
         "heal": 1
-      }
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23b3a5f5\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M4%2030%20L36%206%20L68%2030\"%20stroke=\"%23d9b98c\"%20stroke-width=\"4\"%20fill=\"none\"%20stroke-linejoin=\"round\"/%3E%3Cpath%20d=\"M14%2023v41M58%2023v41\"%20stroke=\"%238a5636\"%20stroke-width=\"4\"/%3E%3Crect%20x=\"18\"%20y=\"40\"%20width=\"36\"%20height=\"22\"%20rx=\"3\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M18%2046h36\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Crect%20x=\"32\"%20y=\"43\"%20width=\"8\"%20height=\"7\"%20rx=\"1.5\"%20fill=\"%23efe36b\"%20stroke=\"%2316120d\"%20stroke-width=\"1.5\"/%3E%3Cpath%20d=\"M24%2016l5%204M45%2013l3%206\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"1.2\"/%3E%3C/g%3E%3C/svg%3E"
     }
   ],
   "decks": [

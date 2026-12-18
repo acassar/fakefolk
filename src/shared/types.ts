@@ -37,6 +37,8 @@ export interface RoomConfig {
   dice: number[];
   text: string;
   effect: RoomEffect;
+  /** Illustration de la pièce sur le plateau : image https ou data: (SVG en couleurs accepté). */
+  image?: ImageRef;
 }
 
 export interface ItemMods {

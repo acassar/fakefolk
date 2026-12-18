@@ -79,6 +79,7 @@ export function validateConfig(raw: unknown): string[] {
     const covered = new Map<number, string>();
     for (const r of c.rooms) {
       if (!r.id || !r.name) errors.push("Chaque pièce doit avoir un id et un nom.");
+      if (r.image !== undefined && typeof r.image !== "string") errors.push(`Pièce « ${r.id} » : « image » doit être un texte (URL https ou data:).`);
       for (const d of Array.isArray(r.dice) ? r.dice : []) {
         if (d === 7 || d < 2 || d > 10) errors.push(`Pièce « ${r.id} » : total de dés ${d} invalide.`);
         if (covered.has(d)) errors.push(`Le total ${d} mène à deux pièces.`);

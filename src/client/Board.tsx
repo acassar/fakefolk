@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, PlayerStats, PlayerView } from "../shared/types";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
-import { Icon, Pawn, useTheme } from "./theme";
+import { Icon, Pawn, safeUrl, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
@@ -52,6 +52,12 @@ function useEffects(view: GameView) {
   const busyUntil = useRef(0);
   /** Joueurs tout juste révélés : leur place sur le plateau brille un moment. */
   const [revealedFx, setRevealedFx] = useState<Record<string, number>>({});
+  /** Pions en train de marcher d'une pièce à l'autre. */
+  const [walks, setWalks] = useState<Walk[]>([]);
+  /** Pions retenus dans leur ancienne pièce tant que leur déplacement n'a pas été montré. */
+  const [held, setHeld] = useState<Record<string, { room: string; seq: number }>>({});
+  /** Dernière pièce connue de chaque joueur : point de départ de sa prochaine marche. */
+  const lastRoom = useRef<Record<string, string | null>>({});
   const timers = useRef<number[]>([]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
@@ -60,6 +66,8 @@ function useEffects(view: GameView) {
     const later = (fn: () => void, ms: number) =>
       timers.current.push(window.setTimeout(fn, ms));
     const evs = view.events;
+    const rooms = lastRoom.current;
+    lastRoom.current = Object.fromEntries(view.players.map((p) => [p.id, p.room]));
     if (last.current === null) {
       last.current = evs.at(-1)?.seq ?? 0;
       const roll = [...evs].reverse().find((e) => e.kind === "roll") as Extract<GameEvent, { kind: "roll" }> | undefined;
@@ -98,14 +106,24 @@ function useEffects(view: GameView) {
           later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), when + 950 * speed);
           break;
         }
-        case "move":
+        case "move": {
+          const from = rooms[e.player] ?? null;
+          rooms[e.player] = e.room;
+          const walk = from && from !== e.room && !reduced();
+          // Le pion reste dans son ancienne pièce jusqu'au moment de montrer son déplacement.
+          if (walk) setHeld((h) => ({ ...h, [e.player]: { room: from!, seq: e.seq } }));
           later(() => {
-            setArrive((a) => ({ ...a, [e.player]: e.seq }));
+            if (walk) {
+              // Un déplacement suivant déjà en attente garde sa propre retenue.
+              setHeld((h) => (h[e.player]?.seq === e.seq ? Object.fromEntries(Object.entries(h).filter(([k]) => k !== e.player)) : h));
+              setWalks((ws) => [...ws.filter((w) => w.player !== e.player), { key: e.seq, player: e.player, from: from!, to: e.room, speed }]);
+            } else setArrive((a) => ({ ...a, [e.player]: e.seq }));
             setFlashRoom(e.room);
             playSound("move");
           }, at);
           later(() => setFlashRoom(null), at + 1000);
           break;
+        }
         case "draw":
           later(() => {
             setDrawn({ key: e.seq, deck: e.deck, card: e.card });
@@ -171,9 +189,15 @@ function useEffects(view: GameView) {
       delay += step;
     }
     busyUntil.current = now + delay;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.events, view.you, view.lastRoll]);
 
-  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
+  const endWalk = useCallback((w: Walk) => {
+    setWalks((ws) => ws.filter((x) => x.key !== w.key));
+    setArrive((a) => ({ ...a, [w.player]: w.key }));
+  }, []);
+
+  return { walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -220,6 +244,11 @@ export function Board({ view, onError, onLeave }: Props) {
   const roomPickable = (rid: string) => myTurn && view.phase === "chooseRoom" && rid !== me.room;
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
+  /** Pièce où le pion s'affiche : l'ancienne tant que son déplacement n'a pas été montré. */
+  const shownRoom = (p: PlayerView) => fx.held[p.id]?.room ?? p.room;
+  const walking = (id: string) => fx.walks.some((w) => w.player === id);
+  const floorsRef = useRef<HTMLDivElement>(null);
+
   const pawn = (p: PlayerView) => {
     const target = pickable(p);
     const name = charOf(p) ? `${label(p)} (${p.name})` : p.name;
@@ -230,9 +259,10 @@ export function Board({ view, onError, onLeave }: Props) {
         type="button"
         disabled={!target}
         key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
+        data-pawn={p.id}
         title={target ? pick!.verb(p) : name}
         aria-label={target ? pick!.verb(p) : name}
-        className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""} ${target ? `pawn--target ${pick!.danger ? "pawn--danger" : ""}` : ""}`}
+        className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""} ${target ? `pawn--target ${pick!.danger ? "pawn--danger" : ""}` : ""} ${walking(p.id) ? "pawn--walking" : ""}`}
         style={{ background: look.color }}
         onClick={target ? (e) => (e.stopPropagation(), pick!.run(p)) : undefined}
         onKeyDown={(e) => e.stopPropagation()}
@@ -243,7 +273,6 @@ export function Board({ view, onError, onLeave }: Props) {
     );
   };
 
-  const [openPlayer, setOpenPlayer] = useState<string | null>(null);
   // Mode révélation : animation de distribution au lancement (reprise au bon endroit après un rechargement).
   const [dealing, setDealing] = useState(() => (view.dealRemainingMs ?? 0) > 0);
 
@@ -254,6 +283,9 @@ export function Board({ view, onError, onLeave }: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [fx.reveal, fx.closeReveal]);
+
+  // Les autres joueurs, autour de la table, dans l'ordre du tour (tout le monde pour un spectateur).
+  const seats = view.order.map((id) => view.players.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
 
   return (
     <div className="game">
@@ -271,142 +303,110 @@ export function Board({ view, onError, onLeave }: Props) {
         <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
       </header>
 
+      <section className="seats" aria-label={t("otherPlayers")}>
+        {seats.map((p) => (
+          <Seat key={`${p.id}-${fx.hit[p.id] ?? 0}-${fx.healed[p.id] ?? 0}`} view={view} p={p} label={label} pick={pickable(p) ? pick : null}
+            floats={fx.floats.filter((f) => f.player === p.id)} hit={!!fx.hit[p.id]} healed={!!fx.healed[p.id]} revealedFx={!!fx.revealedFx[p.id]} />
+        ))}
+      </section>
+
       <div className="layout">
         <div className="main-col">
           <div className="board">
-            <div className="roof"><span>{t("sevenAnywhere")}</span></div>
-            <div className="wings">
-              {view.wings.map((wing, wi) => (
-                <div key={wi} className={`wing ${wingIdx(me.room) === wi && !me.ko ? "wing--mine" : ""}`}>
-                  <div className="wing-name">{cfg.wings?.[wi] ?? `${wi + 1}`}</div>
-                  {wing.map((rid) => {
-                    const r = roomOf(rid)!;
-                    const deck = r.effect.type === "draw" ? r.effect.deck : null;
-                    const clickable = roomPickable(rid);
-                    return (
-                      <div
-                        key={rid}
-                        className={`room ${me.room === rid ? "room--here" : ""} ${fx.flashRoom === rid ? "room--flash" : ""} ${clickable ? "room--pick" : ""}`}
-                        {...(clickable && {
-                          role: "button",
-                          tabIndex: 0,
-                          "aria-label": t("goTo", { room: r.name }),
-                          title: t("goTo", { room: r.name }),
-                          onClick: () => chooseRoom(rid),
-                          onKeyDown: (e: React.KeyboardEvent) =>
-                            e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), chooseRoom(rid)),
-                        })}
-                      >
-                        <div className="room-top">
-                          <span className="room-dice">{r.dice.join("–")}</span>
-                          {deck && (
-                            <span className="chip chip--colored" style={{ background: deckColor(deck) }}>
-                              <Icon src={icon("decks", deck)} size={14} />
-                              {deckName(deck)}
-                            </span>
-                          )}
-                        </div>
-                        <h5>{r.name}</h5>
-                        <p>{r.text}</p>
-                        <div className="room-pawns">{view.players.filter((p) => p.room === rid && !p.ko).map(pawn)}</div>
-                      </div>
-                    );
-                  })}
+            <div className="board-top">
+              <div className="house">
+                <div className="roof">
+                  <svg className="roof-shape" aria-hidden="true" viewBox="0 0 860 70" preserveAspectRatio="none">
+                    <path d="M0 70 L120 8 H740 L860 70 Z" className="roof-body" />
+                    <path d="M120 8 H740 L752 14 Q700 20 640 13 Q560 22 480 14 Q400 21 330 13 Q250 22 180 14 Q140 18 108 14 Z" className="roof-snow" />
+                  </svg>
+                  <span className="roof-sign"><b>7</b>{t("sevenAnywhere")}</span>
                 </div>
-              ))}
+                <div className="floors" ref={floorsRef}>
+                  {view.wings.map((wing, wi) => (
+                    <div key={wi} className={`floor floor--${wi % 3} ${wingIdx(me.room) === wi && !me.ko ? "floor--mine" : ""}`}>
+                      <div className="floor-name"><span>{cfg.wings?.[wi] ?? `${wi + 1}`}</span></div>
+                      {wing.map((rid) => {
+                        const r = roomOf(rid)!;
+                        const deck = r.effect.type === "draw" ? r.effect.deck : null;
+                        const clickable = roomPickable(rid);
+                        const img = safeUrl(r.image);
+                        return (
+                          <div
+                            key={rid}
+                            data-room={rid}
+                            className={`room ${me.room === rid ? "room--here" : ""} ${fx.flashRoom === rid ? "room--flash" : ""} ${clickable ? "room--pick" : ""}`}
+                            {...(clickable && {
+                              role: "button",
+                              tabIndex: 0,
+                              "aria-label": t("goTo", { room: r.name }),
+                              title: t("goTo", { room: r.name }),
+                              onClick: () => chooseRoom(rid),
+                              onKeyDown: (e: React.KeyboardEvent) =>
+                                e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), chooseRoom(rid)),
+                            })}
+                          >
+                            <div className="room-body">
+                              {img && <img className="room-art" src={img} alt="" />}
+                              <div className="room-text">
+                                <div className="room-top">
+                                  <h5>{r.name}</h5>
+                                  <span className="room-dice" aria-label={t("diceToRoom", { dice: r.dice.join(", ") })}>{r.dice.join("–")}</span>
+                                </div>
+                                <p>{r.text}</p>
+                                {deck && (
+                                  <span className="room-deck" style={{ background: deckColor(deck) }}>
+                                    <Icon src={icon("decks", deck)} size={12} />
+                                    {deckName(deck)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="room-floor">{view.players.filter((p) => shownRoom(p) === rid && !p.ko).map(pawn)}</div>
+                          </div>
+                        );
+                      })}
+                      <Stairs wing={wi} />
+                    </div>
+                  ))}
+                  {fx.walks.map((w) => (
+                    <Walker key={w.key} walk={w} area={floorsRef} wingOf={wingIdx} pawnId={view.players.find((p) => p.id === w.player)?.pawnId ?? ""} onDone={fx.endWalk} />
+                  ))}
+                </div>
+              </div>
+              <DeckPiles config={cfg} counts={view.deckCounts} drawn={fx.drawn} />
             </div>
-            <DeckPiles config={cfg} counts={view.deckCounts} drawn={fx.drawn} />
-          </div>
 
-          <div className="track" style={{ gridTemplateColumns: `repeat(${trackTop + 2}, 1fr)` }} aria-label={t("damageTrack")}>
-            {Array.from({ length: trackTop + 2 }, (_, d) => {
-              const ko = d === trackTop + 1;
-              const here = view.players.filter((p) => (ko ? p.ko : !p.ko && Math.min(p.damage, trackTop) === d));
-              return (
-                <div key={d} className={`track-cell ${ko ? "track-cell--ko" : ""}`}>
-                  <b>{ko ? t("ko") : d}</b>
-                  {here.map((p) => (
-                    <Pawn key={p.id} id={p.pawnId} size={16} label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} />
-                  ))}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="players-strip">
-            {view.order.map((id) => {
-              const p = view.players.find((x) => x.id === id)!;
-              const c = charOf(p);
-              const showCamp = p.camp && (p.id !== me.id || p.revealed);
-              const target = pickable(p);
-              // Cible possible : un clic sur la puce agit ; sinon il déplie la fiche.
-              const onPlayer = () => (target ? pick!.run(p) : setOpenPlayer(openPlayer === id ? null : id));
-              return (
-                <div
-                  key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
-                  className={`player ${target ? `player--target ${pick!.danger ? "player--danger" : ""}` : ""} ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""} ${fx.revealedFx[id] ? "player--revealed" : ""}`}
-                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as React.CSSProperties) : undefined}
-                  title={target ? pick!.verb(p) : c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={target ? pick!.verb(p) : undefined}
-                  aria-expanded={target ? undefined : openPlayer === id}
-                  onClick={onPlayer}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPlayer())}
-                >
-                  {fx.floats.filter((f) => f.player === id).map((f) => (
-                    <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
-                  ))}
-                  {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={38} /> : <Pawn id={p.pawnId} size={38} />}
-                  <div className="player-info">
-                    <span className="name">
-                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {c && <Pawn id={p.pawnId} size={16} />} {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+            <div className="track" style={{ gridTemplateColumns: `repeat(${trackTop + 2}, 1fr)` }} aria-label={t("damageTrack")}>
+              {Array.from({ length: trackTop + 2 }, (_, d) => {
+                const ko = d === trackTop + 1;
+                const here = view.players.filter((p) => (ko ? p.ko : !p.ko && Math.min(p.damage, trackTop) === d));
+                return (
+                  <div key={d} className={`track-cell ${ko ? "track-cell--ko" : ""}`}>
+                    <b>{ko ? t("ko") : d}</b>
+                    <span className="track-pawns">
+                      {here.map((p) => (
+                        <Pawn key={p.id} id={p.pawnId} size={16} label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} />
+                      ))}
                     </span>
-                    {p.hp !== null && p.maxHp !== null ? (
-                      <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
-                        {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp! ? "" : "lost"} />)}
-                      </span>
-                    ) : (
-                      <span className="small" style={{ color: p.damage ? "var(--damage)" : "var(--text-muted)", fontWeight: 700 }}>
-                        {p.damage ? t("damageTaken", { n: p.damage }) : t("unhurt")}
-                      </span>
-                    )}
-                    {(showCamp || p.items.length > 0) && (
-                      <span className="player-extra">
-                        {showCamp && (
-                          <span className="chip chip--colored" style={{ background: campColor(p.camp!) }}>
-                            <Icon src={icon("camps", p.camp!)} size={12} />
-                            {cfg.camps[p.camp!].name}
-                          </span>
-                        )}
-                        {p.items.map((it, i) => <span key={i} className="item" title={it.text}>{it.name}</span>)}
-                      </span>
-                    )}
-                    {openPlayer === id && c && (
-                      <span className="player-more small">
-                        <span className={traitAwake(view, p) ? "" : "trait-asleep"}>
-                          <strong>{c.trait.name}</strong> : {c.trait.text}
-                          {!traitAwake(view, p) && <em> ({t("traitAsleep")})</em>}
-                        </span>
-                        {p.items.map((it, i) => <span key={i}><br /><strong>{it.name}</strong> : {it.text}</span>)}
-                      </span>
-                    )}
                   </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
-        </div>
 
-        <aside className="side-col">
           {view.spectator ? (
             <section className="panel">
               <span className="label">{t("youWatch")}</span>
               {view.spectators.length > 0 && <span className="muted small">{t("spectatorsList", { names: view.spectators.join(", ") })}</span>}
             </section>
           ) : (
-            <CampCard view={view} me={me} />
+            <MyCard key={`${fx.hit[me.id] ?? 0}-${fx.healed[me.id] ?? 0}`} view={view} me={me} floats={fx.floats.filter((f) => f.player === me.id)}
+              hit={!!fx.hit[me.id]} healed={!!fx.healed[me.id]} myTurn={myTurn} />
           )}
+        </div>
+
+        <aside className="side-col">
           <section className={`panel actions ${myTurn ? "actions--mine" : ""}`} key={`${view.current}-${view.phase}`}>
             {myTurn ? (
               <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
@@ -439,6 +439,177 @@ export function Board({ view, onError, onLeave }: Props) {
       )}
       {view.phase === "over" && fx.overShown && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
+  );
+}
+
+/** Une info-bulle au survol (ou au focus clavier) : le nom reste visible, la description apparaît à côté. */
+function Tip({ children, tip, className = "", up = false }: { children: ReactNode; tip: ReactNode; className?: string; up?: boolean }) {
+  const id = useId();
+  return (
+    <span className={`tip ${className}`} tabIndex={0} aria-describedby={id}>
+      {children}
+      <span className={`tip-box ${up ? "tip-box--up" : ""}`} role="tooltip" id={id}>{tip}</span>
+    </span>
+  );
+}
+
+/** Un autre joueur, assis autour de la table. Son rôle (une fois révélé) donne son pouvoir au survol. */
+function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
+  view: GameView; p: PlayerView; label: (p?: PlayerView) => string; pick: Pick | null;
+  floats: Float[]; hit: boolean; healed: boolean; revealedFx: boolean;
+}) {
+  const { t, pawn: pawnOf, campColor, icon } = useTheme();
+  const c = view.config.characters.find((x) => x.id === p.characterId);
+  const awake = traitAwake(view, p);
+  const cls = `seat ${pick ? `seat--target ${pick.danger ? "seat--danger" : ""}` : ""} ${p.ko ? "seat--ko" : ""} ${p.id === view.current ? "seat--turn" : ""} ${hit ? "seat--hit" : ""} ${healed ? "seat--healed" : ""} ${revealedFx ? "seat--revealed" : ""}`;
+  const inner = (
+    <>
+      {floats.map((f) => <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>)}
+      {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={42} /> : <Pawn id={p.pawnId} size={42} />}
+      <span className="seat-info">
+        {c ? (
+          pick ? <span className="seat-role">{label(p)}</span> : (
+            <Tip className="seat-role" tip={<><strong>{c.trait.name}</strong><br />{c.trait.text}{!awake && <em className="muted"><br />{t("traitAsleep")}</em>}</>}>
+              {label(p)}
+            </Tip>
+          )
+        ) : (
+          <span className="seat-role seat-role--hidden">{t("hiddenCharacter")}</span>
+        )}
+        <span className="seat-who">{p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+        <span className="seat-extra">
+          {p.hp !== null && p.maxHp !== null ? (
+            <span className="small seat-hp">{p.hp} / {p.maxHp} {t("hp")}</span>
+          ) : (
+            <span className={`small seat-dmg ${p.damage ? "" : "muted"}`}>{p.damage ? t("damageTaken", { n: p.damage }) : t("unhurt")}</span>
+          )}
+          {p.camp && (
+            <span className="chip chip--colored chip--tiny" style={{ background: campColor(p.camp) }}>
+              <Icon src={icon("camps", p.camp)} size={11} />
+              {view.config.camps[p.camp].name}
+            </span>
+          )}
+          {p.items.map((it, i) => (pick ? <span key={i} className="item">{it.name}</span> : <Tip key={i} className="item" tip={it.text}>{it.name}</Tip>))}
+        </span>
+      </span>
+    </>
+  );
+  const style = p.camp && revealedFx ? ({ "--camp": campColor(p.camp) } as CSSProperties) : undefined;
+  // Cible possible pendant son tour : la place se clique. Sinon elle ne fait rien, tout passe par le survol.
+  return pick ? (
+    <button type="button" className={cls} style={style} title={pick.verb(p)} aria-label={pick.verb(p)} onClick={() => pick.run(p)}>{inner}</button>
+  ) : (
+    <div className={cls} style={style}>{inner}</div>
+  );
+}
+
+/** Ma carte joueur, en bas du plateau : portrait, PV, pouvoir personnel, camp secret et objets. */
+function MyCard({ view, me, floats, hit, healed, myTurn }: {
+  view: GameView; me: PlayerView; floats: Float[]; hit: boolean; healed: boolean; myTurn: boolean;
+}) {
+  const { t, pawn: pawnOf } = useTheme();
+  const c = view.config.characters.find((x) => x.id === me.characterId);
+  const awake = traitAwake(view, me);
+  return (
+    <section className={`my-card ${myTurn ? "my-card--turn" : ""} ${hit ? "player--hit" : ""} ${healed ? "player--healed" : ""} ${me.ko ? "player--ko" : ""}`} aria-label={t("yourCard")}>
+      {floats.map((f) => <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>)}
+      <div className="my-id">
+        {c ? <Avatar c={c} color={pawnOf(me.pawnId).color} size={60} /> : <Pawn id={me.pawnId} size={60} />}
+        <div className="my-id-text">
+          <span className="label">{t("yourCard")} · {me.name}</span>
+          <h3>{c?.name ?? me.name}</h3>
+          {me.hp !== null && me.maxHp !== null && (
+            <span className="hp-bar" role="img" aria-label={`${me.hp} / ${me.maxHp} ${t("hp")}`}>
+              {Array.from({ length: me.maxHp }, (_, i) => <i key={i} className={i < me.hp! ? "" : "lost"} />)}
+            </span>
+          )}
+          <span className="small muted">{me.hp ?? "?"} {t("hp")} · {t("damageTaken", { n: me.damage })}</span>
+        </div>
+      </div>
+      {c && (
+        <div className="my-slot">
+          <span className="label">{t("personalPower")}</span>
+          <Tip className="my-power" up tip={<><strong>{c.trait.name}</strong><br />{c.trait.text}{!awake && <em className="muted"><br />{t("traitAsleepLong")}</em>}</>}>
+            {c.trait.name}
+          </Tip>
+          {!awake && <span className="asleep">{t("asleep")}</span>}
+        </div>
+      )}
+      <CampCard view={view} me={me} />
+      <div className="my-slot my-items">
+        <span className="label">{t("items")}</span>
+        {me.items.length ? (
+          me.items.map((it, i) => <Tip key={i} className="item item--big" tip={it.text} up>{it.name}</Tip>)
+        ) : (
+          <span className="small muted">{t("noItems")}</span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** Escalier d'un étage : les pions l'empruntent pour changer d'étage. */
+function Stairs({ wing }: { wing: number }) {
+  return (
+    <div className="stairs" data-stairs={wing} aria-hidden="true">
+      <svg viewBox="0 0 44 100" preserveAspectRatio="none">
+        {Array.from({ length: 6 }, (_, i) => (
+          <rect key={i} className={i % 2 ? "step step--b" : "step"} x={4 + i * 6} y={100 - (i + 1) * 12} width={40 - i * 6} height={12} />
+        ))}
+        <path className="rail" d="M6 92 L40 16" />
+        <path className="rail rail--posts" d="M6 92v-14M17 68v-14M29 44v-14M40 16v-12" />
+      </svg>
+    </div>
+  );
+}
+
+interface Walk { key: number; player: string; from: string; to: string; speed: number }
+
+/** Un pion qui marche d'une pièce à l'autre, en passant par les escaliers s'il change d'étage. */
+function Walker({ walk, area, wingOf, pawnId, onDone }: {
+  walk: Walk; area: React.RefObject<HTMLDivElement | null>; wingOf: (room: string | null) => number; pawnId: string; onDone: (w: Walk) => void;
+}) {
+  const { pawn } = useTheme();
+  const look = pawn(pawnId);
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const box = area.current;
+    const el = ref.current;
+    const from = box?.querySelector<HTMLElement>(`[data-room="${CSS.escape(walk.from)}"] .room-floor`);
+    const to = box?.querySelector<HTMLElement>(`[data-pawn="${CSS.escape(walk.player)}"]`);
+    if (!box || !el || !from || !to) return void onDone(walk);
+    const o = box.getBoundingClientRect();
+    const mid = (r: DOMRect) => ({ x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top });
+    const fr = from.getBoundingClientRect();
+    const start = { x: fr.left + 24 - o.left, y: fr.top + fr.height / 2 - o.top };
+    const end = mid(to.getBoundingClientRect());
+    const pts = [start];
+    const [wa, wb] = [wingOf(walk.from), wingOf(walk.to)];
+    const sa = box.querySelector(`[data-stairs="${wa}"]`);
+    const sb = box.querySelector(`[data-stairs="${wb}"]`);
+    // Escaliers masqués (petit écran) : le pion va tout droit.
+    const visible = (x: Element | null): x is Element => !!x && x.getBoundingClientRect().width > 0;
+    if (wa !== wb && visible(sa) && visible(sb)) {
+      pts.push({ x: mid(sa.getBoundingClientRect()).x, y: start.y }, { x: mid(sb.getBoundingClientRect()).x, y: end.y });
+    }
+    pts.push(end);
+    const dist = [0];
+    for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const total = dist.at(-1)! || 1;
+    const ms = Math.min(2400, Math.max(800, total * 2.4)) * walk.speed;
+    const anim = el.animate(
+      pts.map((p, i) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`, offset: dist[i] / total })),
+      { duration: ms, easing: "ease-in-out", fill: "forwards" },
+    );
+    anim.onfinish = () => onDone(walk);
+    return () => anim.cancel();
+    // L'animation part une seule fois, à l'apparition du marcheur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <span ref={ref} className="walker" aria-hidden="true">
+      <span className="pawn walker-hop" style={{ background: look.color }}><Icon src={look.icon} size={16} /></span>
+    </span>
   );
 }
 
@@ -487,52 +658,44 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
   const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
   // But du camp (ex. nombre de KO visé par les méchants), quand le joueur n'a pas d'objectif personnel.
   const goal = me.camp ? campGoal(view.config, me.camp, view.villainKoGoal) : "";
-  const trait = view.config.characters.find((c) => c.id === me.characterId)?.trait;
   return (
-    <section className="panel" style={{ alignItems: "center" }}>
-      <span className="label" style={{ alignSelf: "flex-start" }}>
-        {t("yourCampCard")} {me.revealed && `· ${t("revealed")}`}
-      </span>
-      <div
-        className={`camp-card ${show ? "flip-in" : "camp-card--hidden"}`}
-        key={String(show)}
-        style={show && me.camp ? { background: campColor(me.camp) } : undefined}
-        onPointerDown={() => setPeek(true)}
-        onPointerUp={() => setPeek(false)}
-        onPointerLeave={() => setPeek(false)}
-        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setPeek(true))}
-        onContextMenu={(e) => e.preventDefault()}
-        onKeyUp={() => setPeek(false)}
-        tabIndex={0}
-        role="button"
-        aria-label={t("holdToSee")}
-      >
-        {show && me.camp ? (
-          <>
-            <Icon src={icon("camps", me.camp)} size={44} />
-            <h4>{camp?.name}</h4>
-            {obj ? (
-              <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>
-            ) : (
-              goal && <p><strong>{t("objective")}</strong><br />{goal}</p>
-            )}
-            <p><strong>{t("power")} : {camp?.power.name}</strong>{me.campPowerUsed && ` (${t("used")})`}<br />{camp?.power.text}</p>
-          </>
-        ) : (
-          <>
-            <Icon src={icon("actions", "secret")} size={48} />
-            <h4>{t("secret")}</h4>
-            <p>{t("holdToSee")}</p>
-          </>
-        )}
-      </div>
-      {trait && (
-        <p className={`small ${traitAwake(view, me) ? "" : "trait-asleep"}`} style={{ margin: 0, alignSelf: "stretch" }}>
-          <strong>{t("yourTrait")} : {trait.name}</strong> · {trait.text}
-          {!traitAwake(view, me) && <em> ({t("traitAsleep")})</em>}
-        </p>
+    <div
+      className={`camp-card ${show ? "flip-in" : "camp-card--hidden"}`}
+      key={String(show)}
+      style={show && me.camp ? { background: campColor(me.camp) } : undefined}
+      onPointerDown={() => setPeek(true)}
+      onPointerUp={() => setPeek(false)}
+      onPointerLeave={() => setPeek(false)}
+      onKeyDown={(e) => (e.key === " " || e.key === "Enter") && (e.preventDefault(), setPeek(true))}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyUp={() => setPeek(false)}
+      tabIndex={0}
+      role="button"
+      aria-label={show ? undefined : t("holdToSeeCamp")}
+    >
+      {show && me.camp ? (
+        <>
+          <span className="camp-card-name"><Icon src={icon("camps", me.camp)} size={18} />{camp?.name}{me.revealed && <em> · {t("revealed")}</em>}</span>
+          {/* Texte en clair : sur téléphone ou au clavier, la carte ne s'affiche que pendant l'appui, sans survol possible. */}
+          {obj ? (
+            <p><strong>{t("objective")} : {obj.name}</strong> · {obj.text}</p>
+          ) : (
+            goal && <p><strong>{t("objective")}</strong> · {goal}</p>
+          )}
+          {camp && (
+            <p className={me.campPowerUsed ? "camp-power--used" : ""}>
+              <strong>{t("power")} : {camp.power.name}</strong>{me.campPowerUsed && ` (${t("used")})`} · {camp.power.text}
+            </p>
+          )}
+        </>
+      ) : (
+        <>
+          <Icon src={icon("actions", "secret")} size={26} />
+          <b>{t("campSecret")}</b>
+          <span className="small">{t("holdToSeeCamp")}</span>
+        </>
       )}
-    </section>
+    </div>
   );
 }
 
