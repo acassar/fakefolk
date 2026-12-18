@@ -1,4 +1,4 @@
-import type { CampKind, CardEffect, GameConfig, RoomEffect, TraitEffect } from "./types";
+import type { CampKind, CardEffect, GameConfig, PawnConfig, RoomEffect, TraitEffect } from "./types";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "4": [2, 2, 0],
@@ -130,6 +130,7 @@ export function validateConfig(raw: unknown): string[] {
     if (!posInt(v)) errors.push(`« villainKoGoal » pour ${n} joueurs : doit être un entier positif.`);
   for (const [k, v] of Object.entries(c.theme?.texts ?? {}))
     if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
+  errors.push(...pawnErrors(c.theme?.pawns));
   return errors;
 }
 
@@ -142,3 +143,19 @@ export const TURN_SECONDS_OPTIONS = [0, 60, 90, 120, 180, 300];
  */
 export const DEAL_STEPS = { shuffle: 2600, deal: 2400, reveal: 5500 };
 export const DEAL_MS = DEAL_STEPS.shuffle + DEAL_STEPS.deal + DEAL_STEPS.reveal;
+
+/** Erreurs de la liste de pions d'un thème (absente = pions par défaut). */
+export function pawnErrors(pawns: unknown): string[] {
+  if (pawns === undefined) return [];
+  if (!Array.isArray(pawns) || pawns.length < MAX_PLAYERS)
+    return [`« theme.pawns » doit contenir au moins ${MAX_PLAYERS} pions (un par place).`];
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  pawns.forEach((p: Partial<PawnConfig>, i) => {
+    if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || !p.name || typeof p.icon !== "string" || !p.icon)
+      errors.push(`Pion n° ${i + 1} : « id », « name » et « icon » sont obligatoires.`);
+    else if (ids.has(p.id)) errors.push(`Pion « ${p.id} » en double.`);
+    else ids.add(p.id);
+  });
+  return errors;
+}

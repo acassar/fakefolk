@@ -27,6 +27,8 @@ export const DEFAULT_TEXTS = {
   startGame: "Lancer la partie",
   waitingHost: "En attente du lancement par l'hôte.",
   addBot: "+ Ajouter un bot",
+  yourPawn: "Ton pion",
+  pawnTakenBy: "{pawn} : pris par {name}",
   removeBot: "Retirer",
   botTag: "bot",
   botName: "Bot {n}",

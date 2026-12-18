@@ -17,7 +17,7 @@ const SPARKS = 18;
 export function RevealAnimation({ view, player, camp, ko, onClose }: {
   view: GameView; player: string; camp: CampKind; ko: boolean; onClose: () => void;
 }) {
-  const { t, campColor, icon, pawnColor } = useTheme();
+  const { t, campColor, icon, pawn } = useTheme();
   const cfg = view.config;
   const p = view.players.find((x) => x.id === player);
   const c = cfg.characters.find((x) => x.id === p?.characterId);
@@ -25,7 +25,6 @@ export function RevealAnimation({ view, player, camp, ko, onClose }: {
   const name = c?.name ?? p?.name ?? "";
   const label = c && p ? `${c.name} (${p.name})` : name;
   const awakeTrait = view.settings.revealMode && !ko && c && c.trait.effect.type !== "none" ? c.trait : null;
-  const seat = Math.max(0, view.players.findIndex((x) => x.id === player));
 
   return (
     <div className="overlay reveal-anim" onClick={onClose}>
@@ -62,7 +61,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose }: {
                 <Icon src={icon("camps", camp)} size={18} />
               </div>
               <div className="reveal-face-body">
-                <Avatar c={c} color={pawnColor(seat)} size={104} fallback={p?.name} />
+                <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
                 <h3>{name}</h3>
                 {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
                 {c && <p className="small"><strong>{c.trait.name}</strong> : {c.trait.text}</p>}
