@@ -69,7 +69,8 @@ function scheduleBot(game: Game) {
   const delay = game.phase === "move" ? BOT_DELAY_MS * 0.8 : game.lastRoll ? BOT_DELAY_MS * 1.4 : BOT_DELAY_MS;
   const timer = setTimeout(() => {
     botTimers.delete(game.code);
-    if (games.get(game.code)?.game !== game) return;
+    // Salon fermé, ou partie mise en pause (déconnexion) pendant l'attente : rien à jouer.
+    if (games.get(game.code)?.game !== game || game.waitingFor.length || !game.current?.bot) return;
     try {
       if (playBotStep(game)) games.get(game.code)!.touched = Date.now();
       else console.error(`Bot bloqué dans ${game.code} (phase ${game.phase})`);
