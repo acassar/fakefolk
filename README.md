@@ -27,28 +27,26 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 
 1. L'hôte ouvre le site, choisit un pseudo et crée le salon. Sans fichier, on joue avec les 10 personnages
    fictifs par défaut (`examples/chalet-maudit.json`, portraits en SVG intégrés) ; sinon il dépose son propre fichier.
-2. Il partage le code à 4 lettres. Chacun rejoint et choisit un personnage.
+2. Il partage le code à 4 lettres. Chacun rejoint ; le salon montre le paquet des personnages.
    Pas assez de monde ? L'hôte clique « + Ajouter un bot » pour compléter la table (ou jouer seul contre
-   des bots). Chaque bot prend un personnage libre ; si un ami veut ce personnage, le bot en change.
-   Les bots ne voient que ce qu'un joueur verrait à leur place et jouent avec un petit délai
+   des bots). Les bots ne voient que ce qu'un joueur verrait à leur place et jouent avec un petit délai
    (`BOT_DELAY_MS`, 1600 par défaut) pour qu'on suive leurs actions.
-3. Chaque joueur reçoit en secret un camp (héros, méchants, neutres). À son tour : lancer les dés
-   (d6 + d4) pour changer de pièce, utiliser la pièce, puis attaquer quelqu'un de la même aile.
+3. Au lancement, le paquet est mélangé et distribué : chacun découvre sa carte (personnage + camp secret :
+   héros, méchants, neutres) pendant quelques secondes. Personnage et camp restent cachés jusqu'à ce que le
+   joueur se révèle (on ne voit que les dégâts encaissés des autres), et les traits ne s'activent qu'une fois
+   révélé : se révéler est un vrai choix. À son tour : lancer les dés (d6 + d4) pour changer de pièce,
+   utiliser la pièce, puis attaquer quelqu'un de la même aile.
 4. Recharger la page ou perdre la connexion n'est pas grave : on revient dans la partie automatiquement.
 5. Pas de limite de temps par défaut. Dans le salon, l'hôte peut fixer un temps par tour (1 à 5 min) :
    un compte à rebours s'affiche et le tour passe tout seul à zéro. Le chrono est gelé pendant une pause,
    avec au moins 10 s pour reprendre.
-6. **Mode révélation** (case à cocher dans le salon) : on ne choisit plus son personnage. Au lancement, le paquet
-   est mélangé et distribué, puis chacun découvre sa carte (personnage + camp) pendant quelques secondes. Personnage et camp restent secrets jusqu'à la révélation (on ne voit que les dégâts encaissés des autres).
-   Les traits ne s'activent qu'une fois le joueur révélé : se révéler devient un vrai choix. Les bots jouent aussi
-   dans ce mode. `npm run simulate -- --reveal` mesure l'équilibre de ce mode.
-7. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
+6. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
    et un tableau de chiffres par joueur. Ces chiffres restent cachés pendant la partie, ils trahiraient les camps.
    Les noms des titres se changent dans `theme.texts` (clés `award_…`).
 
 ## Équilibre
 
-`npm run simulate -- mon-theme.json` fait jouer des milliers de parties entre robots, de 4 à 10 joueurs,
+`npm run simulate -- mon-theme.json` (ajouter `--classic` pour comparer avec des traits toujours actifs) fait jouer des milliers de parties entre robots, de 4 à 10 joueurs,
 et affiche le taux de victoire de chaque camp, celui de chaque objectif neutre et la durée en tours.
 Utile pour régler les PV des personnages ou les cartes d'un nouveau thème. Les robots sont simples :
 c'est une tendance, pas une vérité. Avec l'exemple, on obtient environ 40 à 65 % pour les héros selon

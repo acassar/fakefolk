@@ -24,13 +24,8 @@ export const DEFAULT_TEXTS = {
   leave: "Quitter",
   players: "Joueurs",
   host: "hôte",
-  pickingCharacter: "choisit son personnage…",
   startGame: "Lancer la partie",
-  needPlayers: "Il faut {min} joueurs avec un personnage",
   waitingHost: "En attente du lancement par l'hôte.",
-  pickCharacter: "Choisis ton personnage",
-  itsYou: "C'est toi",
-  takenBy: "Pris par {name}",
   addBot: "+ Ajouter un bot",
   removeBot: "Retirer",
   botTag: "bot",
@@ -40,8 +35,6 @@ export const DEFAULT_TEXTS = {
   tooManyPlayers: "Trop de joueurs pour {count} personnages",
 
   // Mode révélation
-  revealMode: "Mode révélation",
-  revealModeHelp: "Personnages tirés au hasard et cachés jusqu'à la révélation. Les traits ne s'activent qu'une fois révélé.",
   revealModeDeck: "Le paquet",
   revealModeDeckHelp: "Chacun recevra une de ces cartes au hasard, avec son camp. Les deux restent secrets jusqu'à sa révélation.",
   dealtAtStart: "carte tirée au lancement",

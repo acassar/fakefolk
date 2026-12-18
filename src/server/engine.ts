@@ -85,7 +85,7 @@ export class Game {
   winners: string[] | null = null;
   winText: string | null = null;
   private startedAt = 0;
-  settings: GameSettings = { turnSeconds: 0, revealMode: false };
+  settings: GameSettings = { turnSeconds: 0, revealMode: true };
   /** Mode révélation : fin de la distribution des cartes (horloge `now`). */
   private dealUntil = 0;
   /** Fin du tour en cours (horloge `now`), et temps restant gelé pendant une pause. */
@@ -449,7 +449,10 @@ export class Game {
     this.settings = { ...this.settings, turnSeconds: seconds };
   }
 
-  /** Active ou coupe le mode révélation (personnages tirés au hasard, traits actifs une fois révélé). */
+  /**
+   * Le mode révélation est le seul mode proposé aux joueurs (décision d'Adrien). Le choix libre des
+   * personnages ne sert plus qu'aux tests et au simulateur, qui ont besoin de personnages précis.
+   */
   setRevealMode(byId: string, on: boolean) {
     if (byId !== this.hostId) throw new GameError("Seul l'hôte peut changer les réglages.");
     if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");

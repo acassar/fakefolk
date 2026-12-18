@@ -86,7 +86,8 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
   box-shadow: var(--piece-shadow); transition: transform .15s, border-color .15s; animation: rise .5s ease both; }
 .character:hover:not(:disabled) { transform: translateY(-3px) rotate(-.4deg); }
 .character:disabled { opacity: .5; cursor: not-allowed; }
-.character.character--deck:disabled { opacity: 1; cursor: default; }
+.character--deck { cursor: default; }
+.character--deck:hover { transform: translateY(-3px) rotate(-.4deg); }
 .character.mine { border-color: var(--accent); transform: translateY(-3px); }
 .character h4 { font-size: 19px; line-height: 22px; }
 .quote { font-style: italic; color: var(--text-muted); font-size: 14px; }

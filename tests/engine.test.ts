@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { Game, GameError } from "../src/server/engine";
+import { Game as RevealGame, GameError } from "../src/server/engine";
+
+/**
+ * Ces tests choisissent des personnages précis : ils jouent sans le tirage au sort du mode révélation
+ * (le seul mode proposé aux joueurs, testé dans reveal.test.ts).
+ */
+class Game extends RevealGame {
+  constructor(...args: ConstructorParameters<typeof RevealGame>) {
+    super(...args);
+    this.settings = { ...this.settings, revealMode: false };
+  }
+}
 import { validateConfig } from "../src/shared/config";
 import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";

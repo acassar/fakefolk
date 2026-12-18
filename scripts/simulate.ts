@@ -6,13 +6,14 @@ import type { GameConfig, CampKind } from "../src/shared/types";
 
 /**
  * Simule des parties entre robots pour estimer l'équilibre d'un fichier de configuration.
- *   npm run simulate -- [fichier.json] [nombre de parties par taille de table] [--reveal]
+ *   npm run simulate -- [fichier.json] [nombre de parties par taille de table] [--classic]
  * Les robots sont les bots du jeu (src/server/bot.ts), simples (ils attaquent les ennemis connus, sinon au hasard dans leur aile) :
  * les chiffres donnent une tendance, pas une vérité.
  */
-// --reveal : mode révélation (personnages tirés au hasard, traits actifs une fois révélé).
-const reveal = process.argv.includes("--reveal");
-const args = process.argv.slice(2).filter((a) => a !== "--reveal");
+// Mode révélation par défaut (le seul mode du jeu). --classic : personnages choisis et traits toujours actifs,
+// pour comparer l'équilibre.
+const reveal = !process.argv.includes("--classic");
+const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const file = args[0] ?? new URL("../examples/chalet-maudit.json", import.meta.url).pathname;
 const config: GameConfig = JSON.parse(readFileSync(file, "utf8"));
 const errors = validateConfig(config);
@@ -38,8 +39,8 @@ for (let n = MIN_PLAYERS; n <= Math.min(MAX_PLAYERS, config.characters.length); 
     const g = new Game("SIM", config, Math.random, () => clock);
     const chars = [...config.characters].sort(() => Math.random() - 0.5);
     for (let i = 0; i < n; i++) g.join("p" + i, "J" + i);
-    if (reveal) g.setRevealMode("p0", true);
-    else for (let i = 0; i < n; i++) g.pickCharacter("p" + i, chars[i].id);
+    if (!reveal) g.setRevealMode("p0", false);
+    if (!reveal) for (let i = 0; i < n; i++) g.pickCharacter("p" + i, chars[i].id);
     g.start("p0");
     clock += DEAL_MS;
     let steps = 0;

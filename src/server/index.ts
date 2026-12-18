@@ -182,19 +182,10 @@ io.on("connection", (socket) => {
     }),
   );
 
-  socket.on("pick", (characterId: string, ack: Ack) =>
-    handle(socket, ack, () => {
-      const g = gameOf(socket);
-      g.pickCharacter(me(), String(characterId));
-      return g;
-    }),
-  );
-
-  socket.on("settings", (msg: { turnSeconds?: number; revealMode?: boolean }, ack: Ack) =>
+  socket.on("settings", (msg: { turnSeconds?: number }, ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
       if (msg?.turnSeconds !== undefined) g.setTurnSeconds(me(), Number(msg.turnSeconds));
-      if (msg?.revealMode !== undefined) g.setRevealMode(me(), msg.revealMode === true);
       return g;
     }),
   );
