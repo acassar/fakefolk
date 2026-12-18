@@ -95,23 +95,7 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 /* Partie */
 .layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
 .main-col, .side-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.board { background: var(--board); border-radius: var(--radius-l); padding: 12px; box-shadow: var(--piece-shadow); position: relative; }
-.roof { text-align: center; margin: -4px 0 10px; }
-.roof span { display: inline-block; background: var(--board-wing); color: var(--board-label); padding: 4px 14px; border-radius: var(--radius-s);
-  font: 800 14px/20px var(--font-title); }
-.wings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.wing { background: var(--board-wing); border-radius: var(--radius-m); padding: 8px; display: flex; flex-direction: column; gap: 8px;
-  transition: box-shadow .3s; }
-.wing--mine { box-shadow: 0 0 0 3px var(--accent); }
-.wing-name { font: 700 11px/14px var(--font-text); letter-spacing: .1em; text-transform: uppercase; color: var(--board-label); text-align: center; }
-.room { background: var(--board-room); border-radius: var(--radius-m); padding: 12px; min-height: 140px; display: flex; flex-direction: column; gap: 6px;
-  border: 2px solid transparent; transition: border-color .3s, transform .3s; position: relative; }
-.room--here { border-color: var(--accent); }
 .room--flash { animation: room-flash 1s ease; }
-.room-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.room-dice { font: 900 18px/1 var(--font-title); background: var(--primary); color: var(--on-primary); border-radius: var(--radius-s); padding: 4px 7px; }
-.room h5 { font-size: 17px; line-height: 20px; color: var(--text); }
-.room p { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
 .pawn .icon { color: var(--on-color); }
 .pawn-picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .pawn-choice { width: 40px; height: 40px; border-radius: 999px; border: 2px solid var(--on-color); display: grid; place-items: center;
@@ -119,11 +103,8 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .pawn-choice:hover:not(:disabled) { transform: translateY(-2px); }
 .pawn-choice:disabled { opacity: .28; cursor: not-allowed; filter: grayscale(.6); }
 .pawn-choice--mine { box-shadow: 0 0 0 3px var(--accent), 0 3px 0 rgba(0,0,0,.4); transform: scale(1.12); animation: arrive .45s cubic-bezier(.3,1.6,.5,1); }
-.room-pawns { display: flex; gap: 5px; margin-top: auto; flex-wrap: wrap; }
 
 /* Pioches posées sur le plateau */
-.piles { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px 22px; margin-top: 12px; padding-top: 12px;
-  border-top: 2px dashed var(--board-wing); }
 .pile { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border-radius: var(--radius-m);
   cursor: help; outline: none; transition: background .2s; }
 .pile:hover, .pile:focus-visible { background: var(--board-wing); }
@@ -155,29 +136,11 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 }
 
 /* Piste de PV */
-.track { display: grid; gap: 4px; background: var(--board); border-radius: var(--radius-l); padding: 8px 12px; }
-.track-cell { background: var(--board-room); border-radius: var(--radius-s); min-height: 50px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; }
-.track-cell b { font: 900 14px/1 var(--font-title); color: var(--text-muted); }
-.track-cell--ko { background: var(--damage); }
-.track-cell--ko b { color: var(--on-color); }
-.track-cell .pawn { width: 16px; height: 16px; font-size: 0; border-width: 1.5px; transition: all .4s; }
 
 /* Puces joueurs */
-.players-strip { display: flex; gap: 10px; flex-wrap: wrap; }
-.player { display: flex; gap: 10px; align-items: center; padding: 6px 14px 6px 6px; background: var(--surface); border: 2px solid var(--border);
-  border-radius: 999px; min-width: 0; position: relative; transition: border-color .3s, opacity .5s, filter .5s; }
-.player--turn { border-color: var(--accent); animation: glow 1.8s ease-in-out infinite; }
-.player--ko { opacity: .55; filter: grayscale(.85); }
-.player--hit { animation: shake .45s ease; }
-.player--healed { animation: healed .8s ease; }
-.player .name { font-weight: 700; white-space: nowrap; }
 .hp-bar { display: flex; gap: 2px; flex-wrap: wrap; max-width: 150px; }
 .hp-bar i { width: 7px; height: 11px; border-radius: 2px; background: var(--heal); transition: background .4s, transform .4s; }
 .hp-bar i.lost { background: var(--surface-high); box-shadow: inset 0 0 0 1px var(--border); transform: scaleY(.7); }
-.player-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.player-extra { display: flex; flex-wrap: wrap; gap: 4px; }
-.player { cursor: pointer; }
-.player-more { max-width: 260px; white-space: normal; color: var(--text-muted); }
 /* Cibles cliquables pendant son tour */
 .room--pick { cursor: pointer; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); }
 .room--pick:hover, .room--pick:focus-visible { border-style: solid; border-color: var(--accent); transform: translateY(-2px); }
@@ -186,13 +149,9 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .pawn--target { box-shadow: 0 0 0 3px var(--accent), 0 2px 0 rgba(0,0,0,.4); animation: target-pulse 1.2s ease-in-out infinite; }
 .pawn--danger { box-shadow: 0 0 0 3px var(--damage), 0 2px 0 rgba(0,0,0,.4); }
 .pawn--target:hover, .pawn--target:focus-visible { transform: scale(1.25); }
-.player--target { border: 2px dashed var(--accent); }
-.player--danger { border-color: var(--damage); }
-.player--target:hover, .player--target:focus-visible { border-style: solid; transform: translateY(-2px); }
 @keyframes target-pulse { 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .pawn--target { animation: none; } }
 [role="button"]:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
-.camp-card { -webkit-touch-callout: none; user-select: none; }
 .item { font-size: 11px; line-height: 16px; background: var(--surface-high); border-radius: var(--radius-s); padding: 0 6px; }
 
 /* Nombres flottants */
@@ -202,14 +161,6 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .float--heal { color: var(--heal); }
 
 /* Carte camp (côté droit) */
-.camp-card { width: 170px; min-height: 238px; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--on-color);
-  text-align: center; padding: 14px; user-select: none; cursor: pointer; transition: transform .3s; }
-.camp-card h4 { font: 900 22px/24px var(--font-title); }
-.camp-card p { margin: 0; font-size: 13px; line-height: 17px; }
-.camp-card--hidden { background: var(--surface-high); color: var(--text); border-color: var(--border);
-  background-image: repeating-linear-gradient(45deg, transparent 0 10px, rgba(127,138,153,.12) 10px 20px); }
-.camp-card:active { transform: scale(.97); }
 .flip-in { animation: flip-in .5s ease both; }
 
 /* Panneau d'actions */
@@ -303,10 +254,8 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
   .actions--mine { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 30; max-height: 55vh; overflow-y: auto;
     box-shadow: var(--modal-shadow); }
   .game:has(.actions--mine) { padding-bottom: 58vh; }
-  .wings { grid-template-columns: 1fr 1fr; }
   .home h1 { font-size: 40px; }
 }
-@media (max-width: 560px) { .wings { grid-template-columns: 1fr; } }
 /* Petit écran : l'aide se centre sur la rangée de pioches pour ne pas déborder. */
 @media (max-width: 560px) {
   .piles { position: relative; }
@@ -417,7 +366,6 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .reveal-title { font-size: 32px; line-height: 36px; color: var(--text); max-width: 680px; animation: rise .5s 1.7s ease both; position: relative; }
 .reveal-trait { margin: 0; font-weight: 800; color: var(--on-color); background: var(--camp); padding: 6px 16px; border-radius: var(--radius-m);
   position: relative; animation: rv-pop .5s 2.1s cubic-bezier(.3,1.8,.6,1) both, glow 1.4s 2.6s ease-in-out infinite; }
-.player--revealed { animation: rv-ring 1s ease-in-out 3; border-color: var(--camp); }
 @keyframes rv-drop { from { transform: translateY(-70vh) rotate(-18deg); } to { transform: none; } }
 @keyframes rv-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-4deg) scale(1.02); } 40% { transform: rotate(4deg) scale(1.04); }
   60% { transform: rotate(-5deg) scale(1.06); } 80% { transform: rotate(5deg) scale(1.08); } }
@@ -454,4 +402,175 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 @keyframes announce-hit { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .announce, .announce-dmg, .announce-miss { animation-duration: .01ms; animation-delay: 0s; }
+}
+
+/* ───────── Table de jeu : les autres joueurs, le chalet en coupe, ma carte ───────── */
+.layout { grid-template-columns: 1fr 340px; }
+
+/* Info-bulles au survol (ou au focus clavier) */
+.tip { position: relative; cursor: help; outline: none; text-decoration: underline dotted 2px; text-underline-offset: 4px; }
+.tip:focus-visible { box-shadow: 0 0 0 3px var(--accent); border-radius: 4px; }
+.tip-box { position: absolute; z-index: 25; left: -8px; top: calc(100% + 10px); width: 260px; max-width: 80vw; padding: 10px 12px;
+  background: var(--surface-high); color: var(--text); border: 2px solid var(--accent); border-radius: var(--radius-m); box-shadow: var(--modal-shadow);
+  font: 400 13px/18px var(--font-text); letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; text-decoration: none;
+  opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(4px); transition: opacity .15s, transform .15s, visibility .15s; }
+.tip-box--up { top: auto; bottom: calc(100% + 10px); transform: translateY(-4px); }
+.tip:hover > .tip-box, .tip:focus > .tip-box, .tip:focus-within > .tip-box { opacity: 1; visibility: visible; transform: none; }
+
+/* Les autres joueurs, assis en rangée au-dessus du plateau */
+.seats { display: flex; gap: 10px; margin-bottom: 14px; padding: 4px 2px 6px; }
+.seat { flex: 1 1 0; min-width: 190px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 6px; position: relative;
+  background: var(--surface); color: var(--text); border: 2px solid var(--border); border-radius: 999px; font: inherit; text-align: left;
+  transition: border-color .3s, opacity .5s, filter .5s, transform .15s; }
+.seats { overflow: visible; flex-wrap: wrap; }
+.seat-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.seat-role { font-weight: 700; white-space: nowrap; overflow: visible; }
+.seat-role--hidden { color: var(--text-muted); }
+.seat-who { font-size: 12px; line-height: 16px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-extra { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.seat-dmg { color: var(--damage); font-weight: 700; }
+.seat-dmg.muted { color: var(--text-muted); }
+.seat-hp { color: var(--heal); font-weight: 700; }
+.seat--turn { border-color: var(--accent); animation: glow 1.8s ease-in-out infinite; }
+.seat--ko { opacity: .55; filter: grayscale(.85); }
+.seat--hit { animation: shake .45s ease; }
+.seat--healed { animation: healed .8s ease; }
+.seat--revealed { animation: rv-ring 1s ease-in-out 3; border-color: var(--camp); }
+button.seat { cursor: pointer; border-style: dashed; border-color: var(--accent); }
+button.seat.seat--danger { border-color: var(--damage); }
+button.seat:hover, button.seat:focus-visible { border-style: solid; transform: translateY(-2px); }
+.chip--tiny { font-size: 10px; line-height: 14px; padding: 1px 6px; }
+.item { font-size: 11px; line-height: 16px; background: var(--surface-high); border-radius: var(--radius-s); padding: 0 6px; text-decoration: none; }
+.item--big { font-size: 13px; line-height: 18px; padding: 3px 8px; font-weight: 700; align-self: flex-start; background: var(--surface); }
+
+/* Le plateau : un chalet en coupe posé dans la nuit */
+.board { position: relative; border-radius: var(--radius-l); padding: 12px; border: 2px solid var(--border); box-shadow: var(--piece-shadow);
+  background: radial-gradient(circle, rgba(255,255,255,.15) 1.4px, transparent 2px) 0 0 / 26px 26px,
+    radial-gradient(circle, rgba(255,255,255,.09) 1px, transparent 1.6px) 13px 13px / 26px 26px, var(--surface); }
+.board-top { display: flex; gap: 12px; }
+.house { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.roof { position: relative; height: 60px; flex: none; }
+.roof-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.roof-body { fill: color-mix(in srgb, var(--board) 70%, black); stroke: var(--on-color); stroke-width: 2; }
+.roof-snow { fill: var(--board-label); }
+.roof-sign { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap;
+  background: var(--primary); color: var(--on-primary); border: 2px solid var(--on-color); border-radius: 8px; padding: 4px 14px 4px 6px;
+  box-shadow: 0 3px 0 var(--on-color); font: 700 13px/16px var(--font-text); }
+.roof-sign b { font: 900 17px/1 var(--font-title); background: var(--on-primary); color: var(--primary); border-radius: 5px; padding: 3px 7px; }
+.floors { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 0 0 10px 10px;
+  background: color-mix(in srgb, var(--board) 70%, black); }
+.floor { display: flex; gap: 8px; padding: 6px; border-radius: 6px; background: var(--board-wing); transition: box-shadow .3s; }
+.floor--mine { box-shadow: 0 0 0 3px var(--accent); position: relative; z-index: 1; }
+.floor-name { width: 22px; flex: none; display: grid; place-items: center; border-radius: 4px; background: var(--board); }
+.floor-name span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; color: var(--board-label);
+  font: 700 10px/12px var(--font-text); letter-spacing: .14em; text-transform: uppercase; }
+/* Un mur différent par étage : lambris, papier peint, pierre. */
+.floor--0 .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 22px, color-mix(in srgb, var(--board-room) 85%, black) 22px 24px); }
+.floor--1 .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 14px, color-mix(in srgb, var(--board-room) 92%, white) 14px 28px); }
+.floor--2 .room { background: repeating-linear-gradient(0deg, var(--board-room) 0 17px, color-mix(in srgb, var(--board-room) 75%, black) 17px 19px); }
+.room { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; border-radius: 10px; overflow: hidden;
+  border: 2px solid var(--on-color); background: var(--board-room); transition: border-color .3s, transform .3s, box-shadow .3s; }
+.room--here { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.room--flash { animation: room-flash 1s ease; }
+.room-body { flex: 1; display: flex; gap: 10px; padding: 8px 10px 6px; }
+.room-art { width: 54px; height: 54px; flex: none; border-radius: 10px; border: 2px solid var(--on-color); object-fit: cover; box-shadow: 0 3px 0 rgba(0,0,0,.3); }
+.room-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.room-top { display: flex; align-items: flex-start; gap: 8px; }
+.room h5 { flex: 1; font: 800 16px/19px var(--font-title); color: var(--text); }
+.room p { margin: 0; font-size: 12.5px; line-height: 16px; color: var(--text-muted); }
+.room-dice { flex: none; font: 900 15px/1 var(--font-title); background: var(--primary); color: var(--on-primary); border: 2px solid var(--on-color);
+  border-radius: 7px; padding: 4px 7px; box-shadow: 0 3px 0 var(--on-color); }
+.room-deck { align-self: flex-start; display: inline-flex; gap: 5px; align-items: center; color: var(--on-color); border: 2px solid var(--on-color);
+  border-radius: 5px; padding: 1px 7px 1px 5px; transform: rotate(-2deg); box-shadow: 2px 2px 0 var(--on-color);
+  font: 700 10px/14px var(--font-text); letter-spacing: .06em; text-transform: uppercase; }
+/* Le parquet où les pions se tiennent */
+.room-floor { height: 30px; flex: none; display: flex; gap: 6px; align-items: center; padding: 0 10px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--board-wing) 80%, black) 0 46px, var(--board) 46px 48px);
+  border-top: 3px solid color-mix(in srgb, var(--board) 70%, black); }
+.room--pick .room-floor { border-top-color: var(--accent); }
+/* L'escalier de chaque étage */
+.stairs { width: 46px; flex: none; border-radius: 8px; overflow: hidden; border: 2px solid var(--on-color);
+  background: color-mix(in srgb, var(--board-room) 80%, black); display: flex; align-items: flex-end; }
+.stairs svg { width: 100%; height: 100%; display: block; }
+.stairs .step { fill: color-mix(in srgb, var(--board-wing) 85%, black); stroke: var(--on-color); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.stairs .step--b { fill: var(--board-wing); }
+.stairs .rail { stroke: var(--board-label); stroke-width: 2.5; fill: none; stroke-linecap: round; opacity: .7; vector-effect: non-scaling-stroke; }
+.stairs .rail--posts { stroke-width: 1.5; }
+/* Un pion qui marche : il sautille le long de son chemin */
+.walker { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
+.walker-hop { box-shadow: 0 0 0 3px var(--board-label), 0 3px 0 rgba(0,0,0,.45); animation: hop .3s ease-in-out infinite alternate; }
+.pawn--walking { visibility: hidden; }
+@keyframes hop { from { transform: translateY(0); } to { transform: translateY(-8px); } }
+
+/* Pioches : en colonne au bord du plateau */
+.piles { width: 132px; flex: none; display: flex; flex-direction: column; gap: 10px; justify-content: space-around; margin: 0; padding: 0 0 0 12px;
+  border-left: 2px dashed var(--border); }
+.pile { padding: 6px; }
+.pile-tip { left: auto; right: 0; transform: translate(0, 6px); }
+.pile:hover .pile-tip, .pile:focus .pile-tip { transform: none; }
+.pile-tip::after { left: auto; right: 24px; }
+.pile:hover, .pile:focus-visible { background: var(--surface-high); }
+
+/* Piste des dégâts : le bas du plateau */
+.track { display: grid; gap: 4px; margin-top: 10px; padding: 6px; border-radius: var(--radius-m); background: var(--board-wing); }
+.track-cell { background: var(--board-room); border-radius: var(--radius-s); min-height: 36px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px; padding: 3px 0; }
+.track-cell b { font: 900 13px/1 var(--font-title); color: var(--text-muted); }
+.track-cell--ko { background: var(--damage); }
+.track-cell--ko b { color: var(--on-color); }
+.track-pawns { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.track-cell .pawn { width: 14px !important; height: 14px !important; font-size: 0; border-width: 1.5px; transition: all .4s; }
+.track-cell .pawn .icon { display: none; }
+
+/* Ma carte joueur, sous le plateau */
+.my-card { position: relative; display: flex; gap: 14px; align-items: stretch; padding: 12px 14px; border-radius: var(--radius-l);
+  background: var(--surface); border: 2px solid var(--border); transition: border-color .3s, opacity .5s, filter .5s; }
+.my-card--turn { border-color: var(--accent); }
+.my-id { display: flex; gap: 12px; align-items: center; min-width: 230px; }
+.my-id-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.my-id-text h3 { font: 800 19px/22px var(--font-title); }
+.my-slot { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-m); background: var(--surface-high); }
+.my-items { flex: 0 1 200px; }
+.my-power { font: 800 17px/22px var(--font-title); align-self: flex-start; }
+.asleep { align-self: flex-start; font: 700 10px/14px var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
+  border: 1.5px dashed var(--text-muted); border-radius: var(--radius-s); padding: 1px 6px; }
+.camp-card { width: 190px; flex: none; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; color: var(--on-color); font-size: 13px; line-height: 17px;
+  padding: 8px 12px; cursor: pointer; transition: transform .3s; -webkit-touch-callout: none; user-select: none; }
+.camp-card .tip { text-decoration-color: currentColor; }
+.camp-card-name { display: flex; gap: 6px; align-items: center; font: 900 16px/20px var(--font-title); }
+.camp-card-name em { font: 400 12px/16px var(--font-text); }
+.camp-power--used { opacity: .7; }
+.camp-card--hidden { align-items: center; text-align: center; background: var(--surface-high); color: var(--text); border-color: var(--border);
+  background-image: repeating-linear-gradient(45deg, transparent 0 10px, rgba(127,138,153,.12) 10px 20px); }
+.camp-card--hidden b { font: 800 15px/18px var(--font-title); }
+.camp-card--hidden .small { color: var(--text-muted); }
+.camp-card:active { transform: scale(.97); }
+.player--hit { animation: shake .45s ease; }
+.player--healed { animation: healed .8s ease; }
+.player--ko { opacity: .55; filter: grayscale(.85); }
+
+@media (max-width: 1100px) {
+  .board-top { flex-direction: column; }
+  .piles { width: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 12px 0 0; border-left: 0; border-top: 2px dashed var(--border); }
+  .pile-tip { left: 50%; right: auto; transform: translate(-50%, 6px); }
+  .pile:hover .pile-tip, .pile:focus .pile-tip { transform: translate(-50%, 0); }
+  .pile-tip::after { left: 50%; right: auto; }
+  .my-card { flex-wrap: wrap; }
+}
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; }
+  .seats { flex-wrap: nowrap; overflow-x: auto; }
+  .seat .tip-box { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; }
+}
+@media (max-width: 640px) {
+  .floor { flex-wrap: wrap; }
+  .floor .room { flex-basis: calc(100% - 30px); }
+  .stairs { display: none; }
+  .roof-sign { font-size: 11px; }
+  .room-art { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walker-hop, .seat--turn, .seat--revealed { animation: none; }
+  .tip-box { transition: none; }
 }

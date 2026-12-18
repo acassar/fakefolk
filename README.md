@@ -64,8 +64,8 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | `name`, `description` | Titre et accroche de l'univers |
 | `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`heal` + `amount`, `healFull`, `doubleAttack`, `stealItem`). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
 | `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
-| `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal` |
-| `wings` | Noms des 3 ailes (les pièces y sont réparties au hasard à chaque partie) |
+| `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal`. `image` (facultatif) : illustration de la pièce sur le plateau, URL https ou `data:` (SVG en couleurs accepté) |
+| `wings` | Noms des 3 ailes, affichées comme les étages d'une maison, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
 | `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
 | `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `trait` |
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
