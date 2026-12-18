@@ -21,11 +21,11 @@ function lobby(humans: number, bots = 0, seed = 1, cfg = config) {
   const clock = { now: 1_000 };
   const g = new Game("REVL", cfg, seeded(seed), () => clock.now);
   for (let i = 0; i < humans; i++) g.join(`p${i}`, `J${i}`);
-  g.setRevealMode("p0", true);
   for (let i = 0; i < bots; i++) g.addBot("p0");
   return { g, clock };
 }
 
+/** Salon en mode révélation (le seul mode du jeu). */
 describe("mode révélation", () => {
   it("seul l'hôte l'active, et seulement dans le salon", () => {
     const g = new Game("REVL", config, seeded(1));
@@ -36,14 +36,10 @@ describe("mode révélation", () => {
     expect(g.view("p1").settings.revealMode).toBe(true);
   });
 
-  it("on ne choisit plus son personnage : il est tiré au hasard au lancement", () => {
+  it("c'est le mode par défaut : on ne choisit pas son personnage, il est tiré au hasard au lancement", () => {
     const g = new Game("REVL", config, seeded(2));
-    for (let i = 0; i < 4; i++) {
-      g.join(`p${i}`, `J${i}`);
-      g.pickCharacter(`p${i}`, config.characters[i].id);
-    }
-    g.setRevealMode("p0", true);
-    expect(g.players.every((p) => p.characterId === null)).toBe(true);
+    for (let i = 0; i < 4; i++) g.join(`p${i}`, `J${i}`);
+    expect(g.view("p0").settings.revealMode).toBe(true);
     expect(() => g.pickCharacter("p1", config.characters[5].id)).toThrow(GameError);
     g.start("p0");
     const chars = g.players.map((p) => p.characterId);

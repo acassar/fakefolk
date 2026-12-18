@@ -77,7 +77,7 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
   );
 
   return (
-    <div className="overlay deal" role="dialog" aria-live="assertive" aria-label={t("revealMode")}>
+    <div className="overlay deal" role="dialog" aria-live="assertive" aria-label={t("dealDeal")}>
       <div className="deal-title">{stage === "shuffle" ? t("dealShuffle") : stage === "deal" ? t("dealDeal") : me ? t("dealYourCard") : t("dealOthersLook")}</div>
 
       <div className="deal-table">
