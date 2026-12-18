@@ -55,7 +55,7 @@ function useEffects(view: GameView) {
   /** Pions en train de marcher d'une pièce à l'autre. */
   const [walks, setWalks] = useState<Walk[]>([]);
   /** Pions retenus dans leur ancienne pièce tant que leur déplacement n'a pas été montré. */
-  const [held, setHeld] = useState<Record<string, string | null>>({});
+  const [held, setHeld] = useState<Record<string, { room: string; seq: number }>>({});
   /** Dernière pièce connue de chaque joueur : point de départ de sa prochaine marche. */
   const lastRoom = useRef<Record<string, string | null>>({});
   const timers = useRef<number[]>([]);
@@ -111,10 +111,11 @@ function useEffects(view: GameView) {
           rooms[e.player] = e.room;
           const walk = from && from !== e.room && !reduced();
           // Le pion reste dans son ancienne pièce jusqu'au moment de montrer son déplacement.
-          if (walk) setHeld((h) => ({ ...h, [e.player]: from }));
+          if (walk) setHeld((h) => ({ ...h, [e.player]: { room: from!, seq: e.seq } }));
           later(() => {
             if (walk) {
-              setHeld((h) => Object.fromEntries(Object.entries(h).filter(([k]) => k !== e.player)));
+              // Un déplacement suivant déjà en attente garde sa propre retenue.
+              setHeld((h) => (h[e.player]?.seq === e.seq ? Object.fromEntries(Object.entries(h).filter(([k]) => k !== e.player)) : h));
               setWalks((ws) => [...ws.filter((w) => w.player !== e.player), { key: e.seq, player: e.player, from: from!, to: e.room, speed }]);
             } else setArrive((a) => ({ ...a, [e.player]: e.seq }));
             setFlashRoom(e.room);
@@ -244,7 +245,7 @@ export function Board({ view, onError, onLeave }: Props) {
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
   /** Pièce où le pion s'affiche : l'ancienne tant que son déplacement n'a pas été montré. */
-  const shownRoom = (p: PlayerView) => (p.id in fx.held ? fx.held[p.id] : p.room);
+  const shownRoom = (p: PlayerView) => fx.held[p.id]?.room ?? p.room;
   const walking = (id: string) => fx.walks.some((w) => w.player === id);
   const floorsRef = useRef<HTMLDivElement>(null);
 
@@ -586,7 +587,9 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
     const [wa, wb] = [wingOf(walk.from), wingOf(walk.to)];
     const sa = box.querySelector(`[data-stairs="${wa}"]`);
     const sb = box.querySelector(`[data-stairs="${wb}"]`);
-    if (wa !== wb && sa && sb) {
+    // Escaliers masqués (petit écran) : le pion va tout droit.
+    const visible = (x: Element | null): x is Element => !!x && x.getBoundingClientRect().width > 0;
+    if (wa !== wb && visible(sa) && visible(sb)) {
       pts.push({ x: mid(sa.getBoundingClientRect()).x, y: start.y }, { x: mid(sb.getBoundingClientRect()).x, y: end.y });
     }
     pts.push(end);
@@ -673,15 +676,16 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
       {show && me.camp ? (
         <>
           <span className="camp-card-name"><Icon src={icon("camps", me.camp)} size={18} />{camp?.name}{me.revealed && <em> · {t("revealed")}</em>}</span>
+          {/* Texte en clair : sur téléphone ou au clavier, la carte ne s'affiche que pendant l'appui, sans survol possible. */}
           {obj ? (
-            <Tip tip={obj.text} up><strong>{t("objective")} :</strong> {obj.name}</Tip>
+            <p><strong>{t("objective")} : {obj.name}</strong> · {obj.text}</p>
           ) : (
-            goal && <Tip tip={goal} up><strong>{t("objective")}</strong></Tip>
+            goal && <p><strong>{t("objective")}</strong> · {goal}</p>
           )}
           {camp && (
-            <Tip tip={camp.power.text} up className={me.campPowerUsed ? "camp-power--used" : ""}>
-              <strong>{t("power")} :</strong> {camp.power.name}{me.campPowerUsed && ` (${t("used")})`}
-            </Tip>
+            <p className={me.campPowerUsed ? "camp-power--used" : ""}>
+              <strong>{t("power")} : {camp.power.name}</strong>{me.campPowerUsed && ` (${t("used")})`} · {camp.power.text}
+            </p>
           )}
         </>
       ) : (

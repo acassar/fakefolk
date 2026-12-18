@@ -484,10 +484,12 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   border-radius: 5px; padding: 1px 7px 1px 5px; transform: rotate(-2deg); box-shadow: 2px 2px 0 var(--on-color);
   font: 700 10px/14px var(--font-text); letter-spacing: .06em; text-transform: uppercase; }
 /* Le parquet où les pions se tiennent */
-.room-floor { height: 30px; flex: none; display: flex; gap: 6px; align-items: center; padding: 0 10px;
+.room-floor { min-height: 30px; flex: none; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 3px 10px;
   background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--board-wing) 80%, black) 0 46px, var(--board) 46px 48px);
   border-top: 3px solid color-mix(in srgb, var(--board) 70%, black); }
 .room--pick .room-floor { border-top-color: var(--accent); }
+.room.room--pick { cursor: pointer; border: 2px dashed var(--accent); }
+.room.room--pick:hover, .room.room--pick:focus-visible { border-style: solid; transform: translateY(-2px); }
 /* L'escalier de chaque étage */
 .stairs { width: 46px; flex: none; border-radius: 8px; overflow: hidden; border: 2px solid var(--on-color);
   background: color-mix(in srgb, var(--board-room) 80%, black); display: flex; align-items: flex-end; }
@@ -534,10 +536,10 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .my-power { font: 800 17px/22px var(--font-title); align-self: flex-start; }
 .asleep { align-self: flex-start; font: 700 10px/14px var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted);
   border: 1.5px dashed var(--text-muted); border-radius: var(--radius-s); padding: 1px 6px; }
-.camp-card { width: 190px; flex: none; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
+.camp-card { width: 250px; flex: none; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; color: var(--on-color); font-size: 13px; line-height: 17px;
   padding: 8px 12px; cursor: pointer; transition: transform .3s; -webkit-touch-callout: none; user-select: none; }
-.camp-card .tip { text-decoration-color: currentColor; }
+.camp-card p { margin: 0; font-size: 12px; line-height: 16px; }
 .camp-card-name { display: flex; gap: 6px; align-items: center; font: 900 16px/20px var(--font-title); }
 .camp-card-name em { font: 400 12px/16px var(--font-text); }
 .camp-power--used { opacity: .7; }
