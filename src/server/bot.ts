@@ -25,7 +25,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   // Le pouvoir dépend du fichier de configuration, pas du camp.
   const power = config.camps[myCamp].power.effect;
   const rich = others.filter((p) => p.items.length);
-  const lowHp = me.hp <= Math.max(3, me.maxHp / 3);
+  // PV d'un personnage caché : estimés d'après ses dégâts encaissés.
+  const hpOf = (p: typeof me) => p.hp ?? 11 - p.damage;
+  const lowHp = hpOf(me) <= Math.max(3, (me.maxHp ?? 11) / 3);
   const hostileTarget = (list: typeof others) => {
     const e = list.filter(enemy);
     if (e.length) return pick(e);
@@ -79,10 +81,10 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
         // Les neutres attaquent surtout pour leur objectif.
         const obj = config.objectives.find((o) => o.id === me.objectiveId);
         if (obj?.effect === "survive" && rnd() < 0.6) return { type: "endTurn" };
-        if (obj?.effect === "koOnOwnTurn" && t.hp > 4 && rnd() < 0.3) return { type: "endTurn" };
+        if (obj?.effect === "koOnOwnTurn" && hpOf(t) > 4 && rnd() < 0.3) return { type: "endTurn" };
       }
       if (power === "doubleAttack" && !me.campPowerUsed) {
-        if (!me.revealed && t.hp <= 6 && rnd() < 0.5) return { type: "reveal" };
+        if (!me.revealed && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
         if (me.revealed && !v.doubleAttack) return { type: "campPower" };
       }
       if (power === "stealItem" && !me.campPowerUsed && rich.length) {

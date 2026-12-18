@@ -39,7 +39,7 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
    un compte à rebours s'affiche et le tour passe tout seul à zéro. Le chrono est gelé pendant une pause,
    avec au moins 10 s pour reprendre.
 6. **Mode révélation** (case à cocher dans le salon) : on ne choisit plus son personnage. Au lancement, le paquet
-   est mélangé et distribué, puis chacun découvre sa carte (personnage + camp secret) pendant quelques secondes.
+   est mélangé et distribué, puis chacun découvre sa carte (personnage + camp) pendant quelques secondes. Personnage et camp restent secrets jusqu'à la révélation (on ne voit que les dégâts encaissés des autres).
    Les traits ne s'activent qu'une fois le joueur révélé : se révéler devient un vrai choix. Les bots jouent aussi
    dans ce mode. `npm run simulate -- --reveal` mesure l'équilibre de ce mode.
 7. En fin de partie, l'écran de victoire montre des titres rigolos (« Gros bras », « Main de beurre »…)
