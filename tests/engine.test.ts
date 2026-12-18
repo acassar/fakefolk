@@ -554,3 +554,43 @@ describe("équilibre", () => {
     expect(validateConfig({ ...config, villainKoGoal: { "6": 0 } }).join()).toMatch(/villainKoGoal/);
   });
 });
+
+describe("traits tough et strong", () => {
+  function duel(attackerTrait: object, targetTrait: object) {
+    const cfg: GameConfig = JSON.parse(JSON.stringify(config));
+    cfg.characters[0].trait.effect = attackerTrait as never;
+    cfg.characters[1].trait.effect = targetTrait as never;
+    // d6 = 6, d4 = 4 à chaque lancer : 2 dégâts de base.
+    const g = new Game("TEST", cfg, () => 0.99);
+    for (let i = 0; i < 4; i++) {
+      g.join(`player-${i}`, `J${i}`);
+      g.pickCharacter(`player-${i}`, cfg.characters[i].id);
+    }
+    g.start("player-0");
+    const a = g.players[0], t = g.players[1];
+    a.room = t.room = g.wings[0][0];
+    t.hasPlayed = a.hasPlayed = true;
+    g.currentIdx = g.order.indexOf(a.id);
+    g.phase = "attack";
+    const before = t.hp;
+    g.act(a.id, { type: "attack", target: t.id });
+    return before - t.hp;
+  }
+
+  it("sont acceptés par la validation", () => {
+    const cfg: GameConfig = JSON.parse(JSON.stringify(config));
+    cfg.characters[0].trait.effect = { type: "tough", amount: 1 };
+    cfg.characters[1].trait.effect = { type: "strong", bonus: 1 };
+    expect(validateConfig(cfg)).toEqual([]);
+    cfg.characters[1].trait.effect = { type: "strong", bonus: 0 };
+    expect(validateConfig(cfg).length).toBe(1);
+  });
+
+  it("modifient les dégâts d'attaque", () => {
+    const none = { type: "none" };
+    expect(duel(none, none)).toBe(2);
+    expect(duel({ type: "strong", bonus: 1 }, none)).toBe(3);
+    expect(duel(none, { type: "tough", amount: 1 })).toBe(1);
+    expect(duel({ type: "strong", bonus: 1 }, { type: "tough", amount: 1 })).toBe(2);
+  });
+});

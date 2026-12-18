@@ -25,7 +25,8 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 
 ## Comment on joue
 
-1. L'hôte ouvre le site, choisit un pseudo, charge son fichier de configuration et crée le salon.
+1. L'hôte ouvre le site, choisit un pseudo et crée le salon. Sans fichier, on joue avec les 10 personnages
+   fictifs par défaut (`examples/chalet-maudit.json`, portraits en SVG intégrés) ; sinon il dépose son propre fichier.
 2. Il partage le code à 4 lettres. Chacun rejoint et choisit un personnage.
 3. Chaque joueur reçoit en secret un camp (héros, méchants, neutres). À son tour : lancer les dés
    (d6 + d4) pour changer de pièce, utiliser la pièce, puis attaquer quelqu'un de la même aile.
@@ -70,7 +71,7 @@ Effets de cartes : `healSelf`, `damageSelf`, `healRoom`, `healTargetAndSelf`, `d
 `condition` = `hero`, `villain`, `neutral` ou `not-…` ; `action` = `damage`, `heal`, `giveItemOrDamage`).
 
 Traits de personnage : `none`, `lateStarter`, `bigEater`, `rerollMiss`, `nap`, `looter`, `lostOn7`,
-`vengeful`, `spy`. Le texte affiché est libre ; l'effet est choisi dans cette liste.
+`vengeful`, `spy`, `tough` + `amount` (encaisse moins à chaque attaque), `strong` + `bonus` (frappe plus fort). Le texte affiché est libre ; l'effet est choisi dans cette liste.
 Un nouvel effet = quelques lignes dans `src/server/engine.ts`.
 
 Le fichier est vérifié au chargement : en cas d'erreur, la liste des problèmes s'affiche.

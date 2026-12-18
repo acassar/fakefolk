@@ -89,12 +89,15 @@ function bot(g: Game): Action {
 
 const N = Number(process.argv[3] ?? 1000);
 console.log(`${config.name} : ${N} parties par taille de table`);
+/** Par personnage : somme des écarts (victoire − taux de victoire moyen de son camp à cette table), parties, KO. */
+const charStats: Record<string, { edge: number; games: number; ko: number }> = {};
 for (let n = MIN_PLAYERS; n <= Math.min(MAX_PLAYERS, config.characters.length); n++) {
   const wins: Record<CampKind, number> = { hero: 0, villain: 0, neutral: 0 };
   const neutralSeats = { total: 0, won: 0 };
   let turns = 0, stuck = 0;
   const turnList: number[] = [];
   const objs: Record<string, [number, number]> = {};
+  const seats: { char: string; camp: CampKind; won: boolean; ko: boolean }[] = [];
   for (let k = 0; k < N; k++) {
     const g = new Game("SIM", config, Math.random);
     const chars = [...config.characters].sort(() => Math.random() - 0.5);
@@ -113,10 +116,29 @@ for (let n = MIN_PLAYERS; n <= Math.min(MAX_PLAYERS, config.characters.length); 
     const winCamp = g.players.find((p) => w.includes(p.id) && p.camp !== "neutral")?.camp;
     if (winCamp) wins[winCamp]++;
     for (const p of g.players.filter((p) => p.camp === "neutral")) { neutralSeats.total++; if (w.includes(p.id)) neutralSeats.won++; const o = (objs[p.objectiveId!] ??= [0, 0]); o[0]++; if (w.includes(p.id)) o[1]++; }
+    for (const p of g.players) seats.push({ char: p.characterId!, camp: p.camp!, won: w.includes(p.id), ko: p.ko });
     const st = g.view("p0").stats!;
     turns += st.turns; turnList.push(st.turns);
+  }
+  const campRate = (c: CampKind) => {
+    const l = seats.filter((x) => x.camp === c);
+    return l.length ? l.filter((x) => x.won).length / l.length : 0;
+  };
+  const rates = { hero: campRate("hero"), villain: campRate("villain"), neutral: campRate("neutral") };
+  for (const x of seats) {
+    const c = (charStats[x.char] ??= { edge: 0, games: 0, ko: 0 });
+    c.edge += (x.won ? 1 : 0) - rates[x.camp];
+    c.games++;
+    if (x.ko) c.ko++;
   }
   turnList.sort((a, b) => a - b);
   const pct = (x: number) => ((100 * x) / N).toFixed(0).padStart(3) + "%";
   console.log(`${n} joueurs : héros ${pct(wins.hero)} | méchants ${pct(wins.villain)} | neutres gagnants ${neutralSeats.total ? ((100 * neutralSeats.won) / neutralSeats.total).toFixed(0) : "-"}% | tours moyens ${(turns / N).toFixed(0)} (médiane ${turnList[N >> 1]}, p90 ${turnList[Math.floor(N * 0.9)]}) | bloquées ${stuck} | ${Object.entries(objs).map(([k, [a, b]]) => (config.objectives.find((o) => o.id === k)?.name ?? k) + " " + Math.round((100 * b) / a) + "%").join(" ")}`);
+}
+
+console.log("\nPersonnages (écart au taux de victoire de leur camp, toutes tables) :");
+for (const [id, c] of Object.entries(charStats).sort((a, b) => b[1].edge / b[1].games - a[1].edge / a[1].games)) {
+  const name = config.characters.find((x) => x.id === id)?.name ?? id;
+  const edge = (100 * c.edge) / c.games;
+  console.log(`  ${name.padEnd(24)} ${(edge >= 0 ? "+" : "") + edge.toFixed(1)} pts | KO ${((100 * c.ko) / c.games).toFixed(0)}%`);
 }

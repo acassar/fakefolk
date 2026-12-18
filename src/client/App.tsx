@@ -88,16 +88,18 @@ function Home({ onError, config, setConfig }: HomeProps) {
   const [name, setName] = useState(localStorage.getItem("name") ?? "");
   const [code, setCode] = useState("");
   const [spectate, setSpectate] = useState(false);
+  const [isDefault, setIsDefault] = useState(false);
 
   const remember = (c?: string) => {
     localStorage.setItem("name", name);
     if (c) localStorage.setItem("lastCode", c);
   };
 
-  const accept = (parsed: unknown) => {
+  const accept = (parsed: unknown, byDefault = false) => {
     const errors = validateConfig(parsed);
     if (errors.length) return onError(errors.join("\n"));
     setConfig(parsed as GameConfig);
+    setIsDefault(byDefault);
   };
 
   const loadFile = async (file: File) => {
@@ -109,9 +111,19 @@ function Home({ onError, config, setConfig }: HomeProps) {
   };
 
   const loadExample = async () => {
-    const res = await fetch("/examples/chalet-maudit.json");
-    accept(await res.json());
+    try {
+      const res = await fetch("/examples/chalet-maudit.json");
+      accept(await res.json(), true);
+    } catch {
+      // Sans réseau, l'hôte peut toujours charger son propre fichier.
+    }
   };
+
+  // Personnages par défaut : on peut créer un salon tout de suite, sans fichier.
+  useEffect(() => {
+    if (!config) loadExample();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const create = async () => {
     if (!config) return;
@@ -144,9 +156,15 @@ function Home({ onError, config, setConfig }: HomeProps) {
           <p className="muted small" style={{ margin: 0 }}>{t("createRoomHelp")}</p>
           <label className="dropzone">
             <input type="file" hidden accept=".json,application/json" onChange={(e) => e.target.files?.[0] && loadFile(e.target.files[0])} />
-            {config ? <span className="ok">{t("configReady", { name: config.name })}</span> : <span className="muted">.json</span>}
+            {config ? (
+              <span className="ok">
+                {t(isDefault ? "configDefault" : "configReady", { name: config.name, count: config.characters.length })}
+              </span>
+            ) : (
+              <span className="muted">.json</span>
+            )}
           </label>
-          <button className="btn btn--link" onClick={loadExample}>{t("useExample")}</button>
+          {!isDefault && <button className="btn btn--link" onClick={loadExample}>{t("useExample")}</button>}
           <button className="btn btn--primary" onClick={create} disabled={!config || !name.trim()}>{t("create")}</button>
         </section>
         <section className="panel">
