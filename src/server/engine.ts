@@ -148,8 +148,13 @@ export class Game {
     return this.char(pl)?.trait.effect ?? { type: "none" };
   }
 
+  /** Mode révélation : le personnage reste secret tant que le joueur ne s'est pas révélé (ou n'est pas KO). */
+  private hiddenCharacter(pl: Player) {
+    return this.settings.revealMode && !pl.revealed && this.phase !== "over";
+  }
+
   private label(pl: Player) {
-    const c = this.char(pl);
+    const c = this.hiddenCharacter(pl) ? undefined : this.char(pl);
     return c ? `${c.name} (${pl.name})` : pl.name;
   }
 
@@ -808,7 +813,7 @@ export class Game {
       d6 = this.d(6); d4 = this.d(4); base = Math.abs(d6 - d4);
     }
     this.lastRoll = { d6, d4 };
-    const quote = this.char(me)?.quote;
+    const quote = this.hiddenCharacter(me) ? undefined : this.char(me)?.quote;
     if (quote) this.say(this.t("logQuote", { name: this.label(me), quote }));
     const mm = this.mods(me);
     if (base === 0 && mm.missToOne) base = 1;
@@ -1008,9 +1013,12 @@ export class Game {
   view(forId: string): GameView {
     const me = this.players.find((x) => x.id === forId);
     const over = this.phase === "over";
+    // Personnage caché : ni son nom ni ses PV (qui le trahiraient), seulement les dégâts encaissés.
+    const hidden = (pl: Player) => pl.id !== forId && this.hiddenCharacter(pl);
     const players: PlayerView[] = this.players.map((pl) => ({
-      id: pl.id, name: pl.name, characterId: pl.characterId, connected: pl.connected, bot: pl.bot,
-      isHost: pl.id === this.hostId, hp: pl.hp, maxHp: pl.maxHp, room: pl.room, ko: pl.ko,
+      id: pl.id, name: pl.name, characterId: hidden(pl) ? null : pl.characterId, connected: pl.connected, bot: pl.bot,
+      isHost: pl.id === this.hostId, hp: hidden(pl) ? null : pl.hp, maxHp: hidden(pl) ? null : pl.maxHp,
+      damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko,
       revealed: pl.revealed,
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,

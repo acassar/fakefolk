@@ -129,7 +129,7 @@ export function Board({ view, onError, onLeave }: Props) {
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, room: null,
+    id: view.you, name: "", characterId: null, connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
   };
   const current = view.players.find((p) => p.id === view.current);
@@ -151,7 +151,7 @@ export function Board({ view, onError, onLeave }: Props) {
     const late = traitAwake(view, p) && charOf(p)?.trait.effect.type === "lateStarter" && !p.hasPlayed;
     return me.room && wingIdx(p.room) === wingIdx(me.room) && !late;
   });
-  const maxHp = Math.max(...view.players.map((p) => p.maxHp), 1);
+  const maxHp = Math.max(...view.players.map((p) => p.maxHp ?? 0), 1);
 
   const pawn = (p: PlayerView) => (
     <span
@@ -234,6 +234,7 @@ export function Board({ view, onError, onLeave }: Props) {
             {Array.from({ length: maxHp + 1 }, (_, hp) => (
               <div key={hp} className={`track-cell ${hp === 0 ? "track-cell--ko" : ""}`}>
                 <b>{hp === 0 ? t("ko") : hp}</b>
+                {/* Les personnages cachés (mode révélation) n'y sont pas : leurs PV les trahiraient. */}
                 {view.players.filter((p) => p.hp === hp).map((p) => (
                   <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${hp} ${t("hp")}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
                 ))}
@@ -260,14 +261,20 @@ export function Board({ view, onError, onLeave }: Props) {
                   {fx.floats.filter((f) => f.player === id).map((f) => (
                     <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
                   ))}
-                  <Avatar c={c} color={pawnColor(seat(id))} size={38} />
+                  <Avatar c={c} color={pawnColor(seat(id))} size={38} fallback={c ? undefined : "?"} />
                   <div className="player-info">
                     <span className="name">
-                      {label(p)} <span className="muted small">· {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
-                    <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
-                      {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? "" : "lost"} />)}
-                    </span>
+                    {p.hp !== null && p.maxHp !== null ? (
+                      <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
+                        {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp! ? "" : "lost"} />)}
+                      </span>
+                    ) : (
+                      <span className="small" style={{ color: p.damage ? "var(--damage)" : "var(--text-muted)", fontWeight: 700 }}>
+                        {p.damage ? t("damageTaken", { n: p.damage }) : t("unhurt")}
+                      </span>
+                    )}
                     {(showCamp || p.items.length > 0) && (
                       <span className="player-extra">
                         {showCamp && (

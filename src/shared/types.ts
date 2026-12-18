@@ -220,12 +220,16 @@ export interface CardView {
 export interface PlayerView {
   id: string;
   name: string;
+  /** null tant que le personnage est caché (mode révélation). */
   characterId: string | null;
   connected: boolean;
   bot: boolean;
   isHost: boolean;
-  hp: number;
-  maxHp: number;
+  /** null si le personnage est caché (mode révélation) : ses PV le trahiraient. */
+  hp: number | null;
+  maxHp: number | null;
+  /** Dégâts encaissés (toujours visibles). */
+  damage: number;
   room: string | null;
   ko: boolean;
   revealed: boolean;

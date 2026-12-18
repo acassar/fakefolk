@@ -71,6 +71,49 @@ describe("mode révélation", () => {
     expect(v.log.some((l) => l.private && l.text.includes("Tu as tiré"))).toBe(true);
   });
 
+  it("le personnage des autres reste caché jusqu'à leur révélation, PV compris", () => {
+    const { g, clock } = lobby(5);
+    g.start("p0");
+    clock.now += DEAL_MS;
+    const others = (id: string) => g.view(id).players.filter((p) => p.id !== id);
+    const mine = g.view("p1").players.find((p) => p.id === "p1")!;
+    expect(mine.characterId).toBeTruthy();
+    expect(mine.hp).toBeGreaterThan(0);
+    for (const p of others("p1")) {
+      expect(p.characterId).toBeNull();
+      expect(p.hp).toBeNull();
+      expect(p.maxHp).toBeNull();
+      expect(p.damage).toBe(0);
+    }
+    // Les spectateurs ne voient rien non plus.
+    g.spectate("spy", "Curieux");
+    expect(g.view("spy").players.every((p) => p.characterId === null)).toBe(true);
+
+    // Quelques tours : le journal ne doit jamais nommer un personnage caché.
+    for (let k = 0; k < 40 && g.phase !== "over"; k++) {
+      const cur = g.current!;
+      if (cur.revealed) { playBotStep(g, seeded(k)); continue; }
+      for (const a of [{ type: "roll" }, { type: "useRoom", mode: "heal" }, { type: "skipRoom" }, { type: "endTurn" }] as const) {
+        try { g.act(cur.id, a as never); } catch { /* action impossible à ce moment */ }
+        if (g.current!.id !== cur.id) break;
+      }
+      if (g.current!.id === cur.id && g.pendingCard) g.act(cur.id, { type: "cardTarget", target: g.view(cur.id).pendingCard!.targets[0] });
+      if (g.current!.id === cur.id && g.phase === "attack") g.act(cur.id, { type: "endTurn" });
+    }
+    const names = g.players.filter((p) => !p.revealed).map((p) => config.characters.find((c) => c.id === p.characterId)!.name);
+    const publicLog = g.view("spy").log.map((l) => l.text).join("\n");
+    for (const n of names) expect(publicLog).not.toContain(n);
+
+    // Une fois révélé, tout le monde voit le personnage.
+    const cur = g.current!;
+    if (g.phase !== "over" && !cur.revealed) {
+      g.act(cur.id, { type: "reveal" });
+      const seen = g.view("spy").players.find((p) => p.id === cur.id)!;
+      expect(seen.characterId).toBe(cur.characterId);
+      expect(seen.hp).toBe(cur.hp);
+    }
+  });
+
   it("personne ne joue pendant la distribution, et le chrono du tour attend la fin", () => {
     const { g, clock } = lobby(4);
     g.setTurnSeconds("p0", 60);
