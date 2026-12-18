@@ -27,6 +27,7 @@ const CARD_TYPES = new Set([
 ]);
 const TRAIT_TYPES = new Set([
   "none", "lateStarter", "bigEater", "rerollMiss", "nap", "looter", "lostOn7", "vengeful", "spy",
+  "tough", "strong",
 ]);
 const CAMPS: CampKind[] = ["hero", "villain", "neutral"];
 
@@ -39,6 +40,7 @@ function numericErrors(where: string, e: CardEffect | RoomEffect | TraitEffect):
     damageTarget: ["amount"], risky: ["amount"], healTargetAndSelf: ["target", "self"],
     gamble: ["heal", "damage"], ragot: ["amount"], heal: ["amount"], hurtOrHeal: ["damage", "heal"],
     bigEater: ["bonus"], nap: ["amount"], looter: ["count"], vengeful: ["amount"],
+    tough: ["amount"], strong: ["bonus"],
   };
   const errors = (need[e.type] ?? [])
     .filter((k) => !posInt((e as unknown as Record<string, unknown>)[k]))

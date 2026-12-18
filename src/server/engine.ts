@@ -175,6 +175,9 @@ export class Game {
       m.maxHp += im.maxHp ?? 0;
       m.missToOne ||= !!im.missToOne;
     }
+    const t = this.trait(pl);
+    if (t.type === "tough") m.defense += t.amount;
+    if (t.type === "strong") m.attackBonus += t.bonus;
     return m;
   }
 

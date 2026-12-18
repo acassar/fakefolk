@@ -10,13 +10,14 @@ export const DEFAULT_TEXTS = {
   homeSubtitle: "Un jeu de rôles cachés en ligne, de 4 à 10 joueurs. Toi et tes amis, dans l’univers de votre choix.",
   nickname: "Ton pseudo",
   createRoom: "Créer un salon",
-  createRoomHelp: "Charge le fichier de configuration de ton univers.",
-  useExample: "ou utiliser l'exemple",
+  createRoomHelp: "Joue avec les personnages par défaut, ou dépose le fichier de configuration de ton univers.",
+  useExample: "Revenir aux personnages par défaut",
   create: "Créer",
   joinRoom: "Rejoindre",
   joinRoomHelp: "Entre le code donné par l'hôte.",
   join: "Rejoindre",
   configReady: "Prêt : {name}",
+  configDefault: "Par défaut : {name} ({count} personnages). Clique pour charger ton fichier.",
 
   // Salon
   roomCode: "Code du salon",

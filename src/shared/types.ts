@@ -94,7 +94,11 @@ export type TraitEffect =
   | { type: "looter"; count: number }
   | { type: "lostOn7" }
   | { type: "vengeful"; amount: number }
-  | { type: "spy" };
+  | { type: "spy" }
+  /** Subit `amount` dégât(s) de moins à chaque attaque. */
+  | { type: "tough"; amount: number }
+  /** Inflige `bonus` dégât(s) de plus quand son attaque touche. */
+  | { type: "strong"; bonus: number };
 
 export interface CharacterConfig {
   id: string;
