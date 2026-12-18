@@ -91,6 +91,8 @@ export const DEFAULT_TEXTS = {
   chooseRoom: "Tu as fait 7 : choisis où aller.",
   goTo: "Aller : {room}",
   boardPickHint: "Astuce : tu peux aussi cliquer directement sur le plateau ou sur les joueurs.",
+  sheetHide: "Voir le plateau",
+  sheetShow: "Mes actions",
   useRoom: "Utiliser la pièce",
   doNothing: "Ne rien faire",
   hurtTarget: "{amount} dégâts à {name}",

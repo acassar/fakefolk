@@ -11,6 +11,7 @@ import { DeckPiles } from "./DeckPiles";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 import { campGoal } from "../shared/config";
+import { useTapTip } from "./tapTip";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -244,6 +245,29 @@ export function Board({ view, onError, onLeave }: Props) {
   const roomPickable = (rid: string) => myTurn && view.phase === "chooseRoom" && rid !== me.room;
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
+  // Panneau d'actions en bas de l'écran (téléphone) : repliable, et la page lui laisse la place qu'il occupe.
+  const [fold, setFold] = useState({ step: "", folded: false });
+  const sheetFolded = fold.step === stepKey && fold.folded;
+  const sheetRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = sheetRef.current;
+    const root = document.documentElement;
+    if (!el || !myTurn) return void root.style.removeProperty("--sheet-h");
+    const update = () => {
+      const fixed = getComputedStyle(el).position === "fixed";
+      root.style.setProperty("--sheet-h", fixed ? `${Math.ceil(el.getBoundingClientRect().height) + 8}px` : "0px");
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    window.addEventListener("resize", update);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--sheet-h");
+    };
+  }, [myTurn, stepKey]);
+
   /** Pièce où le pion s'affiche : l'ancienne tant que son déplacement n'a pas été montré. */
   const shownRoom = (p: PlayerView) => fx.held[p.id]?.room ?? p.room;
   const walking = (id: string) => fx.walks.some((w) => w.player === id);
@@ -407,7 +431,13 @@ export function Board({ view, onError, onLeave }: Props) {
         </div>
 
         <aside className="side-col">
-          <section className={`panel actions ${myTurn ? "actions--mine" : ""}`} key={`${view.current}-${view.phase}`}>
+          <section ref={sheetRef} className={`panel actions ${myTurn ? "actions--mine" : ""} ${myTurn && sheetFolded ? "actions--folded" : ""}`} key={`${view.current}-${view.phase}`}>
+            {myTurn && (
+              // Sur téléphone, le panneau d'actions recouvre le bas de l'écran : on peut le replier pour voir le plateau.
+              <button type="button" className="btn btn--ghost btn--small sheet-toggle" aria-expanded={!sheetFolded} onClick={() => setFold({ step: stepKey, folded: !sheetFolded })}>
+                {t(sheetFolded ? "sheetShow" : "sheetHide")}
+              </button>
+            )}
             {myTurn ? (
               <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
             ) : (
@@ -445,8 +475,9 @@ export function Board({ view, onError, onLeave }: Props) {
 /** Une info-bulle au survol (ou au focus clavier) : le nom reste visible, la description apparaît à côté. */
 function Tip({ children, tip, className = "", up = false }: { children: ReactNode; tip: ReactNode; className?: string; up?: boolean }) {
   const id = useId();
+  const tap = useTapTip<HTMLSpanElement>();
   return (
-    <span className={`tip ${className}`} tabIndex={0} aria-describedby={id}>
+    <span ref={tap.ref} className={`tip ${tap.open ? "tip--open" : ""} ${className}`} tabIndex={0} aria-describedby={id} {...tap.props}>
       {children}
       <span className={`tip-box ${up ? "tip-box--up" : ""}`} role="tooltip" id={id}>{tip}</span>
     </span>
