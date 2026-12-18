@@ -7,6 +7,7 @@ import { Icon, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
+import { DeckPiles } from "./DeckPiles";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
@@ -238,6 +239,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 </div>
               ))}
             </div>
+            <DeckPiles config={cfg} counts={view.deckCounts} drawn={fx.drawn} />
           </div>
 
           <div className="track" style={{ gridTemplateColumns: `repeat(${maxHp + 1}, 1fr)` }}>

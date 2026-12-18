@@ -114,6 +114,39 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .room p { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
 .room-pawns { display: flex; gap: 5px; margin-top: auto; flex-wrap: wrap; }
 
+/* Pioches posées sur le plateau */
+.piles { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px 22px; margin-top: 12px; padding-top: 12px;
+  border-top: 2px dashed var(--board-wing); }
+.pile { position: relative; display: flex; align-items: center; gap: 10px; padding: 4px 8px 4px 4px; border-radius: var(--radius-m);
+  cursor: help; outline: none; transition: background .2s; }
+.pile:hover, .pile:focus-visible { background: var(--board-wing); }
+.pile:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+.pile-stack { position: relative; width: 40px; height: 54px; flex: none; }
+.pile-layer, .pile-top { position: absolute; inset: 0; border-radius: 6px; background: var(--deck); border: 2px solid var(--on-color); }
+.pile-layer { transform: translate(calc(var(--i) * 2px), calc(var(--i) * 2px)); filter: brightness(.75); }
+.pile-top { display: grid; place-items: center; color: var(--on-color); box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .2s; }
+.pile-top::before { content: ""; position: absolute; inset: 4px; border: 1.5px dashed rgba(0,0,0,.35); border-radius: 3px; }
+.pile:hover .pile-top, .pile:focus-visible .pile-top { transform: translateY(-4px) rotate(-3deg); }
+.pile-top--drawn { animation: pile-draw .6s cubic-bezier(.2,.8,.3,1); }
+.pile--empty .pile-top { background: transparent; border-style: dashed; border-color: var(--board-label); box-shadow: none; opacity: .6; }
+.pile--empty .pile-top::before { display: none; }
+.pile-label { display: flex; flex-direction: column; line-height: 1.15; }
+.pile-label b { font: 800 15px/18px var(--font-title); color: var(--text); }
+.pile-count { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.pile-tip { position: absolute; bottom: calc(100% + 10px); left: 50%; z-index: 20; width: 250px; padding: 10px 12px;
+  background: var(--surface); color: var(--text); border: 2px solid var(--deck); border-radius: var(--radius-m); box-shadow: var(--modal-shadow);
+  max-width: 80vw; font-size: 13px; line-height: 18px; opacity: 0; pointer-events: none; visibility: hidden;
+  transform: translate(-50%, 6px); transition: opacity .18s, transform .18s, visibility .18s; }
+.pile-tip::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -7px; border: 7px solid transparent; border-top-color: var(--deck); }
+.pile-tip b { font: 800 15px/20px var(--font-title); }
+.pile-tip p { margin: 4px 0 0; }
+.pile:hover .pile-tip, .pile:focus .pile-tip { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+@keyframes pile-draw {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-14px) rotate(-8deg) scale(1.08); }
+  100% { transform: translateY(0); }
+}
+
 /* Piste de PV */
 .track { display: grid; gap: 4px; background: var(--board); border-radius: var(--radius-l); padding: 8px 12px; }
 .track-cell { background: var(--board-room); border-radius: var(--radius-s); min-height: 50px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; }
@@ -254,8 +287,17 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
   .home h1 { font-size: 40px; }
 }
 @media (max-width: 560px) { .wings { grid-template-columns: 1fr; } }
+/* Petit écran : l'aide se centre sur la rangée de pioches pour ne pas déborder. */
+@media (max-width: 560px) {
+  .piles { position: relative; }
+  .pile { position: static; }
+  .pile-tip { width: min(280px, 92%); }
+  .pile-tip::after { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
+  .pile-top--drawn { animation: none; }
+  .pile-tip, .pile-top { transition: none; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
