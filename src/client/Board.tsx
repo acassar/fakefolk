@@ -84,13 +84,18 @@ function useEffects(view: GameView) {
       const step = paceOf(e, view.you) * speed;
       if (e.kind !== "damage") hitAt = null;
       switch (e.kind) {
-        case "roll":
+        case "roll": {
+          // Ses propres dés roulent tout de suite ; ceux des autres attendent leur tour dans la file.
+          // D'ici là, on retire les dés précédents pour ne pas afficher un ancien total.
+          const when = e.player === view.you ? 0 : at;
+          if (when > 0) setDice(null);
           later(() => {
             setDice({ d6: e.d6, d4: e.d4, rolling: true });
             playSound("roll");
-          }, at);
-          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), at + 950 * speed);
+          }, when);
+          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), when + 950 * speed);
           break;
+        }
         case "move":
           later(() => {
             setArrive((a) => ({ ...a, [e.player]: e.seq }));
