@@ -59,7 +59,7 @@ function broadcast(game: Game) {
  * voient les dés rouler et suivent ce qui se passe. Une seule action en attente par salon.
  */
 const botTimers = new Map<string, NodeJS.Timeout>();
-const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 1600);
+const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 2000);
 
 function scheduleBot(game: Game) {
   // Toujours appelé, même hors tour d'un bot, pour tenir à jour le temps d'affichage des annonces.
