@@ -40,7 +40,9 @@ export function ThemeSwitch() {
 export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e: string) => void; onLeave: () => void }) {
   const { t, pawnColor } = useTheme();
   const me = view.players.find((p) => p.id === view.you);
-  const ready = view.players.length >= MIN_PLAYERS && view.players.every((p) => p.characterId);
+  const reveal = view.settings.revealMode;
+  const tooMany = reveal && view.players.length > view.config.characters.length;
+  const ready = view.players.length >= MIN_PLAYERS && (reveal ? !tooMany : view.players.every((p) => p.characterId));
   const seat = (id?: string) => Math.max(0, view.players.findIndex((p) => p.id === id));
 
   const pick = async (id: string) => {
@@ -49,6 +51,10 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
   };
   const setTimer = async (turnSeconds: number) => {
     const r = await send("settings", { turnSeconds });
+    if (!r.ok) onError(r.error);
+  };
+  const setReveal = async (revealMode: boolean) => {
+    const r = await send("settings", { revealMode });
     if (!r.ok) onError(r.error);
   };
   const addBot = async () => {
@@ -86,7 +92,7 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
                   <Avatar c={c} color={pawnColor(i)} size={36} fallback={p.name} />
                   <div className="col" style={{ gap: 0, flex: 1 }}>
                     <strong>{p.bot && "🤖 "}{p.name} {p.isHost && <span className="chip">{t("host")}</span>}{p.bot && <span className="chip">{t("botTag")}</span>}</strong>
-                    <span className="muted small">{c ? c.name : t("pickingCharacter")}</span>
+                    <span className="muted small">{c ? c.name : reveal ? t("dealtAtStart") : t("pickingCharacter")}</span>
                   </div>
                   {p.bot && me?.isHost && (
                     <button className="btn btn--ghost btn--small" onClick={() => removeBot(p.id)} aria-label={`${t("removeBot")} ${p.name}`}>
@@ -119,9 +125,23 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
               ))}
             </select>
           </label>
+          <label className="row small" style={{ gap: 8, flexWrap: "nowrap", alignItems: "flex-start" }}>
+            <input
+              type="checkbox"
+              checked={reveal}
+              disabled={!me?.isHost}
+              onChange={(e) => setReveal(e.target.checked)}
+              style={{ marginTop: 3 }}
+            />
+            <span className="col" style={{ gap: 0 }}>
+              <span className="label">{t("revealMode")}</span>
+              <span className="muted">{t("revealModeHelp")}</span>
+            </span>
+          </label>
           {me?.isHost ? (
             <button className={`btn btn--primary ${ready ? "btn--pulse" : ""}`} disabled={!ready} onClick={start}>
-              {ready ? t("startGame") : t("needPlayers", { min: MIN_PLAYERS })}
+              {ready ? t("startGame") : tooMany ? t("tooManyPlayers", { count: view.config.characters.length })
+                : t(reveal ? "needPlayersReveal" : "needPlayers", { min: MIN_PLAYERS })}
             </button>
           ) : (
             <p className="muted small">{view.spectator ? t("youWatch") : t("waitingHost")}</p>
@@ -129,7 +149,8 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
         </section>
 
         <section className="col">
-          <h2>{t("pickCharacter")}</h2>
+          <h2>{reveal ? t("revealModeDeck") : t("pickCharacter")}</h2>
+          {reveal && <p className="muted" style={{ margin: 0 }}>{t("revealModeDeckHelp")}</p>}
           <div className="characters">
             {view.config.characters.map((c, i) => {
               const owner = view.players.find((p) => p.characterId === c.id);
@@ -137,9 +158,9 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
               return (
                 <button
                   key={c.id}
-                  className={`character ${mine ? "mine" : ""}`}
+                  className={`character ${mine ? "mine" : ""} ${reveal ? "character--deck" : ""}`}
                   style={{ animationDelay: `${i * 40}ms` }}
-                  disabled={view.spectator || (!!owner && !mine)}
+                  disabled={view.spectator || reveal || (!!owner && !mine)}
                   onClick={() => pick(c.id)}
                 >
                   <div className="row" style={{ flexWrap: "nowrap" }}>

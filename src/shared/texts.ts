@@ -36,6 +36,23 @@ export const DEFAULT_TEXTS = {
   botTag: "bot",
   botName: "Bot {n}",
   botsHelp: "Pas assez d'amis ? Complète la table avec des bots, ou joue seul contre eux.",
+  needPlayersReveal: "Il faut au moins {min} joueurs",
+  tooManyPlayers: "Trop de joueurs pour {count} personnages",
+
+  // Mode révélation
+  revealMode: "Mode révélation",
+  revealModeHelp: "Personnages tirés au hasard au lancement. Les traits ne s'activent qu'une fois révélé.",
+  revealModeDeck: "Le paquet",
+  revealModeDeckHelp: "Chacun recevra une de ces cartes au hasard, avec son camp secret.",
+  dealtAtStart: "carte tirée au lancement",
+  dealShuffle: "On mélange le paquet…",
+  dealDeal: "Distribution des cartes…",
+  dealYourCard: "Ta carte",
+  dealOthersLook: "Chacun découvre sa carte…",
+  traitAsleep: "actif une fois révélé",
+  logRevealMode: "Mode révélation : les traits ne s'activent qu'une fois le joueur révélé.",
+  logYourCharacter: "Tu as tiré : {name}.",
+  logTraitAwake: "Le trait « {trait} » de {name} s'active !",
 
   // Partie
   yourTurn: "À toi de jouer",
@@ -66,6 +83,7 @@ export const DEFAULT_TEXTS = {
   endTurn: "Finir le tour",
   reveal: "Me révéler",
   confirmReveal: "Révéler ton camp à tout le monde ?",
+  confirmRevealTrait: "Révéler ton camp à tout le monde ? Ton trait s'activera.",
   usePower: "Pouvoir : {name}",
   steal: "Voler {name}",
   spyOn: "Espionner {name}",

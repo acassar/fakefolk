@@ -2,7 +2,7 @@ import type {
   Action, Award, AwardId, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
   GameSettings, GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
 } from "../shared/types";
-import { DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 import { randomBytes } from "node:crypto";
 
@@ -85,7 +85,9 @@ export class Game {
   winners: string[] | null = null;
   winText: string | null = null;
   private startedAt = 0;
-  settings: GameSettings = { turnSeconds: 0 };
+  settings: GameSettings = { turnSeconds: 0, revealMode: false };
+  /** Mode révélation : fin de la distribution des cartes (horloge `now`). */
+  private dealUntil = 0;
   /** Fin du tour en cours (horloge `now`), et temps restant gelé pendant une pause. */
   private turnDeadline: number | null = null;
   private pausedLeft: number | null = null;
@@ -140,7 +142,9 @@ export class Game {
     return this.config.characters.find((c) => c.id === pl.characterId);
   }
 
+  /** Trait actif du joueur. En mode révélation, il dort tant que le joueur ne s'est pas révélé. */
   private trait(pl: Player): TraitEffect {
+    if (this.settings.revealMode && !pl.revealed) return { type: "none" };
     return this.char(pl)?.trait.effect ?? { type: "none" };
   }
 
@@ -289,7 +293,7 @@ export class Game {
   /** Passe le tour d'un bot coincé (aucune action possible). Renvoie vrai si le tour a été passé. */
   skipTurn(id: string): boolean {
     const cur = this.current;
-    if (!cur || cur.id !== id || !cur.bot || this.waitingFor.length) return false;
+    if (!cur || cur.id !== id || !cur.bot || this.waitingFor.length || this.dealRemainingMs > 0) return false;
     this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
     this.pendingCard = null;
     this.endTurn();
@@ -302,7 +306,9 @@ export class Game {
     if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
     if (this.players.length >= MAX_PLAYERS) throw new GameError("Le salon est plein.");
     const free = this.freeCharacters();
-    if (!free.length) throw new GameError("Plus de personnage libre pour un bot.");
+    // En mode révélation, les personnages sont tirés au lancement : il en faut juste assez pour tout le monde.
+    const full = this.settings.revealMode ? this.players.length >= this.config.characters.length : !free.length;
+    if (full) throw new GameError("Plus de personnage libre pour un bot.");
     let n = 1;
     while (this.players.some((x) => x.id === `bot-${n}`)) n++;
     const id = `bot-${n}`;
@@ -310,7 +316,7 @@ export class Game {
     this.join(id, name);
     const pl = this.p(id);
     pl.bot = true;
-    pl.characterId = free[Math.floor(this.rng() * free.length)];
+    if (!this.settings.revealMode) pl.characterId = free[Math.floor(this.rng() * free.length)];
     return id;
   }
 
@@ -340,6 +346,7 @@ export class Game {
 
   pickCharacter(id: string, characterId: string) {
     if (this.phase !== "lobby") throw new GameError("Trop tard pour changer de personnage.");
+    if (this.settings.revealMode) throw new GameError("En mode révélation, les personnages sont tirés au hasard.");
     if (!this.config.characters.some((c) => c.id === characterId))
       throw new GameError("Personnage inconnu.");
     const holder = this.players.find((x) => x.characterId === characterId && x.id !== id);
@@ -359,6 +366,12 @@ export class Game {
     if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
     const n = this.players.length;
     if (n < MIN_PLAYERS) throw new GameError(`Il faut au moins ${MIN_PLAYERS} joueurs.`);
+    if (this.settings.revealMode) {
+      if (n > this.config.characters.length) throw new GameError("Pas assez de personnages pour tout le monde.");
+      // Le paquet de personnages est mélangé, puis une carte est distribuée à chacun.
+      const deck = this.shuffle(this.config.characters.map((c) => c.id));
+      this.players.forEach((pl, i) => (pl.characterId = deck[i]));
+    }
     if (this.players.some((x) => !x.characterId))
       throw new GameError("Tout le monde doit choisir un personnage.");
 
@@ -399,10 +412,12 @@ export class Game {
     this.currentIdx = 0;
     this.phase = "move";
     this.startedAt = this.now();
+    if (this.settings.revealMode) this.dealUntil = this.now() + DEAL_MS;
     this.current!.stats.turns++;
     this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
     this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim());
+    if (this.settings.revealMode) this.say(this.t("logRevealMode"));
     if (this.settings.turnSeconds) {
       const n = this.settings.turnSeconds;
       const time = n % 60 === 0 ? this.t("timerMinutes", { n: n / 60 }) : this.t("timerSeconds", { n });
@@ -411,7 +426,8 @@ export class Game {
     for (const pl of this.players) {
       const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
       this.say(
-        this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
+        (this.settings.revealMode ? this.t("logYourCharacter", { name: this.char(pl)!.name }) + " " : "") +
+          this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
           (obj ? " " + this.t("logYourObjective", { name: obj.name, text: obj.text }) : ""),
         [pl.id],
       );
@@ -428,9 +444,35 @@ export class Game {
     this.settings = { ...this.settings, turnSeconds: seconds };
   }
 
+  /** Active ou coupe le mode révélation (personnages tirés au hasard, traits actifs une fois révélé). */
+  setRevealMode(byId: string, on: boolean) {
+    if (byId !== this.hostId) throw new GameError("Seul l'hôte peut changer les réglages.");
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (this.settings.revealMode === on) return;
+    this.settings = { ...this.settings, revealMode: on };
+    if (on) {
+      for (const pl of this.players) pl.characterId = null;
+      return;
+    }
+    // Retour au choix libre : chaque bot reprend un personnage libre, les humains choisissent.
+    for (const pl of this.players.filter((x) => x.bot)) {
+      const free = this.freeCharacters();
+      if (free.length) pl.characterId = free[Math.floor(this.rng() * free.length)];
+      else this.players = this.players.filter((x) => x.id !== pl.id);
+    }
+  }
+
+  /** Mode révélation : temps restant de la distribution des cartes, 0 une fois finie. */
+  get dealRemainingMs(): number {
+    if (!this.running || !this.dealUntil) return 0;
+    return Math.max(0, this.dealUntil - this.now());
+  }
+
   private startTurnClock() {
     this.pausedLeft = null;
-    this.turnDeadline = this.settings.turnSeconds ? this.now() + this.settings.turnSeconds * 1000 : null;
+    // Le chrono du premier tour ne part qu'après la distribution des cartes.
+    const from = Math.max(this.now(), this.dealUntil);
+    this.turnDeadline = this.settings.turnSeconds ? from + this.settings.turnSeconds * 1000 : null;
   }
 
   private get turnRemainingMs(): number | null {
@@ -470,6 +512,7 @@ export class Game {
     if (this.current!.id !== id) throw new GameError("Ce n'est pas ton tour.");
     if (me.ko) throw new GameError("Tu es KO.");
     if (this.waitingFor.length) throw new GameError("Partie en pause : on attend un joueur.");
+    if (this.dealRemainingMs > 0) throw new GameError("Les cartes sont encore en cours de distribution.");
 
     this.dispatch(me, a);
     // Si le joueur actif s'est mis KO tout seul, on passe au suivant.
@@ -797,6 +840,9 @@ export class Game {
     me.revealed = true;
     this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
     this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }));
+    const trait = this.char(me)?.trait;
+    if (this.settings.revealMode && trait && trait.effect.type !== "none")
+      this.say(this.t("logTraitAwake", { name: this.label(me), trait: trait.name }));
   }
 
   private campPower(me: Player, target?: string) {
@@ -996,6 +1042,7 @@ export class Game {
       settings: this.settings,
       villainKoGoal: this.villainKoGoal,
       turnRemainingMs: this.turnRemainingMs,
+      dealRemainingMs: this.dealRemainingMs || null,
       events: this.events
         .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))
         .map(({ to, except, ...e }) => e as GameEvent),

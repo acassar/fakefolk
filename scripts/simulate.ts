@@ -1,16 +1,19 @@
 import { readFileSync } from "node:fs";
 import { Game } from "../src/server/engine";
 import { playBotStep } from "../src/server/bot";
-import { MAX_PLAYERS, MIN_PLAYERS, validateConfig } from "../src/shared/config";
+import { DEAL_MS, MAX_PLAYERS, MIN_PLAYERS, validateConfig } from "../src/shared/config";
 import type { GameConfig, CampKind } from "../src/shared/types";
 
 /**
  * Simule des parties entre robots pour estimer l'équilibre d'un fichier de configuration.
- *   npm run simulate -- [fichier.json] [nombre de parties par taille de table]
+ *   npm run simulate -- [fichier.json] [nombre de parties par taille de table] [--reveal]
  * Les robots sont les bots du jeu (src/server/bot.ts), simples (ils attaquent les ennemis connus, sinon au hasard dans leur aile) :
  * les chiffres donnent une tendance, pas une vérité.
  */
-const file = process.argv[2] ?? new URL("../examples/chalet-maudit.json", import.meta.url).pathname;
+// --reveal : mode révélation (personnages tirés au hasard, traits actifs une fois révélé).
+const reveal = process.argv.includes("--reveal");
+const args = process.argv.slice(2).filter((a) => a !== "--reveal");
+const file = args[0] ?? new URL("../examples/chalet-maudit.json", import.meta.url).pathname;
 const config: GameConfig = JSON.parse(readFileSync(file, "utf8"));
 const errors = validateConfig(config);
 if (errors.length) {
@@ -18,8 +21,8 @@ if (errors.length) {
   process.exit(1);
 }
 
-const N = Number(process.argv[3] ?? 1000);
-console.log(`${config.name} : ${N} parties par taille de table`);
+const N = Number(args[1] ?? 1000);
+console.log(`${config.name} : ${N} parties par taille de table${reveal ? " (mode révélation)" : ""}`);
 /** Par personnage : somme des écarts (victoire − taux de victoire moyen de son camp à cette table), parties, KO. */
 const charStats: Record<string, { edge: number; games: number; ko: number }> = {};
 for (let n = MIN_PLAYERS; n <= Math.min(MAX_PLAYERS, config.characters.length); n++) {
@@ -30,10 +33,15 @@ for (let n = MIN_PLAYERS; n <= Math.min(MAX_PLAYERS, config.characters.length); 
   const objs: Record<string, [number, number]> = {};
   const seats: { char: string; camp: CampKind; won: boolean; ko: boolean }[] = [];
   for (let k = 0; k < N; k++) {
-    const g = new Game("SIM", config, Math.random);
+    // Horloge qui saute la distribution des cartes du mode révélation.
+    let clock = 0;
+    const g = new Game("SIM", config, Math.random, () => clock);
     const chars = [...config.characters].sort(() => Math.random() - 0.5);
-    for (let i = 0; i < n; i++) { g.join("p" + i, "J" + i); g.pickCharacter("p" + i, chars[i].id); }
+    for (let i = 0; i < n; i++) g.join("p" + i, "J" + i);
+    if (reveal) g.setRevealMode("p0", true);
+    else for (let i = 0; i < n; i++) g.pickCharacter("p" + i, chars[i].id);
     g.start("p0");
+    clock += DEAL_MS;
     let steps = 0;
     while (g.phase !== "over" && steps++ < 5000) playBotStep(g);
     if (g.phase !== "over") { stuck++; continue; }

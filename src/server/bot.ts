@@ -16,8 +16,10 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const enemy = (p: typeof me) => p.camp !== null && p.camp !== myCamp && myCamp !== "neutral";
   const ally = (p: typeof me) => p.camp === myCamp && myCamp !== "neutral";
   const wingOf = (room: string | null) => v.wings.findIndex((w) => room && w.includes(room));
-  const late = (p: typeof me) =>
-    !p.hasPlayed && config.characters.find((c) => c.id === p.characterId)?.trait.effect.type === "lateStarter";
+  // Mode révélation : un trait ne compte que si son porteur s'est révélé.
+  const traitOf = (p: typeof me) =>
+    v.settings.revealMode && !p.revealed ? undefined : config.characters.find((c) => c.id === p.characterId)?.trait.effect.type;
+  const late = (p: typeof me) => !p.hasPlayed && traitOf(p) === "lateStarter";
   // Mêmes règles que le moteur : même aile, et pas un retardataire qui n'a pas encore joué.
   const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !late(p));
   // Le pouvoir dépend du fichier de configuration, pas du camp.
@@ -30,7 +32,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     const unknown = list.filter((p) => !ally(p));
     return unknown.length ? pick(unknown) : null;
   };
-  const trait = config.characters.find((c) => c.id === me.characterId)?.trait.effect.type;
+  const trait = traitOf(me);
+  const sleepingTrait = v.settings.revealMode && !me.revealed &&
+    config.characters.find((c) => c.id === me.characterId)?.trait.effect.type !== "none";
   switch (v.phase) {
     case "move": {
       if (trait === "spy" && !v.spyUsed && rnd() < 0.3) {
@@ -39,6 +43,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       }
       if ((power === "heal" || power === "healFull") && lowHp && !me.campPowerUsed)
         return me.revealed ? { type: "campPower" } : { type: "reveal" };
+      // Mode révélation : se révéler réveille son trait. Le bot finit par sauter le pas, plus vite s'il est en danger.
+      if (sleepingTrait && rnd() < (lowHp ? 0.35 : 0.08)) return { type: "reveal" };
       return { type: "roll" };
     }
     case "chooseRoom": {

@@ -294,6 +294,11 @@ export interface GameStats {
 export interface GameSettings {
   /** Secondes par tour, 0 = pas de limite (par défaut). */
   turnSeconds: number;
+  /**
+   * Mode révélation : les personnages sont tirés au hasard au lancement (paquet mélangé puis distribué),
+   * et le trait de chacun ne s'active qu'une fois révélé.
+   */
+  revealMode: boolean;
 }
 
 export interface GameView {
@@ -318,6 +323,8 @@ export interface GameView {
   settings: GameSettings;
   /** KO hors méchants qui font gagner les méchants (dépend du nombre de joueurs). */
   villainKoGoal: number;
+  /** Mode révélation : temps restant de la distribution des cartes (ms), null une fois finie. */
+  dealRemainingMs: number | null;
   /** Temps restant pour le tour en cours (ms), null sans limite ou hors partie. */
   turnRemainingMs: number | null;
   /** Statistiques de la partie, seulement une fois terminée (elles trahiraient les camps avant). */
