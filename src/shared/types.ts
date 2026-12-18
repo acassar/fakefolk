@@ -259,6 +259,8 @@ export type GameEvent = { seq: number } & (
   | { kind: "ko"; player: string; camp: CampKind }
   | { kind: "turn"; player: string }
   | { kind: "win"; camp: CampKind; winners: string[] }
+  /** Une ligne du journal à annoncer au centre de l'écran. */
+  | { kind: "say"; text: string }
 );
 
 /** Compteurs d'un joueur pour l'écran de fin. */

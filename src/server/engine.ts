@@ -4,6 +4,7 @@ import type {
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
+import { paceOf } from "../shared/pace";
 import { randomBytes } from "node:crypto";
 
 export type Rng = () => number;
@@ -95,6 +96,8 @@ export class Game {
   private stats: GameStats | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
+  private pacedSeq = 0;
+  private busyUntil = 0;
   private seq = 0;
 
   constructor(code: string, config: GameConfig, rng: Rng = secureRandom, now: () => number = Date.now) {
@@ -122,14 +125,35 @@ export class Game {
     return arr;
   }
 
-  private say(text: string, to?: string[]) {
+  /**
+   * Écrit une ligne du journal et, en cours de partie, l'annonce aussi au centre de l'écran.
+   * `announce` à faux quand une autre animation montre déjà l'action (attaque, révélation, KO, tour).
+   */
+  private say(text: string, to?: string[], announce = true) {
     this.log.push({ t: Date.now(), text, to });
     if (this.log.length > 300) this.log.shift();
+    if (announce && this.phase !== "lobby" && this.phase !== "over") this.emit({ kind: "say", text }, to);
+  }
+
+  /**
+   * Instant où les annonces déjà envoyées auront fini de s'afficher chez les joueurs : les bots attendent
+   * jusque-là avant de jouer, pour qu'on ait le temps de lire ce qu'il se passe.
+   */
+  screenBusyUntil(): number {
+    const now = this.now();
+    let until = Math.max(this.busyUntil, now);
+    for (const e of this.events) {
+      if (e.seq <= this.pacedSeq || e.to) continue;
+      until += paceOf(e);
+    }
+    this.pacedSeq = this.seq;
+    this.busyUntil = until;
+    return until;
   }
 
   private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[], except?: string[]) {
     this.events.push({ ...(ev as GameEvent), seq: ++this.seq, to, except });
-    if (this.events.length > 60) this.events.shift();
+    if (this.events.length > 150) this.events.shift();
   }
 
   private p(id: string): Player {
@@ -421,12 +445,12 @@ export class Game {
     this.current!.stats.turns++;
     this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
-    this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim());
-    if (this.settings.revealMode) this.say(this.t("logRevealMode"));
+    this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim(), undefined, false);
+    if (this.settings.revealMode) this.say(this.t("logRevealMode"), undefined, false);
     if (this.settings.turnSeconds) {
       const n = this.settings.turnSeconds;
       const time = n % 60 === 0 ? this.t("timerMinutes", { n: n / 60 }) : this.t("timerSeconds", { n });
-      this.say(this.t("logTimer", { time }));
+      this.say(this.t("logTimer", { time }), undefined, false);
     }
     for (const pl of this.players) {
       const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
@@ -435,9 +459,10 @@ export class Game {
           this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
           (obj ? " " + this.t("logYourObjective", { name: obj.name, text: obj.text }) : ""),
         [pl.id],
+        false,
       );
     }
-    this.say(this.t("logTurn", { name: this.label(this.current!) }));
+    this.say(this.t("logTurn", { name: this.label(this.current!) }), undefined, false);
   }
 
   // ------------------------------------------------------- temps par tour
@@ -823,7 +848,7 @@ export class Game {
     me.stats.attacks++;
     if (base === 0) {
       me.stats.misses++;
-      this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }));
+      this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }), undefined, false);
       this.emit({ kind: "attack", player: me.id, target: t.id, amount: 0, d6, d4 });
       this.doubleAttack = false;
       return this.endTurn();
@@ -833,7 +858,7 @@ export class Game {
     this.doubleAttack = false;
     dmg = Math.max(0, dmg - this.mods(t).defense);
     this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
-    this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }));
+    this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
     this.damage(t, dmg, me);
     const v = this.trait(t);
     if (!t.ko && dmg > 0 && v.type === "vengeful" && !me.ko && this.phase !== "over") {
@@ -847,7 +872,7 @@ export class Game {
     if (me.revealed) throw new GameError("Déjà révélé.");
     me.revealed = true;
     this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
-    this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }));
+    this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }), undefined, false);
     const trait = this.char(me)?.trait;
     if (this.settings.revealMode && trait && trait.effect.type !== "none")
       this.say(this.t("logTraitAwake", { name: this.label(me), trait: trait.name }));
@@ -916,7 +941,7 @@ export class Game {
     pl.ko = true;
     pl.revealed = true;
     this.emit({ kind: "ko", player: pl.id, camp: pl.camp! });
-    this.say(this.t("logKo", { name: this.label(pl), camp: this.config.camps[pl.camp!].name }));
+    this.say(this.t("logKo", { name: this.label(pl), camp: this.config.camps[pl.camp!].name }), undefined, false);
     if (by && by.id !== pl.id) by.stats.kos++;
     if (by && by.id !== pl.id && !by.ko) {
       if (this.current?.id === by.id) by.koOnOwnTurn = true;
@@ -1008,7 +1033,7 @@ export class Game {
     this.current!.stats.turns++;
     this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
-    this.say(this.t("logTurn", { name: this.label(this.current!) }));
+    this.say(this.t("logTurn", { name: this.label(this.current!) }), undefined, false);
   }
 
   // ------------------------------------------------------------------- vues

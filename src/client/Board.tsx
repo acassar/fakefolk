@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, PlayerStats, PlayerView } from "../shared/types";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
@@ -8,6 +8,7 @@ import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
+import { PACE, paceOf } from "../shared/pace";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -20,6 +21,14 @@ interface Props {
 
 interface Float { id: number; player: string; kind: "damage" | "heal"; amount: number }
 type DiceState = { d6: number; d4: number; rolling: boolean };
+/** Ce qui s'affiche au centre de l'écran, une action à la fois. */
+type Announce = { key: number; ms: number } & (
+  | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
+  | { kind: "say"; text: string }
+  | { kind: "turn"; player: string }
+);
+/** Au-delà de ce retard, on accélère pour rattraper la partie (reconnexion, onglet en arrière-plan…). */
+const MAX_BACKLOG_MS = 12000;
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -35,6 +44,9 @@ function useEffects(view: GameView) {
   const [drawn, setDrawn] = useState<{ key: number; deck: string; card: CardView | null } | null>(null);
   const [reveal, setReveal] = useState<{ key: number; player: string; camp: CampKind; ko: boolean } | null>(null);
   const [banner, setBanner] = useState<number | null>(null);
+  const [announce, setAnnounce] = useState<Announce | null>(null);
+  /** Instant où la dernière annonce prévue aura fini de s'afficher : les suivantes passent après. */
+  const busyUntil = useRef(0);
   /** Joueurs tout juste révélés : leur place sur le plateau brille un moment. */
   const [revealedFx, setRevealedFx] = useState<Record<string, number>>({});
   const timers = useRef<number[]>([]);
@@ -43,7 +55,7 @@ function useEffects(view: GameView) {
 
   useEffect(() => {
     const later = (fn: () => void, ms: number) =>
-      timers.current.push(window.setTimeout(fn, reduced() ? Math.min(ms, 300) : ms));
+      timers.current.push(window.setTimeout(fn, ms));
     const evs = view.events;
     if (last.current === null) {
       last.current = evs.at(-1)?.seq ?? 0;
@@ -54,15 +66,27 @@ function useEffects(view: GameView) {
     const fresh = evs.filter((e) => e.seq > last.current!);
     if (!fresh.length) return;
     last.current = fresh.at(-1)!.seq;
-    let delay = 0;
+    const now = Date.now();
+    const backlog = Math.max(0, busyUntil.current - now);
+    // En retard : on raccourcit chaque étape pour revenir au présent sans rien sauter.
+    const total = backlog + fresh.reduce((n, e) => n + paceOf(e, view.you), 0);
+    const speed = total > MAX_BACKLOG_MS ? MAX_BACKLOG_MS / total : 1;
+    let delay = backlog * speed;
+    const show = (a: Announce, at: number) => {
+      later(() => setAnnounce(a), at);
+      later(() => setAnnounce((x) => (x?.key === a.key ? null : x)), at + a.ms - 150);
+    };
+    /** Dégâts d'une attaque : ils tombent pendant l'annonce « A attaque B ». */
+    let hitAt: { target: string; at: number } | null = null;
     for (const e of fresh) {
       const at = delay;
+      const step = paceOf(e, view.you) * speed;
+      if (e.kind !== "damage") hitAt = null;
       switch (e.kind) {
         case "roll":
           setDice({ d6: e.d6, d4: e.d4, rolling: true });
           playSound("roll");
-          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), at + 950);
-          delay += 1000;
+          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), at + 950 * speed);
           break;
         case "move":
           later(() => {
@@ -77,18 +101,22 @@ function useEffects(view: GameView) {
             setDrawn({ key: e.seq, deck: e.deck, card: e.card });
             playSound("draw");
           }, at);
-          later(() => setDrawn((d) => (d?.key === e.seq ? null : d)), at + (e.card ? 2600 : 1500));
-          delay += 400;
+          later(() => setDrawn((d) => (d?.key === e.seq ? null : d)), at + step);
           break;
         case "attack":
-          later(() => {
-            setHit((h) => ({ ...h, [e.target]: e.seq }));
-            playSound("attack");
-          }, at);
+          show({ key: e.seq, ms: step, kind: "attack", player: e.player, target: e.target, amount: e.amount, d6: e.d6, d4: e.d4 }, at);
+          later(() => playSound("attack"), at);
+          hitAt = { target: e.target, at: at + PACE.attackHit * speed };
+          later(() => setHit((h) => ({ ...h, [e.target]: e.seq })), hitAt.at);
+          break;
+        case "say":
+          show({ key: e.seq, ms: step, kind: "say", text: e.text }, at);
           break;
         case "damage":
         case "heal": {
           const f: Float = { id: e.seq, player: e.player, kind: e.kind, amount: e.amount };
+          const at = hitAt && e.kind === "damage" && e.player === hitAt.target ? hitAt.at : delay;
+          hitAt = null;
           later(() => {
             setFloats((fs) => [...fs, f]);
             playSound(e.kind);
@@ -113,7 +141,6 @@ function useEffects(view: GameView) {
             setRevealedFx((m) => ({ ...m, [e.player]: e.seq }));
           }, at + 200 + ms);
           later(() => setRevealedFx((m) => (m[e.player] === e.seq ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== e.player)) : m)), at + 200 + ms + 3000);
-          delay += 400;
           break;
         }
         case "win":
@@ -124,15 +151,17 @@ function useEffects(view: GameView) {
             later(() => {
               setBanner(e.seq);
               playSound("turn");
-            }, at + 300);
-            later(() => setBanner((b) => (b === e.seq ? null : b)), at + 1900);
-          }
+            }, at);
+            later(() => setBanner((b) => (b === e.seq ? null : b)), at + step);
+          } else show({ key: e.seq, ms: step, kind: "turn", player: e.player }, at);
           break;
       }
+      delay += step;
     }
+    busyUntil.current = now + delay;
   }, [view.events, view.you, view.lastRoll]);
 
-  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, revealedFx, closeReveal: () => setReveal(null) };
+  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -266,7 +295,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 <div
                   key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
                   className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""} ${fx.revealedFx[id] ? "player--revealed" : ""}`}
-                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as React.CSSProperties) : undefined}
+                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as CSSProperties) : undefined}
                   title={c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
                   role="button"
                   tabIndex={0}
@@ -344,6 +373,9 @@ export function Board({ view, onError, onLeave }: Props) {
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
       {fx.reveal && (
         <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={fx.closeReveal} />
+      )}
+      {fx.announce && !fx.reveal && !dealing && (
+        <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label} />
       )}
       {fx.banner && (
         <div className="overlay overlay--soft">
@@ -459,6 +491,46 @@ function CardFace({ deck, deckName, card, style }: { deck: string; deckName: str
         <h4>{card.name}</h4>
         <p>{card.text}</p>
       </div>
+    </div>
+  );
+}
+
+/** L'action en cours, en grand au milieu de l'écran : « A attaque B », puis les dégâts. */
+function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (p?: PlayerView) => string }) {
+  const { t, pawnColor } = useTheme();
+  const p = (id: string) => view.players.find((x) => x.id === id);
+  const who = (id: string) => {
+    const pl = p(id);
+    const seat = view.players.findIndex((x) => x.id === id);
+    return (
+      <span className="announce-who">
+        <Avatar c={view.config.characters.find((c) => c.id === pl?.characterId)} color={pawnColor(seat)} size={64} fallback={pl?.name} />
+        <b>{label(pl)}</b>
+      </span>
+    );
+  };
+  const style = { "--announce-ms": `${a.ms}ms` } as CSSProperties;
+  return (
+    <div className="overlay overlay--soft" aria-live="polite">
+      {a.kind === "say" && <div className="announce announce--text" style={style}>{a.text}</div>}
+      {a.kind === "turn" && <div className="announce announce--text" style={style}>{t("turnOf", { name: label(p(a.player)) })}</div>}
+      {a.kind === "attack" && (
+        <div className="announce announce--attack" style={style} role="status">
+          <div className="announce-duel">
+            {who(a.player)}
+            <span className="announce-verb">{t("announceAttacks")}</span>
+            {who(a.target)}
+          </div>
+          <div className="announce-result">
+            <span className="announce-dice">{a.d6} · {a.d4}</span>
+            {a.amount > 0 ? (
+              <span className="announce-dmg">−{a.amount} {t("damageUnit")}</span>
+            ) : (
+              <span className="announce-miss">{a.d6 === a.d4 ? t("announceMiss") : t("announceNoDamage")}</span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
