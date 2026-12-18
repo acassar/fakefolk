@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
-import type { CampKind, GameConfig, ThemeColors, ThemeMode } from "../shared/types";
+import type { CampKind, GameConfig, PawnConfig, ThemeColors, ThemeMode } from "../shared/types";
+import { pawnsOf } from "../shared/pawns";
 import { makeT } from "../shared/texts";
 import { setThemeSounds } from "./sound";
 
@@ -27,7 +28,7 @@ const DEFAULT_COLORS: ThemeColors = {
 };
 const DEFAULT_CAMPS: Record<CampKind, string> = { hero: "#f2b134", villain: "#4a9be0", neutral: "#8fbf5a" };
 const DEFAULT_DECKS = ["#e0a43c", "#e5533d", "#cc6b8f", "#93a4bb", "#6cc0c9", "#b48ee0"];
-const DEFAULT_PAWNS = ["#ff8a70", "#4fd1b5", "#efe36b", "#b3a5f5", "#f5a3cf", "#d9b98c", "#f3ede3", "#7f8a99", "#7ed957", "#c084fc"];
+const DEFAULT_PAWN_COLORS = ["#ff8a70", "#4fd1b5", "#efe36b", "#b3a5f5", "#f5a3cf", "#d9b98c", "#f3ede3", "#7f8a99", "#7ed957", "#c084fc"];
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 const safeUrl = (u?: string) => (u && /^(https:|data:image\/)/.test(u) ? u : undefined);
@@ -39,7 +40,10 @@ export interface Theme {
   setMode: (id: string) => void;
   campColor: (k: CampKind) => string;
   deckColor: (deckId: string) => string;
-  pawnColor: (seat: number) => string;
+  /** Pions proposés, avec leur couleur dans le mode actuel. */
+  pawns: (PawnConfig & { color: string })[];
+  /** Le pion d'un joueur (le premier si l'id est inconnu). */
+  pawn: (pawnId: string) => PawnConfig & { color: string };
   icon: (kind: "camps" | "decks" | "actions", id: string) => string | undefined;
   logo?: string;
 }
@@ -67,7 +71,7 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
     root.setProperty("--bg-image", bg ? `url("${bg.replace(/"/g, "%22")}")` : "none");
     for (const k of ["hero", "villain", "neutral"] as CampKind[])
       root.setProperty(`--camp-${k}`, mode.camps?.[k] ?? DEFAULT_CAMPS[k]);
-    for (let i = 0; i < 10; i++) root.setProperty(`--pawn-${i + 1}`, mode.pawns?.[i] ?? DEFAULT_PAWNS[i]);
+    for (let i = 0; i < 10; i++) root.setProperty(`--pawn-${i + 1}`, mode.pawns?.[i] ?? DEFAULT_PAWN_COLORS[i]);
   }, [mode, th]);
 
   useEffect(() => setThemeSounds(th?.sounds), [th?.sounds]);
@@ -85,6 +89,10 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
 
   const value = useMemo<Theme>(() => {
     const deckIds = config?.decks.map((d) => d.id) ?? [];
+    const pawns = pawnsOf(config ?? {}).map((x, i) => ({
+      ...x,
+      color: mode.pawns?.[i] ?? DEFAULT_PAWN_COLORS[i % DEFAULT_PAWN_COLORS.length],
+    }));
     return {
       t: makeT(th?.texts),
       mode,
@@ -95,7 +103,8 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
       },
       campColor: (k) => mode.camps?.[k] ?? DEFAULT_CAMPS[k],
       deckColor: (id) => mode.decks?.[id] ?? DEFAULT_DECKS[Math.max(0, deckIds.indexOf(id)) % DEFAULT_DECKS.length],
-      pawnColor: (seat) => mode.pawns?.[seat] ?? DEFAULT_PAWNS[seat % DEFAULT_PAWNS.length],
+      pawns,
+      pawn: (id) => pawns.find((x) => x.id === id) ?? pawns[0],
       icon: (kind, id) => (th?.icons?.[kind] as Record<string, string> | undefined)?.[id] ?? DEFAULT_ICONS[kind]?.[id],
       logo: th?.logo,
     };
@@ -139,3 +148,24 @@ export function Icon({ src, size = 20, style }: { src?: string; size?: number; s
 }
 
 export { safeUrl };
+
+/** Un pion du plateau : silhouette choisie dans le salon, sur sa couleur. */
+export function Pawn({ id, size = 26, className = "", label, children }: {
+  id: string; size?: number; className?: string; label?: string; children?: React.ReactNode;
+}) {
+  const { pawn } = useTheme();
+  const p = pawn(id);
+  return (
+    <span
+      className={`pawn ${className}`}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      title={label}
+      style={{ background: p.color, width: size, height: size }}
+    >
+      <Icon src={p.icon} size={Math.round(size * 0.62)} />
+      {children}
+    </span>
+  );
+}

@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { GameView, PlayerView } from "../shared/types";
 import { DEAL_MS, DEAL_STEPS } from "../shared/config";
 import { Avatar } from "./Lobby";
-import { Icon, useTheme } from "./theme";
+import { Icon, Pawn, useTheme } from "./theme";
 import { playSound } from "./sound";
 
 type Stage = "shuffle" | "deal" | "reveal";
@@ -31,7 +31,7 @@ function seatPositions(view: GameView) {
  * `remainingMs` permet de reprendre au bon endroit après un rechargement de page.
  */
 export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView; me: PlayerView | null; remainingMs: number; onDone: () => void }) {
-  const { t, pawnColor, campColor, icon } = useTheme();
+  const { t, pawn, campColor, icon } = useTheme();
   const [start] = useState(() => performance.now() - (DEAL_MS - remainingMs));
   const [elapsed, setElapsed] = useState(DEAL_MS - remainingMs);
   const [seats, setSeats] = useState(() => seatPositions(view));
@@ -81,9 +81,9 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
       <div className="deal-title">{stage === "shuffle" ? t("dealShuffle") : stage === "deal" ? t("dealDeal") : me ? t("dealYourCard") : t("dealOthersLook")}</div>
 
       <div className="deal-table">
-        {view.players.map((p, i) => (
+        {view.players.map((p) => (
           <div key={p.id} className="deal-seat" style={{ transform: `translate(${seats[p.id].x}px, ${seats[p.id].y + 78}px)` }}>
-            <span className="pawn" style={{ background: pawnColor(i) }}>{p.name[0]?.toUpperCase()}</span>
+            <Pawn id={p.pawnId} />
             <span className="small">{p.bot && "🤖 "}{p.name}</span>
           </div>
         ))}
@@ -118,7 +118,7 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
                 </div>
                 <div className="card-body">
                   <div className="row" style={{ flexWrap: "nowrap", gap: 10 }}>
-                    <Avatar c={myChar} color={pawnColor(Math.max(0, view.players.indexOf(me)))} size={52} />
+                    <Avatar c={myChar} color={pawn(me.pawnId).color} size={52} />
                     <div className="col" style={{ gap: 0 }}>
                       <h4>{myChar.name}</h4>
                       <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{myChar.hp} {t("hp")}</span>

@@ -112,6 +112,13 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .room-dice { font: 900 18px/1 var(--font-title); background: var(--primary); color: var(--on-primary); border-radius: var(--radius-s); padding: 4px 7px; }
 .room h5 { font-size: 17px; line-height: 20px; color: var(--text); }
 .room p { margin: 0; font-size: 12.5px; line-height: 17px; color: var(--text-muted); }
+.pawn .icon { color: var(--on-color); }
+.pawn-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.pawn-choice { width: 40px; height: 40px; border-radius: 999px; border: 2px solid var(--on-color); display: grid; place-items: center;
+  color: var(--on-color); cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.4); transition: transform .15s, box-shadow .15s, opacity .15s; padding: 0; }
+.pawn-choice:hover:not(:disabled) { transform: translateY(-2px); }
+.pawn-choice:disabled { opacity: .28; cursor: not-allowed; filter: grayscale(.6); }
+.pawn-choice--mine { box-shadow: 0 0 0 3px var(--accent), 0 3px 0 rgba(0,0,0,.4); transform: scale(1.12); animation: arrive .45s cubic-bezier(.3,1.6,.5,1); }
 .room-pawns { display: flex; gap: 5px; margin-top: auto; flex-wrap: wrap; }
 
 /* Piste de PV */

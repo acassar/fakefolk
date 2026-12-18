@@ -3,7 +3,7 @@ import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, Player
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
-import { Icon, useTheme } from "./theme";
+import { Icon, Pawn, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
@@ -136,17 +136,16 @@ function useEffects(view: GameView) {
 }
 
 export function Board({ view, onError, onLeave }: Props) {
-  const { t, pawnColor, campColor, deckColor, icon } = useTheme();
+  const { t, pawn: pawnOf, campColor, deckColor, icon } = useTheme();
   const cfg = view.config;
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
+    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
   };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
-  const seat = (id: string) => view.players.findIndex((p) => p.id === id);
   const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
@@ -166,17 +165,14 @@ export function Board({ view, onError, onLeave }: Props) {
   const maxHp = Math.max(...view.players.map((p) => p.maxHp ?? 0), 1);
 
   const pawn = (p: PlayerView) => (
-    <span
+    <Pawn
       key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
-      title={`${label(p)} (${p.name})`}
-      role="img"
-      aria-label={`${label(p)} (${p.name})`}
-      className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""}`}
-      style={{ background: pawnColor(seat(p.id)) }}
+      id={p.pawnId}
+      label={charOf(p) ? `${label(p)} (${p.name})` : p.name}
+      className={`${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""}`}
     >
-      {label(p).replace(/^(le|la|les|l')\s*/i, "")[0]?.toUpperCase()}
       {fx.hit[p.id] && <span className="impact" />}
-    </span>
+    </Pawn>
   );
 
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
@@ -246,7 +242,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 <b>{hp === 0 ? t("ko") : hp}</b>
                 {/* Les personnages cachés (mode révélation) n'y sont pas : leurs PV les trahiraient. */}
                 {view.players.filter((p) => p.hp === hp).map((p) => (
-                  <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${hp} ${t("hp")}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
+                  <Pawn key={p.id} id={p.pawnId} size={16} label={`${label(p)} : ${hp} ${t("hp")}`} />
                 ))}
               </div>
             ))}
@@ -272,10 +268,10 @@ export function Board({ view, onError, onLeave }: Props) {
                   {fx.floats.filter((f) => f.player === id).map((f) => (
                     <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
                   ))}
-                  <Avatar c={c} color={pawnColor(seat(id))} size={38} fallback={c ? undefined : "?"} />
+                  {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={38} /> : <Pawn id={p.pawnId} size={38} />}
                   <div className="player-info">
                     <span className="name">
-                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {c && <Pawn id={p.pawnId} size={16} />} {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
                     {p.hp !== null && p.maxHp !== null ? (
                       <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
