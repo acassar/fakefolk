@@ -5,6 +5,7 @@ import type {
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 import { MAX_BACKLOG_MS, paceOf } from "../shared/pace";
+import { pawnsOf } from "../shared/pawns";
 import { randomBytes } from "node:crypto";
 
 export type Rng = () => number;
@@ -23,6 +24,8 @@ interface Player {
   id: string;
   name: string;
   characterId: string | null;
+  /** Pion choisi dans le salon (un par joueur, unique). */
+  pawnId: string;
   connected: boolean;
   /** Joueur tenu par l'ordinateur (toujours « connecté », jamais hôte). */
   bot: boolean;
@@ -236,7 +239,7 @@ export class Game {
     if (this.players.length >= MAX_PLAYERS) throw new GameError("Le salon est plein.");
     name = name.trim().slice(0, 20) || "Anonyme";
     this.players.push({
-      id, name, characterId: null, connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
+      id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
       hasPlayed: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
       stats: emptyStats(),
@@ -353,6 +356,9 @@ export class Game {
     this.join(id, name);
     const pl = this.p(id);
     pl.bot = true;
+    // Les bots prennent les derniers pions : les premiers restent aux humains qui arrivent.
+    const pawns = this.freePawns();
+    if (pawns.length) pl.pawnId = pawns[pawns.length - 1];
     if (!this.settings.revealMode) pl.characterId = free[Math.floor(this.rng() * free.length)];
     return id;
   }
@@ -362,6 +368,21 @@ export class Game {
     if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
     if (!this.players.find((x) => x.id === botId)?.bot) throw new GameError("Ce joueur n'est pas un bot.");
     this.players = this.players.filter((x) => x.id !== botId);
+  }
+
+  /** Pions encore libres, dans l'ordre de la liste. */
+  freePawns() {
+    return pawnsOf(this.config).map((x) => x.id).filter((id) => !this.players.some((x) => x.pawnId === id));
+  }
+
+  /** Dans le salon, un joueur prend un pion libre (le sien reste libre pour les autres). */
+  choosePawn(id: string, pawnId: string) {
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    const pl = this.p(id);
+    if (pl.pawnId === pawnId) return;
+    if (!pawnsOf(this.config).some((x) => x.id === pawnId)) throw new GameError("Pion inconnu.");
+    if (!this.freePawns().includes(pawnId)) throw new GameError("Ce pion est déjà pris.");
+    pl.pawnId = pawnId;
   }
 
   private freeCharacters() {
@@ -1053,7 +1074,7 @@ export class Game {
     // Personnage caché : ni son nom ni ses PV (qui le trahiraient), seulement les dégâts encaissés.
     const hidden = (pl: Player) => pl.id !== forId && this.hiddenCharacter(pl);
     const players: PlayerView[] = this.players.map((pl) => ({
-      id: pl.id, name: pl.name, characterId: hidden(pl) ? null : pl.characterId, connected: pl.connected, bot: pl.bot,
+      id: pl.id, name: pl.name, characterId: hidden(pl) ? null : pl.characterId, pawnId: pl.pawnId, connected: pl.connected, bot: pl.bot,
       isHost: pl.id === this.hostId, hp: hidden(pl) ? null : pl.hp, maxHp: hidden(pl) ? null : pl.maxHp,
       damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko,
       revealed: pl.revealed,

@@ -3,10 +3,11 @@ import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, Player
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
-import { Icon, useTheme } from "./theme";
+import { Icon, Pawn, useTheme } from "./theme";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
+import { DeckPiles } from "./DeckPiles";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 
@@ -175,17 +176,16 @@ function useEffects(view: GameView) {
 }
 
 export function Board({ view, onError, onLeave }: Props) {
-  const { t, pawnColor, campColor, deckColor, icon } = useTheme();
+  const { t, pawn: pawnOf, campColor, deckColor, icon } = useTheme();
   const cfg = view.config;
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
+    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
   };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
-  const seat = (id: string) => view.players.findIndex((p) => p.id === id);
   const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
@@ -206,19 +206,42 @@ export function Board({ view, onError, onLeave }: Props) {
   // personnage (ses PV max restent secrets), et la dernière case est le KO.
   const trackTop = Math.max(...cfg.characters.map((c) => c.hp - 1), ...view.players.map((p) => p.damage), 1);
 
-  const pawn = (p: PlayerView) => (
-    <span
-      key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
-      title={`${label(p)} (${p.name})`}
-      role="img"
-      aria-label={`${label(p)} (${p.name})`}
-      className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""}`}
-      style={{ background: pawnColor(seat(p.id)) }}
-    >
-      {label(p).replace(/^(le|la|les|l')\s*/i, "")[0]?.toUpperCase()}
-      {fx.hit[p.id] && <span className="impact" />}
-    </span>
-  );
+  // Ciblage en cours lancé depuis le panneau (espionnage, vol d'objet). Remis à zéro à chaque étape.
+  // Le mode est rattaché à l'étape où il a été choisi : il disparaît dès qu'elle change, sans attendre un effet.
+  const stepKey = `${view.current}-${view.phase}`;
+  const [pickState, setPickState] = useState<{ step: string; mode: PickMode }>({ step: "", mode: null });
+  const canSteal = !!(me.revealed && !me.campPowerUsed && me.camp && cfg.camps[me.camp].power.effect === "stealItem");
+  const pickMode: PickMode =
+    pickState.step !== stepKey || view.phase === "cardTarget" || (pickState.mode === "steal" && !canSteal) ? null : pickState.mode;
+  const setPickMode = (mode: PickMode) => setPickState({ step: stepKey, mode });
+  const pick = myTurn ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
+  const pickable = (p: PlayerView) => !!pick && pick.ids.includes(p.id);
+  // Étape « Tu as fait 7 » : les pièces du plateau se cliquent directement.
+  const roomPickable = (rid: string) => myTurn && view.phase === "chooseRoom" && rid !== me.room;
+  const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
+
+  const pawn = (p: PlayerView) => {
+    const target = pickable(p);
+    const name = charOf(p) ? `${label(p)} (${p.name})` : p.name;
+    const look = pawnOf(p.pawnId);
+    // Toujours un bouton (désactivé hors ciblage) : changer de balise remonterait le pion et rejouerait ses animations.
+    return (
+      <button
+        type="button"
+        disabled={!target}
+        key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
+        title={target ? pick!.verb(p) : name}
+        aria-label={target ? pick!.verb(p) : name}
+        className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""} ${target ? `pawn--target ${pick!.danger ? "pawn--danger" : ""}` : ""}`}
+        style={{ background: look.color }}
+        onClick={target ? (e) => (e.stopPropagation(), pick!.run(p)) : undefined}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <Icon src={look.icon} size={16} />
+        {fx.hit[p.id] && <span className="impact" />}
+      </button>
+    );
+  };
 
   const [openPlayer, setOpenPlayer] = useState<string | null>(null);
   // Mode révélation : animation de distribution au lancement (reprise au bon endroit après un rechargement).
@@ -259,8 +282,21 @@ export function Board({ view, onError, onLeave }: Props) {
                   {wing.map((rid) => {
                     const r = roomOf(rid)!;
                     const deck = r.effect.type === "draw" ? r.effect.deck : null;
+                    const clickable = roomPickable(rid);
                     return (
-                      <div key={rid} className={`room ${me.room === rid ? "room--here" : ""} ${fx.flashRoom === rid ? "room--flash" : ""}`}>
+                      <div
+                        key={rid}
+                        className={`room ${me.room === rid ? "room--here" : ""} ${fx.flashRoom === rid ? "room--flash" : ""} ${clickable ? "room--pick" : ""}`}
+                        {...(clickable && {
+                          role: "button",
+                          tabIndex: 0,
+                          "aria-label": t("goTo", { room: r.name }),
+                          title: t("goTo", { room: r.name }),
+                          onClick: () => chooseRoom(rid),
+                          onKeyDown: (e: React.KeyboardEvent) =>
+                            e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), chooseRoom(rid)),
+                        })}
+                      >
                         <div className="room-top">
                           <span className="room-dice">{r.dice.join("–")}</span>
                           {deck && (
@@ -279,6 +315,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 </div>
               ))}
             </div>
+            <DeckPiles config={cfg} counts={view.deckCounts} drawn={fx.drawn} />
           </div>
 
           <div className="track" style={{ gridTemplateColumns: `repeat(${trackTop + 2}, 1fr)` }} aria-label={t("damageTrack")}>
@@ -289,7 +326,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 <div key={d} className={`track-cell ${ko ? "track-cell--ko" : ""}`}>
                   <b>{ko ? t("ko") : d}</b>
                   {here.map((p) => (
-                    <span key={p.id} className="pawn" role="img" aria-label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} title={label(p)} style={{ background: pawnColor(seat(p.id)) }} />
+                    <Pawn key={p.id} id={p.pawnId} size={16} label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} />
                   ))}
                 </div>
               );
@@ -301,25 +338,29 @@ export function Board({ view, onError, onLeave }: Props) {
               const p = view.players.find((x) => x.id === id)!;
               const c = charOf(p);
               const showCamp = p.camp && (p.id !== me.id || p.revealed);
+              const target = pickable(p);
+              // Cible possible : un clic sur la puce agit ; sinon il déplie la fiche.
+              const onPlayer = () => (target ? pick!.run(p) : setOpenPlayer(openPlayer === id ? null : id));
               return (
                 <div
                   key={`${id}-${fx.hit[id] ?? 0}-${fx.healed[id] ?? 0}`}
-                  className={`player ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""} ${fx.revealedFx[id] ? "player--revealed" : ""}`}
-                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as CSSProperties) : undefined}
-                  title={c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
+                  className={`player ${target ? `player--target ${pick!.danger ? "player--danger" : ""}` : ""} ${p.ko ? "player--ko" : ""} ${id === view.current ? "player--turn" : ""} ${fx.hit[id] ? "player--hit" : ""} ${fx.healed[id] ? "player--healed" : ""} ${fx.revealedFx[id] ? "player--revealed" : ""}`}
+                  style={p.camp && fx.revealedFx[id] ? ({ "--camp": campColor(p.camp) } as React.CSSProperties) : undefined}
+                  title={target ? pick!.verb(p) : c ? `${c.trait.name} : ${c.trait.text}${traitAwake(view, p) ? "" : ` (${t("traitAsleep")})`}` : ""}
                   role="button"
                   tabIndex={0}
-                  aria-expanded={openPlayer === id}
-                  onClick={() => setOpenPlayer(openPlayer === id ? null : id)}
-                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setOpenPlayer(openPlayer === id ? null : id))}
+                  aria-label={target ? pick!.verb(p) : undefined}
+                  aria-expanded={target ? undefined : openPlayer === id}
+                  onClick={onPlayer}
+                  onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onPlayer())}
                 >
                   {fx.floats.filter((f) => f.player === id).map((f) => (
                     <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>
                   ))}
-                  <Avatar c={c} color={pawnColor(seat(id))} size={38} fallback={c ? undefined : "?"} />
+                  {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={38} /> : <Pawn id={p.pawnId} size={38} />}
                   <div className="player-info">
                     <span className="name">
-                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+                      {c ? label(p) : t("hiddenCharacter")} <span className="muted small">· {c && <Pawn id={p.pawnId} size={16} />} {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
                     {p.hp !== null && p.maxHp !== null ? (
                       <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
@@ -368,7 +409,7 @@ export function Board({ view, onError, onLeave }: Props) {
           )}
           <section className={`panel actions ${myTurn ? "actions--mine" : ""}`} key={`${view.current}-${view.phase}`}>
             {myTurn ? (
-              <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} />
+              <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
             ) : (
               <>
                 <span className="label">{view.phase === "over" ? view.winText : t("turnOf", { name: label(current) })}</span>
@@ -507,14 +548,14 @@ function CardFace({ deck, deckName, card, style }: { deck: string; deckName: str
 
 /** L'action en cours, en grand au milieu de l'écran : « A attaque B », puis les dégâts. */
 function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (p?: PlayerView) => string }) {
-  const { t, pawnColor } = useTheme();
+  const { t, pawn: pawnOf } = useTheme();
   const p = (id: string) => view.players.find((x) => x.id === id);
   const who = (id: string) => {
     const pl = p(id);
-    const seat = view.players.findIndex((x) => x.id === id);
+    const c = view.config.characters.find((x) => x.id === pl?.characterId);
     return (
       <span className="announce-who">
-        <Avatar c={view.config.characters.find((c) => c.id === pl?.characterId)} color={pawnColor(seat)} size={64} fallback={pl?.name} />
+        {c || !pl ? <Avatar c={c} color={pl ? pawnOf(pl.pawnId).color : "var(--accent)"} size={64} fallback={pl?.name} /> : <Pawn id={pl.pawnId} size={64} />}
         <b>{label(pl)}</b>
       </span>
     );
@@ -570,17 +611,61 @@ interface ActionProps {
   label: (p?: PlayerView) => string;
   act: (a: Action) => void;
   dice: DiceState | null;
+  pickMode: PickMode;
+  setPickMode: (m: PickMode) => void;
+  /** Le plateau propose aussi des cibles cliquables. */
+  boardPick: boolean;
 }
 
-function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionProps) {
+type PickMode = "spy" | "steal" | null;
+interface Pick { ids: string[]; verb: (p: PlayerView) => string; run: (p: PlayerView) => void; danger: boolean }
+
+/**
+ * Qui peut être ciblé en cliquant sur le plateau ou les puces, et ce que fait le clic.
+ * Mêmes listes que les boutons du panneau : le serveur reste seul juge.
+ */
+function playerPick(
+  view: GameView,
+  me: PlayerView,
+  others: PlayerView[],
+  attackable: PlayerView[],
+  mode: PickMode,
+  label: (p?: PlayerView) => string,
+  t: ReturnType<typeof useTheme>["t"],
+  act: (a: Action) => void,
+  done: () => void,
+): Pick | null {
+  const mk = (list: PlayerView[], verb: Pick["verb"], run: Pick["run"], danger = false): Pick | null =>
+    list.length ? { ids: list.map((p) => p.id), verb, run, danger } : null;
+  if (mode === "spy") return mk(others, (p) => t("spyOn", { name: label(p) }), (p) => (done(), act({ type: "spy", target: p.id })));
+  if (mode === "steal")
+    return mk(others.filter((p) => p.items.length), (p) => t("steal", { name: label(p) }), (p) => (done(), act({ type: "campPower", target: p.id })));
+  const room = view.config.rooms.find((r) => r.id === me.room);
+  switch (view.phase) {
+    case "cardTarget": {
+      const pc = view.pendingCard;
+      return pc ? mk(view.players.filter((p) => pc.targets.includes(p.id)), (p) => label(p), (p) => act({ type: "cardTarget", target: p.id })) : null;
+    }
+    case "room": {
+      const eff = room?.effect;
+      if (eff?.type !== "hurtOrHeal") return null;
+      return mk(others, (p) => t("hurtTarget", { amount: eff.damage, name: label(p) }), (p) => act({ type: "useRoom", mode: "hurt", target: p.id }), true);
+    }
+    case "attack":
+      return mk(attackable, (p) => t("attack", { name: label(p) }), (p) => act({ type: "attack", target: p.id }), true);
+  }
+  return null;
+}
+
+function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode, setPickMode, boardPick }: ActionProps) {
   const { t, icon, deckColor } = useTheme();
   const cfg = view.config;
   const room = cfg.rooms.find((r) => r.id === me.room);
   // Un trait endormi (mode révélation) n'offre aucun bouton.
   const trait = traitAwake(view, me) ? cfg.characters.find((c) => c.id === me.characterId)?.trait : undefined;
   const power = me.camp ? cfg.camps[me.camp].power : null;
-  const [powerTarget, setPowerTarget] = useState(false);
-  const [spyTarget, setSpyTarget] = useState(false);
+  const powerTarget = pickMode === "steal";
+  const spyTarget = pickMode === "spy";
 
   const targets = (list: PlayerView[], f: (p: PlayerView) => void, text: (p: PlayerView) => string, cls = "") =>
     list.length ? (
@@ -680,12 +765,14 @@ function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionP
       break;
   }
 
-  const canPower = me.revealed && !me.campPowerUsed && power;
+  // Le serveur refuse pouvoir et espionnage pendant le ciblage d'une carte.
+  const canPower = me.revealed && !me.campPowerUsed && view.phase !== "cardTarget" && power;
   return (
     <>
       <span className="label">{step}</span>
       {dice && view.phase !== "move" && <Dice dice={dice} />}
       {main}
+      {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
       <div className="row" style={{ borderTop: "2px solid var(--border)", paddingTop: 12, gap: 8 }}>
         {!me.revealed && (
           <button className="btn btn--reveal btn--small" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>
@@ -693,17 +780,17 @@ function ActionPanel({ view, me, others, attackable, label, act, dice }: ActionP
           </button>
         )}
         {canPower && (
-          <button className="btn btn--small" onClick={() => (power.effect === "stealItem" ? setPowerTarget(!powerTarget) : act({ type: "campPower" }))}>
+          <button className="btn btn--small" onClick={() => (power.effect === "stealItem" ? setPickMode(powerTarget ? null : "steal") : act({ type: "campPower" }))}>
             {t("usePower", { name: power.name })}
           </button>
         )}
-        {trait?.effect.type === "spy" && !view.spyUsed && (
-          <button className="btn btn--small" onClick={() => setSpyTarget(!spyTarget)}>{trait.name}</button>
+        {trait?.effect.type === "spy" && !view.spyUsed && view.phase !== "cardTarget" && (
+          <button className="btn btn--small" onClick={() => setPickMode(spyTarget ? null : "spy")}>{trait.name}</button>
         )}
       </div>
       {powerTarget && canPower &&
-        targets(others.filter((p) => p.items.length), (p) => { setPowerTarget(false); act({ type: "campPower", target: p.id }); }, (p) => t("steal", { name: label(p) }))}
-      {spyTarget && targets(others, (p) => { setSpyTarget(false); act({ type: "spy", target: p.id }); }, (p) => t("spyOn", { name: label(p) }))}
+        targets(others.filter((p) => p.items.length), (p) => { setPickMode(null); act({ type: "campPower", target: p.id }); }, (p) => t("steal", { name: label(p) }))}
+      {spyTarget && targets(others, (p) => { setPickMode(null); act({ type: "spy", target: p.id }); }, (p) => t("spyOn", { name: label(p) }))}
     </>
   );
 }

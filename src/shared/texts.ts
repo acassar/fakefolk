@@ -27,12 +27,20 @@ export const DEFAULT_TEXTS = {
   startGame: "Lancer la partie",
   waitingHost: "En attente du lancement par l'hôte.",
   addBot: "+ Ajouter un bot",
+  yourPawn: "Ton pion",
+  pawnTakenBy: "{pawn} : pris par {name}",
   removeBot: "Retirer",
   botTag: "bot",
   botName: "Bot {n}",
   botsHelp: "Pas assez d'amis ? Complète la table avec des bots, ou joue seul contre eux.",
   needPlayersReveal: "Il faut au moins {min} joueurs",
   tooManyPlayers: "Trop de joueurs pour {count} personnages",
+
+  // Pioches sur le plateau
+  decksTitle: "Pioches",
+  deckCount: "Reste : {n}",
+  deckDrawnIn: "Se pioche : {rooms}.",
+  deckLeft: "Encore {n} carte(s) sur {total}. Vide, elle est remélangée avec sa défausse.",
 
   // Mode révélation
   revealModeDeck: "Le paquet",
@@ -71,6 +79,8 @@ export const DEFAULT_TEXTS = {
   stepAttack: "Ton tour · étape 3 sur 3",
   roll: "Lancer les dés",
   chooseRoom: "Tu as fait 7 : choisis où aller.",
+  goTo: "Aller : {room}",
+  boardPickHint: "Astuce : tu peux aussi cliquer directement sur le plateau ou sur les joueurs.",
   useRoom: "Utiliser la pièce",
   doNothing: "Ne rien faire",
   hurtTarget: "{amount} dégâts à {name}",

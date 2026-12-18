@@ -82,6 +82,8 @@ export interface CardConfig {
 export interface DeckConfig {
   id: string;
   name: string;
+  /** Ce que représente la pioche, affiché au survol sur le plateau. */
+  description?: string;
   cards: CardConfig[];
 }
 
@@ -147,12 +149,20 @@ export interface ThemeMode {
   camps?: Partial<Record<CampKind, string>>;
   /** Couleur par id de pioche. */
   decks?: Record<string, string>;
-  /** Une couleur de pion par place autour de la table (10 max). */
+  /** Couleurs des pions, dans l'ordre de la liste des pions (10 max). */
   pawns?: string[];
 }
 
 export type SoundKey =
   | "roll" | "move" | "draw" | "attack" | "damage" | "heal" | "reveal" | "ko" | "turn" | "win" | "click";
+
+/** Pion qu'un joueur choisit dans le salon pour se repérer sur le plateau. */
+export interface PawnConfig {
+  id: string;
+  name: string;
+  /** Silhouette : SVG en ligne (affiché à la couleur du texte sur la couleur du pion) ou image https/data. */
+  icon: ImageRef;
+}
 
 export interface ThemeConfig {
   fonts?: {
@@ -165,6 +175,8 @@ export interface ThemeConfig {
   modes?: ThemeMode[];
   radius?: { s?: string; m?: string; l?: string };
   logo?: ImageRef;
+  /** Pions à choisir dans le salon (au moins 10). Sans cette liste, le jeu fournit les siens. */
+  pawns?: PawnConfig[];
   backgroundImage?: string;
   icons?: {
     camps?: Partial<Record<CampKind, ImageRef>>;
@@ -222,6 +234,8 @@ export interface PlayerView {
   name: string;
   /** null tant que le personnage est caché (mode révélation). */
   characterId: string | null;
+  /** Pion choisi dans le salon (toujours visible). */
+  pawnId: string;
   connected: boolean;
   bot: boolean;
   isHost: boolean;

@@ -2,7 +2,7 @@ import type { CharacterConfig, GameView } from "../shared/types";
 import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { send } from "./socket";
 import { useState } from "react";
-import { safeUrl, useTheme } from "./theme";
+import { Icon, Pawn, safeUrl, useTheme } from "./theme";
 import { isMuted, playSound, setMuted } from "./sound";
 
 export function Avatar({ c, color, size = 40, fallback }: { c?: CharacterConfig; color: string; size?: number; fallback?: string }) {
@@ -38,7 +38,7 @@ export function ThemeSwitch() {
 }
 
 export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e: string) => void; onLeave: () => void }) {
-  const { t, pawnColor } = useTheme();
+  const { t, pawn, pawns } = useTheme();
   const me = view.players.find((p) => p.id === view.you);
   // Les personnages sont tirés au hasard au lancement : il en faut juste un par joueur.
   const tooMany = view.players.length > view.config.characters.length;
@@ -55,6 +55,11 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
   const removeBot = async (id: string) => {
     const r = await send("removeBot", id);
     if (!r.ok) onError(r.error);
+  };
+  const choosePawn = async (pawnId: string) => {
+    const r = await send("choosePawn", pawnId);
+    if (r.ok) playSound("click");
+    else onError(r.error);
   };
   const start = async () => {
     const r = await send("start");
@@ -76,11 +81,11 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
           <div className="big-code">{view.code}</div>
           <span className="label">{t("players")} · {view.players.length}/{MAX_PLAYERS}</span>
           <ul className="lobby-players">
-            {view.players.map((p, i) => {
+            {view.players.map((p) => {
               const c = view.config.characters.find((x) => x.id === p.characterId);
               return (
                 <li key={p.id}>
-                  <Avatar c={c} color={pawnColor(i)} size={36} fallback={p.name} />
+                  <Pawn id={p.pawnId} size={36} label={pawn(p.pawnId).name} />
                   <div className="col" style={{ gap: 0, flex: 1 }}>
                     <strong>{p.bot && "🤖 "}{p.name} {p.isHost && <span className="chip">{t("host")}</span>}{p.bot && <span className="chip">{t("botTag")}</span>}</strong>
                     <span className="muted small">{c ? c.name : t("dealtAtStart")}</span>
@@ -94,6 +99,33 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
               );
             })}
           </ul>
+          {me && (
+            <div className="col" style={{ gap: 6 }}>
+              <span className="label">{t("yourPawn")} · {pawn(me.pawnId).name}</span>
+              <div className="pawn-picker" role="radiogroup" aria-label={t("yourPawn")}>
+                {pawns.map((x) => {
+                  const owner = view.players.find((p) => p.pawnId === x.id);
+                  const mine = owner?.id === me.id;
+                  const taken = !!owner && !mine;
+                  return (
+                    <button
+                      key={x.id}
+                      role="radio"
+                      aria-checked={mine}
+                      disabled={taken}
+                      className={`pawn-choice ${mine ? "pawn-choice--mine" : ""}`}
+                      title={taken ? t("pawnTakenBy", { pawn: x.name, name: owner!.name }) : x.name}
+                      aria-label={taken ? t("pawnTakenBy", { pawn: x.name, name: owner!.name }) : x.name}
+                      onClick={() => !mine && choosePawn(x.id)}
+                      style={{ background: x.color }}
+                    >
+                      <Icon src={x.icon} size={22} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           {me?.isHost && view.players.length < MAX_PLAYERS && view.players.length < view.config.characters.length && (
             <>
               <button className="btn btn--ghost btn--small" onClick={addBot}>{t("addBot")}</button>
@@ -133,7 +165,7 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
             {view.config.characters.map((c, i) => (
               <div key={c.id} className="character character--deck" style={{ animationDelay: `${i * 40}ms` }}>
                 <div className="row" style={{ flexWrap: "nowrap" }}>
-                  <Avatar c={c} color={pawnColor(i)} size={52} />
+                  <Avatar c={c} color="var(--surface-high)" size={52} />
                   <div className="col" style={{ gap: 2 }}>
                     <h4>{c.name}</h4>
                     {c.nickname && <span className="muted small">{c.nickname}</span>}

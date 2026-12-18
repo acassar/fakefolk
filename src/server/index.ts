@@ -192,6 +192,14 @@ io.on("connection", (socket) => {
     }),
   );
 
+  socket.on("choosePawn", (pawnId: string, ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.choosePawn(me(), String(pawnId));
+      return g;
+    }),
+  );
+
   socket.on("addBot", (ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
