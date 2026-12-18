@@ -166,8 +166,13 @@ export function Board({ view, onError, onLeave }: Props) {
   const maxHp = Math.max(...view.players.map((p) => p.maxHp ?? 0), 1);
 
   // Ciblage en cours lancé depuis le panneau (espionnage, vol d'objet). Remis à zéro à chaque étape.
-  const [pickMode, setPickMode] = useState<PickMode>(null);
-  useEffect(() => setPickMode(null), [view.current, view.phase]);
+  // Le mode est rattaché à l'étape où il a été choisi : il disparaît dès qu'elle change, sans attendre un effet.
+  const stepKey = `${view.current}-${view.phase}`;
+  const [pickState, setPickState] = useState<{ step: string; mode: PickMode }>({ step: "", mode: null });
+  const canSteal = !!(me.revealed && !me.campPowerUsed && me.camp && cfg.camps[me.camp].power.effect === "stealItem");
+  const pickMode: PickMode =
+    pickState.step !== stepKey || view.phase === "cardTarget" || (pickState.mode === "steal" && !canSteal) ? null : pickState.mode;
+  const setPickMode = (mode: PickMode) => setPickState({ step: stepKey, mode });
   const pick = myTurn ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
   const pickable = (p: PlayerView) => !!pick && pick.ids.includes(p.id);
   // Étape « Tu as fait 7 » : les pièces du plateau se cliquent directement.
@@ -177,20 +182,22 @@ export function Board({ view, onError, onLeave }: Props) {
   const pawn = (p: PlayerView) => {
     const target = pickable(p);
     const name = `${label(p)} (${p.name})`;
-    const Tag = target ? "button" : "span";
+    // Toujours un bouton (désactivé hors ciblage) : changer de balise remonterait le pion et rejouerait ses animations.
     return (
-      <Tag
+      <button
+        type="button"
+        disabled={!target}
         key={`${p.id}-${fx.arrive[p.id] ?? 0}-${fx.hit[p.id] ?? 0}`}
         title={target ? pick!.verb(p) : name}
-        role={target ? undefined : "img"}
         aria-label={target ? pick!.verb(p) : name}
         className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""} ${target ? `pawn--target ${pick!.danger ? "pawn--danger" : ""}` : ""}`}
         style={{ background: pawnColor(seat(p.id)) }}
-        onClick={target ? (e: React.MouseEvent) => (e.stopPropagation(), pick!.run(p)) : undefined}
+        onClick={target ? (e) => (e.stopPropagation(), pick!.run(p)) : undefined}
+        onKeyDown={(e) => e.stopPropagation()}
       >
         {label(p).replace(/^(le|la|les|l')\s*/i, "")[0]?.toUpperCase()}
         {fx.hit[p.id] && <span className="impact" />}
-      </Tag>
+      </button>
     );
   };
 
@@ -244,7 +251,8 @@ export function Board({ view, onError, onLeave }: Props) {
                           "aria-label": t("goTo", { room: r.name }),
                           title: t("goTo", { room: r.name }),
                           onClick: () => chooseRoom(rid),
-                          onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), chooseRoom(rid)),
+                          onKeyDown: (e: React.KeyboardEvent) =>
+                            e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), chooseRoom(rid)),
                         })}
                       >
                         <div className="room-top">
@@ -668,7 +676,8 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
       break;
   }
 
-  const canPower = me.revealed && !me.campPowerUsed && power;
+  // Le serveur refuse pouvoir et espionnage pendant le ciblage d'une carte.
+  const canPower = me.revealed && !me.campPowerUsed && view.phase !== "cardTarget" && power;
   return (
     <>
       <span className="label">{step}</span>
@@ -686,7 +695,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
             {t("usePower", { name: power.name })}
           </button>
         )}
-        {trait?.effect.type === "spy" && !view.spyUsed && (
+        {trait?.effect.type === "spy" && !view.spyUsed && view.phase !== "cardTarget" && (
           <button className="btn btn--small" onClick={() => setPickMode(spyTarget ? null : "spy")}>{trait.name}</button>
         )}
       </div>

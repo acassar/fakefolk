@@ -141,6 +141,7 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .room--pick { cursor: pointer; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); }
 .room--pick:hover, .room--pick:focus-visible { border-style: solid; border-color: var(--accent); transform: translateY(-2px); }
 button.pawn { cursor: pointer; padding: 0; }
+button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .pawn--target { box-shadow: 0 0 0 3px var(--accent), 0 2px 0 rgba(0,0,0,.4); animation: target-pulse 1.2s ease-in-out infinite; }
 .pawn--danger { box-shadow: 0 0 0 3px var(--damage), 0 2px 0 rgba(0,0,0,.4); }
 .pawn--target:hover, .pawn--target:focus-visible { transform: scale(1.25); }
