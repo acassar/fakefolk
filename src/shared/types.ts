@@ -254,6 +254,8 @@ export interface PlayerView {
   campPowerUsed: boolean;
   hasPlayed: boolean;
   away: boolean;
+  /** Retardataire (trait actif) pas encore arrivé : on ne peut pas l'attaquer. */
+  notArrived: boolean;
 }
 
 export interface LogEntry {
