@@ -38,6 +38,11 @@ interface Player {
   items: Card[];
   campPowerUsed: boolean;
   hasPlayed: boolean;
+  /**
+   * Mode révélation : le retardataire qui se révèle « arrive en retard » et ne peut pas être attaqué
+   * avant son prochain tour (sinon son trait ne servirait jamais, puisqu'on se révèle pendant son tour).
+   */
+  lateShield: boolean;
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
   away: boolean;
   koOnOwnTurn: boolean;
@@ -156,6 +161,17 @@ export class Game {
     return this.settings.revealMode && !pl.revealed && this.phase !== "over";
   }
 
+  /** Retardataire pas encore arrivé : il ne peut pas être attaqué. */
+  private notArrived(pl: Player) {
+    return this.trait(pl).type === "lateStarter" && (!pl.hasPlayed || pl.lateShield);
+  }
+
+  /** Les retardataires (trait actif) jouent en fin de tour de table ; l'ordre des autres ne bouge pas. */
+  private lateLast(ids: string[]) {
+    const late = ids.filter((id) => this.trait(this.p(id)).type === "lateStarter");
+    return [...ids.filter((id) => !late.includes(id)), ...late];
+  }
+
   private label(pl: Player) {
     const c = this.hiddenCharacter(pl) ? undefined : this.char(pl);
     return c ? `${c.name} (${pl.name})` : pl.name;
@@ -209,7 +225,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
-      hasPlayed: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -433,8 +449,7 @@ export class Game {
     }
 
     const shuffled = this.shuffle(this.players.map((x) => x.id));
-    const late = shuffled.filter((id) => this.trait(this.p(id)).type === "lateStarter");
-    this.order = [...shuffled.filter((id) => !late.includes(id)), ...late];
+    this.order = this.lateLast(shuffled);
     this.currentIdx = 0;
     this.phase = "move";
     this.startedAt = this.now();
@@ -827,7 +842,7 @@ export class Game {
     if (t.ko || t.id === me.id) throw new GameError("Cible invalide.");
     if (!me.room || this.wingOf(t.room) !== this.wingOf(me.room))
       throw new GameError("Cette personne n'est pas dans ton aile.");
-    if (this.trait(t).type === "lateStarter" && !t.hasPlayed)
+    if (this.notArrived(t))
       throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
 
     let d6 = this.d(6), d4 = this.d(4);
@@ -870,8 +885,11 @@ export class Game {
     this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
     this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }));
     const trait = this.char(me)?.trait;
-    if (this.settings.revealMode && trait && trait.effect.type !== "none")
+    if (this.settings.revealMode && trait && trait.effect.type !== "none") {
       this.say(this.t("logTraitAwake", { name: this.label(me), trait: trait.name }));
+      // Le retardataire passe en fin de tour de table (au prochain tour de table) et est protégé jusque-là.
+      if (trait.effect.type === "lateStarter") me.lateShield = true;
+    }
   }
 
   private campPower(me: Player, target?: string) {
@@ -1015,8 +1033,10 @@ export class Game {
     this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
     this.pendingCard = null;
     const n = this.order.length;
+    let wrapped = false;
     for (let k = 1; k <= n; k++) {
       const idx = (this.currentIdx + k) % n;
+      if (idx <= this.currentIdx) wrapped = true;
       const next = this.p(this.order[idx]);
       if (next.away && !next.connected) next.hasPlayed = true;
       if (!next.ko && !(next.away && !next.connected)) {
@@ -1024,6 +1044,15 @@ export class Game {
         break;
       }
     }
+    // Nouveau tour de table : un retardataire révélé entre-temps passe en dernier. Fait seulement ici
+    // pour que personne ne saute ni ne rejoue de tour pendant le tour de table en cours.
+    if (wrapped) {
+      const nextId = this.order[this.currentIdx];
+      this.order = this.lateLast(this.order);
+      this.currentIdx = this.order.indexOf(nextId);
+    }
+    // Le retardataire révélé est « arrivé » dès que son tour suivant commence.
+    this.current!.lateShield = false;
     this.phase = "move";
     this.lastRoll = null;
     this.current!.stats.turns++;
@@ -1048,6 +1077,7 @@ export class Game {
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,
       items: pl.items.map(({ deck, id, name, text }) => ({ deck, id, name, text })),
       campPowerUsed: pl.campPowerUsed, hasPlayed: pl.hasPlayed, away: pl.away,
+      notArrived: this.notArrived(pl),
     }));
     const cur = this.current;
     const pc = this.pendingCard;

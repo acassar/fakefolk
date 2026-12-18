@@ -202,7 +202,7 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
 .float--heal { color: var(--heal); }
 
 /* Carte camp (côté droit) */
-.camp-card { width: 170px; height: 238px; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
+.camp-card { width: 170px; min-height: 238px; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--on-color);
   text-align: center; padding: 14px; user-select: none; cursor: pointer; transition: transform .3s; }
 .camp-card h4 { font: 900 22px/24px var(--font-title); }

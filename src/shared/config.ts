@@ -159,3 +159,8 @@ export function pawnErrors(pawns: unknown): string[] {
   });
   return errors;
 }
+
+/** But d'un camp, tel que l'écrit le thème. « {kos} » devient le nombre de KO visé par les méchants à cette table. */
+export function campGoal(config: GameConfig, camp: CampKind, villainKoGoal: number): string {
+  return (config.camps[camp].description ?? "").replaceAll("{kos}", String(villainKoGoal));
+}

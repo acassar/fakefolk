@@ -19,9 +19,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   // Mode révélation : un trait ne compte que si son porteur s'est révélé.
   const traitOf = (p: typeof me) =>
     v.settings.revealMode && !p.revealed ? undefined : config.characters.find((c) => c.id === p.characterId)?.trait.effect.type;
-  const late = (p: typeof me) => !p.hasPlayed && traitOf(p) === "lateStarter";
   // Mêmes règles que le moteur : même aile, et pas un retardataire qui n'a pas encore joué.
-  const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !late(p));
+  const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !p.notArrived);
   // Le pouvoir dépend du fichier de configuration, pas du camp.
   const power = config.camps[myCamp].power.effect;
   const rich = others.filter((p) => p.items.length);
