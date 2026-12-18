@@ -125,7 +125,7 @@ export function Board({ view, onError, onLeave }: Props) {
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, connected: true, isHost: false, hp: 0, maxHp: 0, room: null,
+    id: view.you, name: "", characterId: null, connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], campPowerUsed: true, hasPlayed: true, away: false,
   };
   const current = view.players.find((p) => p.id === view.current);
@@ -256,7 +256,7 @@ export function Board({ view, onError, onLeave }: Props) {
                   <Avatar c={c} color={pawnColor(seat(id))} size={38} />
                   <div className="player-info">
                     <span className="name">
-                      {label(p)} <span className="muted small">· {p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
+                      {label(p)} <span className="muted small">· {p.bot && "🤖 "}{p.name}{!p.connected && ` · ${p.away ? t("away") : t("disconnected")}`}</span>
                     </span>
                     <span className="hp-bar" role="img" aria-label={`${p.hp} / ${p.maxHp} ${t("hp")}`}>
                       {Array.from({ length: p.maxHp }, (_, i) => <i key={i} className={i < p.hp ? "" : "lost"} />)}

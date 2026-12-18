@@ -222,6 +222,7 @@ export interface PlayerView {
   name: string;
   characterId: string | null;
   connected: boolean;
+  bot: boolean;
   isHost: boolean;
   hp: number;
   maxHp: number;

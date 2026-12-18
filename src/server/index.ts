@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server, type Socket } from "socket.io";
 import { Game, GameError } from "./engine";
+import { playBotStep } from "./bot";
 import { validateConfig } from "../shared/config";
 import type { Action, GameConfig } from "../shared/types";
 
@@ -50,6 +51,35 @@ function broadcast(game: Game) {
   for (const [, s] of io.of("/").sockets) {
     if (s.data.code === game.code && s.data.playerId) s.emit("state", stateFor(game, s.data.playerId));
   }
+  scheduleBot(game);
+}
+
+/**
+ * Bots : quand c'est le tour d'un bot, il joue une action après un petit délai, pour que les humains
+ * voient les dés rouler et suivent ce qui se passe. Une seule action en attente par salon.
+ */
+const botTimers = new Map<string, NodeJS.Timeout>();
+const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 1600);
+
+function scheduleBot(game: Game) {
+  if (botTimers.has(game.code)) return;
+  const cur = game.current;
+  if (!cur?.bot || game.waitingFor.length) return;
+  // Un peu plus long après un lancer de dés : on laisse l'animation se finir.
+  const delay = game.phase === "move" ? BOT_DELAY_MS * 0.8 : game.lastRoll ? BOT_DELAY_MS * 1.4 : BOT_DELAY_MS;
+  const timer = setTimeout(() => {
+    botTimers.delete(game.code);
+    if (games.get(game.code)?.game !== game) return;
+    try {
+      if (playBotStep(game)) games.get(game.code)!.touched = Date.now();
+      else console.error(`Bot bloqué dans ${game.code} (phase ${game.phase})`);
+    } catch (err) {
+      console.error(err);
+    }
+    broadcast(game);
+  }, delay);
+  timer.unref();
+  botTimers.set(game.code, timer);
 }
 
 type Ack = (res: { ok: true; code?: string } | { ok: false; error: string }) => void;
@@ -165,6 +195,22 @@ io.on("connection", (socket) => {
     }),
   );
 
+  socket.on("addBot", (ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.addBot(me());
+      return g;
+    }),
+  );
+
+  socket.on("removeBot", (botId: string, ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.removeBot(me(), String(botId));
+      return g;
+    }),
+  );
+
   socket.on("start", (ack: Ack) =>
     handle(socket, ack, () => {
       const g = gameOf(socket);
@@ -221,7 +267,7 @@ setInterval(() => {
 setInterval(() => {
   const now = Date.now();
   for (const [code, e] of games) {
-    const empty = !e.game.players.some((p) => p.connected);
+    const empty = !e.game.players.some((p) => p.connected && !p.bot);
     if ((empty && e.touched < now - 30 * 60_000) || e.touched < now - 12 * 3600_000) games.delete(code);
   }
 }, 5 * 60_000).unref();

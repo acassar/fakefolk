@@ -31,6 +31,11 @@ export const DEFAULT_TEXTS = {
   pickCharacter: "Choisis ton personnage",
   itsYou: "C'est toi",
   takenBy: "Pris par {name}",
+  addBot: "+ Ajouter un bot",
+  removeBot: "Retirer",
+  botTag: "bot",
+  botName: "Bot {n}",
+  botsHelp: "Pas assez d'amis ? Complète la table avec des bots, ou joue seul contre eux.",
 
   // Partie
   yourTurn: "À toi de jouer",
