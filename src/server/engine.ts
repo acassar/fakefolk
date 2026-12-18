@@ -1038,7 +1038,8 @@ export class Game {
       const idx = (this.currentIdx + k) % n;
       if (idx <= this.currentIdx) wrapped = true;
       const next = this.p(this.order[idx]);
-      if (next.away && !next.connected) next.hasPlayed = true;
+      // Tour passé (absent) : il compte comme joué, et le retardataire est considéré comme arrivé.
+      if (next.away && !next.connected) next.hasPlayed = true, next.lateShield = false;
       if (!next.ko && !(next.away && !next.connected)) {
         this.currentIdx = idx;
         break;
