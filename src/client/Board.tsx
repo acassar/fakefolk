@@ -8,7 +8,7 @@ import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
-import { PACE, paceOf } from "../shared/pace";
+import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -27,8 +27,7 @@ type Announce = { key: number; ms: number } & (
   | { kind: "say"; text: string }
   | { kind: "turn"; player: string }
 );
-/** Au-delà de ce retard, on accélère pour rattraper la partie (reconnexion, onglet en arrière-plan…). */
-const MAX_BACKLOG_MS = 12000;
+
 
 const reduced = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -45,6 +44,8 @@ function useEffects(view: GameView) {
   const [reveal, setReveal] = useState<{ key: number; player: string; camp: CampKind; ko: boolean } | null>(null);
   const [banner, setBanner] = useState<number | null>(null);
   const [announce, setAnnounce] = useState<Announce | null>(null);
+  /** Partie déjà finie à l'arrivée : l'écran de fin s'affiche tout de suite. */
+  const [overShown, setOverShown] = useState(view.phase === "over");
   /** Instant où la dernière annonce prévue aura fini de s'afficher : les suivantes passent après. */
   const busyUntil = useRef(0);
   /** Joueurs tout juste révélés : leur place sur le plateau brille un moment. */
@@ -84,8 +85,10 @@ function useEffects(view: GameView) {
       if (e.kind !== "damage") hitAt = null;
       switch (e.kind) {
         case "roll":
-          setDice({ d6: e.d6, d4: e.d4, rolling: true });
-          playSound("roll");
+          later(() => {
+            setDice({ d6: e.d6, d4: e.d4, rolling: true });
+            playSound("roll");
+          }, at);
           later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), at + 950 * speed);
           break;
         case "move":
@@ -145,6 +148,8 @@ function useEffects(view: GameView) {
         }
         case "win":
           later(() => playSound("win"), at + 300);
+          // L'écran de fin attend que la dernière action (attaque, KO…) ait été montrée.
+          later(() => setOverShown(true), at);
           break;
         case "turn":
           if (e.player === view.you) {
@@ -161,7 +166,7 @@ function useEffects(view: GameView) {
     busyUntil.current = now + delay;
   }, [view.events, view.you, view.lastRoll]);
 
-  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, revealedFx, closeReveal: () => setReveal(null) };
+  return { floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -386,7 +391,7 @@ export function Board({ view, onError, onLeave }: Props) {
       {dealing && (
         <DealOverlay view={view} me={view.spectator ? null : me} remainingMs={view.dealRemainingMs ?? 0} onDone={() => setDealing(false)} />
       )}
-      {view.phase === "over" && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
+      {view.phase === "over" && fx.overShown && !fx.reveal && <EndScreen view={view} label={label} onLeave={onLeave} />}
     </div>
   );
 }

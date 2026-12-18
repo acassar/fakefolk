@@ -23,6 +23,9 @@ export const PACE = {
   ko: KO_REVEAL_MS + 400,
 } as const;
 
+/** Au-delà de ce retard, l'écran accélère pour rattraper la partie (reconnexion, onglet en arrière-plan…). */
+export const MAX_BACKLOG_MS = 12000;
+
 /** Temps qu'un événement occupe à l'écran avant le suivant. */
 export function paceOf(e: GameEvent, you?: string): number {
   switch (e.kind) {

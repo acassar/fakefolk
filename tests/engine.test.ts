@@ -13,6 +13,7 @@ class Game extends RevealGame {
   }
 }
 import { validateConfig } from "../src/shared/config";
+import { MAX_BACKLOG_MS, PACE } from "../src/shared/pace";
 import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";
 
@@ -423,7 +424,8 @@ describe("temps par tour", () => {
     clock.advance(1_000);
     expect(g.tick()).toBe(true);
     expect(g.current!.id).not.toBe(first);
-    expect(g.view(first).turnRemainingMs).toBe(60_000);
+    // Le chrono du suivant part une fois lues les annonces (temps écoulé, changement de tour).
+    expect(g.view(first).turnRemainingMs).toBe(60_000 + PACE.text + PACE.turn);
     expect(g.view(first).log.some((l) => l.text.includes("Temps écoulé"))).toBe(true);
   });
 
@@ -442,7 +444,7 @@ describe("temps par tour", () => {
         try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
         if (g.phase === "cardTarget") {
           const cur = g.current!.id;
-          t += 60_000;
+          t += 60_000 + MAX_BACKLOG_MS;
           expect(g.tick()).toBe(true);
           expect(g.current!.id).not.toBe(cur);
           expect(g.phase).toBe("move");

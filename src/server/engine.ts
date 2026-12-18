@@ -4,7 +4,7 @@ import type {
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
-import { paceOf } from "../shared/pace";
+import { MAX_BACKLOG_MS, paceOf } from "../shared/pace";
 import { randomBytes } from "node:crypto";
 
 export type Rng = () => number;
@@ -97,7 +97,7 @@ export class Game {
   private log: (LogEntry & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   private pacedSeq = 0;
-  private busyUntil = 0;
+  private busyUntil = new Map<string, number>();
   private seq = 0;
 
   constructor(code: string, config: GameConfig, rng: Rng = secureRandom, now: () => number = Date.now) {
@@ -139,16 +139,24 @@ export class Game {
    * Instant où les annonces déjà envoyées auront fini de s'afficher chez les joueurs : les bots attendent
    * jusque-là avant de jouer, pour qu'on ait le temps de lire ce qu'il se passe.
    */
-  screenBusyUntil(): number {
+  screenBusyUntil(forId?: string): number {
     const now = this.now();
-    let until = Math.max(this.busyUntil, now);
+    // Calendrier de chaque écran humain (les messages privés n'occupent que leurs destinataires),
+    // plus celui des spectateurs ("*"), qui ne voient que le public.
+    const viewers = [...this.players.filter((pl) => !pl.bot).map((pl) => pl.id), "*"];
+    for (const id of viewers) this.busyUntil.set(id, Math.max(this.busyUntil.get(id) ?? 0, now));
     for (const e of this.events) {
-      if (e.seq <= this.pacedSeq || e.to) continue;
-      until += paceOf(e);
+      if (e.seq <= this.pacedSeq) continue;
+      for (const id of viewers) {
+        if (e.to ? !e.to.includes(id) : e.except?.includes(id)) continue;
+        this.busyUntil.set(id, this.busyUntil.get(id)! + paceOf(e, id === "*" ? undefined : id));
+      }
     }
+    // Comme l'écran, qui accélère au-delà d'un certain retard.
+    for (const id of viewers) this.busyUntil.set(id, Math.min(this.busyUntil.get(id)!, now + MAX_BACKLOG_MS));
     this.pacedSeq = this.seq;
-    this.busyUntil = until;
-    return until;
+    if (forId && this.busyUntil.has(forId) && viewers.includes(forId)) return this.busyUntil.get(forId)!;
+    return Math.max(...viewers.map((id) => this.busyUntil.get(id)!));
   }
 
   private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[], except?: string[]) {
@@ -504,7 +512,8 @@ export class Game {
   private startTurnClock() {
     this.pausedLeft = null;
     // Le chrono du premier tour ne part qu'après la distribution des cartes.
-    const from = Math.max(this.now(), this.dealUntil);
+    // Ni avant que le joueur ait fini de voir les annonces de l'action précédente.
+    const from = Math.max(this.now(), this.dealUntil, this.screenBusyUntil(this.current!.id));
     this.turnDeadline = this.settings.turnSeconds ? from + this.settings.turnSeconds * 1000 : null;
   }
 

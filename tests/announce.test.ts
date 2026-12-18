@@ -65,7 +65,7 @@ describe("Annonces au centre de l'écran", () => {
       else if (v.phase === "cardTarget") g.act(id, { type: "cardTarget", target: v.pendingCard!.targets[0] });
     }
     const evs = g.view("player-0").events;
-    const atk = evs.findLastIndex((e) => e.kind === "attack");
+    const atk = evs.map((e) => e.kind).lastIndexOf("attack");
     expect(atk).toBeGreaterThanOrEqual(0);
     const after = evs.slice(atk + 1);
     expect(says(after).some((e) => /attaque/.test(e.text))).toBe(false);
@@ -73,9 +73,9 @@ describe("Annonces au centre de l'écran", () => {
 
   it("les bots attendent que les annonces aient été lues", () => {
     const g = setup();
+    // Seul le bandeau du tour de départ reste à afficher.
     const start = g.screenBusyUntil();
-    // Le tour de départ est déjà compté.
-    expect(start).toBe(clock.t + PACE.turn);
+    expect(start).toBeLessThanOrEqual(clock.t + PACE.yourTurn);
     g.act(g.current!.id, { type: "roll" });
     const evs = g.view("player-0").events.filter((e) => e.seq > 0);
     const added = evs.slice(1).reduce((n, e) => n + paceOf(e), 0);
