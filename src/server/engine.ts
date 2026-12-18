@@ -286,6 +286,16 @@ export class Game {
     }
   }
 
+  /** Passe le tour d'un bot coincé (aucune action possible). Renvoie vrai si le tour a été passé. */
+  skipTurn(id: string): boolean {
+    const cur = this.current;
+    if (!cur || cur.id !== id || !cur.bot || this.waitingFor.length) return false;
+    this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
+    this.pendingCard = null;
+    this.endTurn();
+    return true;
+  }
+
   /** L'hôte ajoute un bot au salon : il prend au hasard un personnage libre. */
   addBot(byId: string): string {
     if (byId !== this.hostId) throw new GameError("Seul l'hôte peut ajouter des bots.");

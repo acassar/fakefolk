@@ -16,7 +16,13 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const enemy = (p: typeof me) => p.camp !== null && p.camp !== myCamp && myCamp !== "neutral";
   const ally = (p: typeof me) => p.camp === myCamp && myCamp !== "neutral";
   const wingOf = (room: string | null) => v.wings.findIndex((w) => room && w.includes(room));
-  const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room));
+  const late = (p: typeof me) =>
+    !p.hasPlayed && config.characters.find((c) => c.id === p.characterId)?.trait.effect.type === "lateStarter";
+  // Mêmes règles que le moteur : même aile, et pas un retardataire qui n'a pas encore joué.
+  const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !late(p));
+  // Le pouvoir dépend du fichier de configuration, pas du camp.
+  const power = config.camps[myCamp].power.effect;
+  const rich = others.filter((p) => p.items.length);
   const lowHp = me.hp <= Math.max(3, me.maxHp / 3);
   const hostileTarget = (list: typeof others) => {
     const e = list.filter(enemy);
@@ -31,8 +37,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
         const unknown = others.filter((p) => p.camp === null);
         if (unknown.length) return { type: "spy", target: pick(unknown).id };
       }
-      if (!me.revealed && myCamp === "hero" && lowHp && !me.campPowerUsed) return { type: "reveal" };
-      if (me.revealed && myCamp === "hero" && !me.campPowerUsed && lowHp) return { type: "campPower" };
+      if ((power === "heal" || power === "healFull") && lowHp && !me.campPowerUsed)
+        return me.revealed ? { type: "campPower" } : { type: "reveal" };
       return { type: "roll" };
     }
     case "chooseRoom": {
@@ -69,12 +75,13 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
         if (obj?.effect === "survive" && rnd() < 0.6) return { type: "endTurn" };
         if (obj?.effect === "koOnOwnTurn" && t.hp > 4 && rnd() < 0.3) return { type: "endTurn" };
       }
-      if (myCamp === "villain" && !me.revealed && t.hp <= 6 && rnd() < 0.5) return { type: "reveal" };
-      if (myCamp === "villain" && me.revealed && !me.campPowerUsed && !v.doubleAttack) return { type: "campPower" };
-      if (myCamp === "neutral" && !me.revealed && rnd() < 0.05 && others.some((p) => p.items.length)) return { type: "reveal" };
-      if (myCamp === "neutral" && me.revealed && !me.campPowerUsed) {
-        const rich = others.find((p) => p.items.length);
-        if (rich) return { type: "campPower", target: rich.id };
+      if (power === "doubleAttack" && !me.campPowerUsed) {
+        if (!me.revealed && t.hp <= 6 && rnd() < 0.5) return { type: "reveal" };
+        if (me.revealed && !v.doubleAttack) return { type: "campPower" };
+      }
+      if (power === "stealItem" && !me.campPowerUsed && rich.length) {
+        if (!me.revealed && rnd() < 0.05) return { type: "reveal" };
+        if (me.revealed) return { type: "campPower", target: (rich.find(enemy) ?? rich[0]).id };
       }
       return { type: "attack", target: t.id };
     }
@@ -103,5 +110,6 @@ export function playBotStep(g: Game, rnd: () => number = Math.random): boolean {
       if (!(e instanceof GameError)) throw e;
     }
   }
-  return false;
+  // Dernier recours : on passe le tour plutôt que de bloquer la table.
+  return g.skipTurn(id);
 }

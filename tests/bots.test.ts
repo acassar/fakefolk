@@ -96,3 +96,35 @@ describe("bots", () => {
     expect(hidden.every((p) => p.camp === null)).toBe(true);
   });
 });
+
+describe("bots et pouvoirs de camp personnalisés", () => {
+  it("un bot utilise le pouvoir que le fichier donne à son camp, quel qu'il soit", () => {
+    // Pouvoirs échangés entre camps : le bot ne doit pas supposer « méchant = double attaque ».
+    const custom: GameConfig = structuredClone(config);
+    const { hero, villain, neutral } = custom.camps;
+    [hero.power, villain.power, neutral.power] = [villain.power, neutral.power, hero.power];
+    let used = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const g = new Game("BOTS", custom, seeded(seed));
+      g.join("me", "Adrien");
+      g.pickCharacter("me", custom.characters[0].id);
+      for (let i = 0; i < 6; i++) g.addBot("me");
+      g.start("me");
+      let steps = 0;
+      while (g.phase !== "over" && steps++ < 5000) expect(playBotStep(g, seeded(seed * 7 + steps))).toBe(true);
+      expect(g.phase).toBe("over");
+      used += g.players.filter((p) => p.campPowerUsed).length;
+    }
+    expect(used).toBeGreaterThan(0);
+  });
+
+  it("un bot coincé passe son tour au lieu de bloquer la partie", () => {
+    const g = soloWithBots(4);
+    g.start("me");
+    while (!g.current!.bot) playBotStep(g);
+    const id = g.current!.id;
+    expect(g.skipTurn(id)).toBe(true);
+    expect(g.current!.id).not.toBe(id);
+    expect(g.skipTurn("me")).toBe(false);
+  });
+});
