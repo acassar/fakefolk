@@ -1,10 +1,11 @@
 import { io } from "socket.io-client";
+import { newToken } from "./token";
 
 // Jeton secret propre à ce navigateur : il permet de retrouver sa place après un rechargement.
 function token(): string {
   let t = localStorage.getItem("token");
   if (!t) {
-    t = crypto.randomUUID();
+    t = newToken();
     localStorage.setItem("token", t);
   }
   return t;
