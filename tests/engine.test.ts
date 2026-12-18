@@ -13,7 +13,7 @@ class Game extends RevealGame {
   }
 }
 import { validateConfig } from "../src/shared/config";
-import { MAX_BACKLOG_MS, PACE } from "../src/shared/pace";
+import { MAX_BACKLOG_MS, PACE, textPace } from "../src/shared/pace";
 import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";
 
@@ -425,7 +425,8 @@ describe("temps par tour", () => {
     expect(g.tick()).toBe(true);
     expect(g.current!.id).not.toBe(first);
     // Le chrono du suivant part une fois lues les annonces (temps écoulé, changement de tour).
-    expect(g.view(first).turnRemainingMs).toBe(60_000 + PACE.text + PACE.turn);
+    const timeout = [...g.view(first).log].reverse().find((l) => l.text.includes("Temps écoulé"))!.text;
+    expect(g.view(first).turnRemainingMs).toBe(60_000 + textPace(timeout) + PACE.turn);
     expect(g.view(first).log.some((l) => l.text.includes("Temps écoulé"))).toBe(true);
   });
 

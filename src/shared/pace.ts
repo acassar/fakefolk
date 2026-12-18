@@ -10,28 +10,34 @@ export const KO_REVEAL_MS = 4200;
 export const PACE = {
   roll: 1000,
   /** « A attaque B », puis les dégâts. */
-  attack: 2800,
+  attack: 4200,
   /** Moment où les dégâts apparaissent dans l'annonce d'attaque. */
-  attackHit: 1000,
-  /** Une phrase du journal (déplacement, carte, soin…). */
-  text: 2200,
-  turn: 1400,
-  yourTurn: 1700,
-  drawCard: 2400,
-  drawBack: 1300,
+  attackHit: 1400,
+  /** Une phrase du journal (déplacement, carte, soin…) : au moins ça, plus selon sa longueur. */
+  text: 3200,
+  /** Temps de lecture ajouté par caractère, et plafond d'une phrase. */
+  perChar: 55,
+  textMax: 7000,
+  turn: 2000,
+  yourTurn: 2000,
+  drawCard: 3500,
+  drawBack: 1800,
   reveal: REVEAL_MS + 400,
   ko: KO_REVEAL_MS + 400,
 } as const;
 
 /** Au-delà de ce retard, l'écran accélère pour rattraper la partie (reconnexion, onglet en arrière-plan…). */
-export const MAX_BACKLOG_MS = 12000;
+export const MAX_BACKLOG_MS = 20000;
+
+/** Temps d'affichage d'une phrase : les longues restent plus longtemps. */
+export const textPace = (text: string) => Math.min(PACE.textMax, Math.max(PACE.text, 1200 + text.length * PACE.perChar));
 
 /** Temps qu'un événement occupe à l'écran avant le suivant. */
 export function paceOf(e: GameEvent, you?: string): number {
   switch (e.kind) {
     case "roll": return PACE.roll;
     case "attack": return PACE.attack;
-    case "say": return PACE.text;
+    case "say": return textPace(e.text);
     case "turn": return e.player === you ? PACE.yourTurn : PACE.turn;
     case "draw": return e.card ? PACE.drawCard : PACE.drawBack;
     case "reveal": return PACE.reveal;
