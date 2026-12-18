@@ -28,6 +28,10 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 1. L'hôte ouvre le site, choisit un pseudo et crée le salon. Sans fichier, on joue avec les 10 personnages
    fictifs par défaut (`examples/chalet-maudit.json`, portraits en SVG intégrés) ; sinon il dépose son propre fichier.
 2. Il partage le code à 4 lettres. Chacun rejoint et choisit un personnage.
+   Pas assez de monde ? L'hôte clique « + Ajouter un bot » pour compléter la table (ou jouer seul contre
+   des bots). Chaque bot prend un personnage libre ; si un ami veut ce personnage, le bot en change.
+   Les bots ne voient que ce qu'un joueur verrait à leur place et jouent avec un petit délai
+   (`BOT_DELAY_MS`, 1600 par défaut) pour qu'on suive leurs actions.
 3. Chaque joueur reçoit en secret un camp (héros, méchants, neutres). À son tour : lancer les dés
    (d6 + d4) pour changer de pièce, utiliser la pièce, puis attaquer quelqu'un de la même aile.
 4. Recharger la page ou perdre la connexion n'est pas grave : on revient dans la partie automatiquement.

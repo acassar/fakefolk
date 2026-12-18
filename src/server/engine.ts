@@ -23,6 +23,8 @@ interface Player {
   name: string;
   characterId: string | null;
   connected: boolean;
+  /** Joueur tenu par l'ordinateur (toujours « connecté », jamais hôte). */
+  bot: boolean;
   hp: number;
   maxHp: number;
   room: string | null;
@@ -193,7 +195,7 @@ export class Game {
     if (this.players.length >= MAX_PLAYERS) throw new GameError("Le salon est plein.");
     name = name.trim().slice(0, 20) || "Anonyme";
     this.players.push({
-      id, name, characterId: null, connected: true, hp: 0, maxHp: 0, room: null, ko: false,
+      id, name, characterId: null, connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
       hasPlayed: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
       stats: emptyStats(),
@@ -284,6 +286,45 @@ export class Game {
     }
   }
 
+  /** Passe le tour d'un bot coincé (aucune action possible). Renvoie vrai si le tour a été passé. */
+  skipTurn(id: string): boolean {
+    const cur = this.current;
+    if (!cur || cur.id !== id || !cur.bot || this.waitingFor.length) return false;
+    this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
+    this.pendingCard = null;
+    this.endTurn();
+    return true;
+  }
+
+  /** L'hôte ajoute un bot au salon : il prend au hasard un personnage libre. */
+  addBot(byId: string): string {
+    if (byId !== this.hostId) throw new GameError("Seul l'hôte peut ajouter des bots.");
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (this.players.length >= MAX_PLAYERS) throw new GameError("Le salon est plein.");
+    const free = this.freeCharacters();
+    if (!free.length) throw new GameError("Plus de personnage libre pour un bot.");
+    let n = 1;
+    while (this.players.some((x) => x.id === `bot-${n}`)) n++;
+    const id = `bot-${n}`;
+    const name = this.t("botName", { n });
+    this.join(id, name);
+    const pl = this.p(id);
+    pl.bot = true;
+    pl.characterId = free[Math.floor(this.rng() * free.length)];
+    return id;
+  }
+
+  removeBot(byId: string, botId: string) {
+    if (byId !== this.hostId) throw new GameError("Seul l'hôte peut retirer des bots.");
+    if (this.phase !== "lobby") throw new GameError("La partie a déjà commencé.");
+    if (!this.players.find((x) => x.id === botId)?.bot) throw new GameError("Ce joueur n'est pas un bot.");
+    this.players = this.players.filter((x) => x.id !== botId);
+  }
+
+  private freeCharacters() {
+    return this.config.characters.map((c) => c.id).filter((c) => !this.players.some((x) => x.characterId === c));
+  }
+
   /** Départ volontaire : dans le salon, la place est libérée ; en partie, le joueur reste (déconnecté). */
   leave(id: string) {
     if (this.isSpectator(id)) {
@@ -292,15 +333,24 @@ export class Game {
     }
     if (this.phase !== "lobby") return this.setConnected(id, false);
     this.players = this.players.filter((x) => x.id !== id);
-    if (this.hostId === id) this.hostId = this.players[0]?.id ?? null;
+    // Sans humain, les bots n'ont rien à faire dans le salon.
+    if (!this.players.some((x) => !x.bot)) this.players = [];
+    if (this.hostId === id) this.hostId = this.players.find((x) => !x.bot)?.id ?? null;
   }
 
   pickCharacter(id: string, characterId: string) {
     if (this.phase !== "lobby") throw new GameError("Trop tard pour changer de personnage.");
     if (!this.config.characters.some((c) => c.id === characterId))
       throw new GameError("Personnage inconnu.");
-    if (this.players.some((x) => x.characterId === characterId && x.id !== id))
-      throw new GameError("Ce personnage est déjà pris.");
+    const holder = this.players.find((x) => x.characterId === characterId && x.id !== id);
+    if (holder && !holder.bot) throw new GameError("Ce personnage est déjà pris.");
+    if (holder) {
+      // Un humain passe avant un bot : le bot prend un autre personnage libre (ou l'ancien de l'humain).
+      const free = this.freeCharacters().filter((c) => c !== characterId);
+      const previous = this.p(id).characterId;
+      holder.characterId = previous ?? free[Math.floor(this.rng() * free.length)] ?? null;
+      if (!holder.characterId) this.players = this.players.filter((x) => x.id !== holder.id);
+    }
     this.p(id).characterId = characterId;
   }
 
@@ -913,7 +963,7 @@ export class Game {
     const me = this.players.find((x) => x.id === forId);
     const over = this.phase === "over";
     const players: PlayerView[] = this.players.map((pl) => ({
-      id: pl.id, name: pl.name, characterId: pl.characterId, connected: pl.connected,
+      id: pl.id, name: pl.name, characterId: pl.characterId, connected: pl.connected, bot: pl.bot,
       isHost: pl.id === this.hostId, hp: pl.hp, maxHp: pl.maxHp, room: pl.room, ko: pl.ko,
       revealed: pl.revealed,
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,

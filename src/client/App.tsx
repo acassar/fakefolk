@@ -89,6 +89,8 @@ function Home({ onError, config, setConfig }: HomeProps) {
   const [code, setCode] = useState("");
   const [spectate, setSpectate] = useState(false);
   const [isDefault, setIsDefault] = useState(false);
+  /** Vrai dès que l'hôte a déposé son propre fichier : le chargement de l'exemple ne doit plus l'écraser. */
+  const ownFile = useRef(false);
 
   const remember = (c?: string) => {
     localStorage.setItem("name", name);
@@ -103,6 +105,7 @@ function Home({ onError, config, setConfig }: HomeProps) {
   };
 
   const loadFile = async (file: File) => {
+    ownFile.current = true;
     try {
       accept(JSON.parse(await file.text()));
     } catch {
@@ -113,7 +116,10 @@ function Home({ onError, config, setConfig }: HomeProps) {
   const loadExample = async () => {
     try {
       const res = await fetch("/examples/chalet-maudit.json");
-      accept(await res.json(), true);
+      const example = await res.json();
+      // Si l'hôte a déposé son fichier pendant le chargement, on ne l'écrase pas.
+      if (ownFile.current) return;
+      accept(example, true);
     } catch {
       // Sans réseau, l'hôte peut toujours charger son propre fichier.
     }
@@ -164,7 +170,7 @@ function Home({ onError, config, setConfig }: HomeProps) {
               <span className="muted">.json</span>
             )}
           </label>
-          {!isDefault && <button className="btn btn--link" onClick={loadExample}>{t("useExample")}</button>}
+          {!isDefault && <button className="btn btn--link" onClick={() => { ownFile.current = false; loadExample(); }}>{t("useExample")}</button>}
           <button className="btn btn--primary" onClick={create} disabled={!config || !name.trim()}>{t("create")}</button>
         </section>
         <section className="panel">

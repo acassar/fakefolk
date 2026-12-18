@@ -51,6 +51,14 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
     const r = await send("settings", { turnSeconds });
     if (!r.ok) onError(r.error);
   };
+  const addBot = async () => {
+    const r = await send("addBot");
+    if (!r.ok) onError(r.error);
+  };
+  const removeBot = async (id: string) => {
+    const r = await send("removeBot", id);
+    if (!r.ok) onError(r.error);
+  };
   const start = async () => {
     const r = await send("start");
     if (!r.ok) onError(r.error);
@@ -76,14 +84,25 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
               return (
                 <li key={p.id}>
                   <Avatar c={c} color={pawnColor(i)} size={36} fallback={p.name} />
-                  <div className="col" style={{ gap: 0 }}>
-                    <strong>{p.name} {p.isHost && <span className="chip">{t("host")}</span>}</strong>
+                  <div className="col" style={{ gap: 0, flex: 1 }}>
+                    <strong>{p.bot && "🤖 "}{p.name} {p.isHost && <span className="chip">{t("host")}</span>}{p.bot && <span className="chip">{t("botTag")}</span>}</strong>
                     <span className="muted small">{c ? c.name : t("pickingCharacter")}</span>
                   </div>
+                  {p.bot && me?.isHost && (
+                    <button className="btn btn--ghost btn--small" onClick={() => removeBot(p.id)} aria-label={`${t("removeBot")} ${p.name}`}>
+                      {t("removeBot")}
+                    </button>
+                  )}
                 </li>
               );
             })}
           </ul>
+          {me?.isHost && view.players.length < MAX_PLAYERS && view.players.length < view.config.characters.length && (
+            <>
+              <button className="btn btn--ghost btn--small" onClick={addBot}>{t("addBot")}</button>
+              {view.players.length < MIN_PLAYERS && <p className="muted small" style={{ margin: 0 }}>{t("botsHelp")}</p>}
+            </>
+          )}
           {view.spectators.length > 0 && (
             <p className="muted small" style={{ margin: 0 }}>{t("spectatorsList", { names: view.spectators.join(", ") })}</p>
           )}
