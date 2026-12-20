@@ -83,6 +83,7 @@ export const DEFAULT_TEXTS = {
   campSecret: "Camp secret",
   holdToSeeCamp: "Maintiens appuyé pour voir ton camp",
   diceToRoom: "Dés : {dice}",
+  diceAttack: "Écart des dés : {base}, dégâts infligés : {amount}",
   used: "utilisé",
   stepMove: "Ton tour · étape 1 sur 3",
   stepRoom: "Ton tour · étape 2 sur 3",

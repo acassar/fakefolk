@@ -11,6 +11,7 @@ import { DeckPiles } from "./DeckPiles";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 import { campGoal } from "../shared/config";
+import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
@@ -23,7 +24,10 @@ interface Props {
 }
 
 interface Float { id: number; player: string; kind: "damage" | "heal"; amount: number }
-type DiceState = { d6: number; d4: number; rolling: boolean };
+/** Dés affichés : somme pour un déplacement, écart (et dégâts réels) pour une attaque. */
+type DiceState =
+  | { kind: "move"; d6: number; d4: number; rolling: boolean }
+  | { kind: "attack"; d6: number; d4: number; amount: number; rolling: boolean };
 /** Ce qui s'affiche au centre de l'écran, une action à la fois. */
 type Announce = { key: number; ms: number } & (
   | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
@@ -71,8 +75,11 @@ function useEffects(view: GameView) {
     lastRoom.current = Object.fromEntries(view.players.map((p) => [p.id, p.room]));
     if (last.current === null) {
       last.current = evs.at(-1)?.seq ?? 0;
-      const roll = [...evs].reverse().find((e) => e.kind === "roll") as Extract<GameEvent, { kind: "roll" }> | undefined;
-      if (roll && view.lastRoll) setDice({ d6: roll.d6, d4: roll.d4, rolling: false });
+      const roll = [...evs].reverse().find((e) => e.kind === "roll" || e.kind === "attack");
+      if (roll && view.lastRoll) {
+        if (roll.kind === "roll") setDice({ kind: "move", d6: roll.d6, d4: roll.d4, rolling: false });
+        else if (roll.kind === "attack") setDice({ kind: "attack", d6: roll.d6, d4: roll.d4, amount: roll.amount, rolling: false });
+      }
       return;
     }
     const fresh = evs.filter((e) => e.seq > last.current!);
@@ -101,10 +108,10 @@ function useEffects(view: GameView) {
           const when = e.player === view.you ? 0 : at;
           if (when > 0) setDice(null);
           later(() => {
-            setDice({ d6: e.d6, d4: e.d4, rolling: true });
+            setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: true });
             playSound("roll");
           }, when);
-          later(() => setDice({ d6: e.d6, d4: e.d4, rolling: false }), when + 950 * speed);
+          later(() => setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: false }), when + 950 * speed);
           break;
         }
         case "move": {
@@ -135,6 +142,8 @@ function useEffects(view: GameView) {
         case "attack":
           show({ key: e.seq, ms: step, kind: "attack", player: e.player, target: e.target, amount: e.amount, d6: e.d6, d4: e.d4 }, at);
           later(() => playSound("attack"), at);
+          // Les dés d'attaque remplacent ceux du déplacement, avec l'écart et non la somme.
+          later(() => setDice({ kind: "attack", d6: e.d6, d4: e.d4, amount: e.amount, rolling: false }), at);
           hitAt = { target: e.target, at: at + PACE.attackHit * speed };
           later(() => setHit((h) => ({ ...h, [e.target]: e.seq })), hitAt.at);
           break;
@@ -676,8 +685,20 @@ function Dice({ dice }: { dice: DiceState }) {
     <div className="dice-row" aria-live="polite">
       <D6 value={dice.d6} rolling={dice.rolling} />
       <D4 value={dice.d4} rolling={dice.rolling} />
-      {!dice.rolling && <b className="flip-in dice-sum">= {dice.d6 + dice.d4}</b>}
+      {!dice.rolling && <DiceResult dice={dice} />}
     </div>
+  );
+}
+
+function DiceResult({ dice }: { dice: DiceState }) {
+  const { t } = useTheme();
+  if (dice.kind === "move") return <b className="flip-in dice-sum">= {moveTotal(dice.d6, dice.d4)}</b>;
+  const base = attackBase(dice.d6, dice.d4);
+  return (
+    <b className="flip-in dice-sum" aria-label={t("diceAttack", { base, amount: dice.amount })}>
+      {base === 0 ? t("announceMiss") : `= ${base}`}
+      {base > 0 && dice.amount !== base && <small className="dice-dealt"> → −{dice.amount}</small>}
+    </b>
   );
 }
 
