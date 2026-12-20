@@ -766,11 +766,12 @@ function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (
   };
   const style = { "--announce-ms": `${a.ms}ms` } as CSSProperties;
   return (
-    <div className="announce-slot" aria-live="polite">
+    // Le journal juste dessous est déjà lu par les lecteurs d'écran : pas de seconde lecture ici.
+    <div className="announce-slot" aria-hidden="true">
       {a.kind === "say" && <div className="announce announce--text" style={style}>{a.text}</div>}
       {a.kind === "turn" && <div className="announce announce--text" style={style}>{t("turnOf", { name: label(p(a.player)) })}</div>}
       {a.kind === "attack" && (
-        <div className="announce announce--attack" style={style} role="status">
+        <div className="announce announce--attack" style={style}>
           <div className="announce-duel">
             {who(a.player)}
             <span className="announce-verb">{t("announceAttacks")}</span>
