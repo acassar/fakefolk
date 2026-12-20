@@ -694,10 +694,11 @@ function DiceResult({ dice }: { dice: DiceState }) {
   const { t } = useTheme();
   if (dice.kind === "move") return <b className="flip-in dice-sum">= {moveTotal(dice.d6, dice.d4)}</b>;
   const base = attackBase(dice.d6, dice.d4);
+  const miss = base === 0 && dice.amount === 0;
   return (
     <b className="flip-in dice-sum" aria-label={t("diceAttack", { base, amount: dice.amount })}>
-      {base === 0 && dice.amount === 0 ? t("announceMiss") : `= ${base}`}
-      {dice.amount > 0 && dice.amount !== base && <small className="dice-dealt"> → −{dice.amount}</small>}
+      {miss ? t("announceMiss") : `= ${base}`}
+      {!miss && dice.amount !== base && <small className="dice-dealt"> → −{dice.amount}</small>}
     </b>
   );
 }
