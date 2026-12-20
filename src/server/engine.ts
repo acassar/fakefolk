@@ -6,6 +6,7 @@ import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MI
 import { makeT } from "../shared/texts";
 import { MAX_BACKLOG_MS, paceOf } from "../shared/pace";
 import { pawnsOf } from "../shared/pawns";
+import { attackBase, moveTotal } from "../shared/dice";
 import { randomBytes } from "node:crypto";
 
 export type Rng = () => number;
@@ -640,7 +641,7 @@ export class Game {
     let d6: number, d4: number, sum: number;
     let guard = 0;
     do {
-      d6 = this.d(6); d4 = this.d(4); sum = d6 + d4;
+      d6 = this.d(6); d4 = this.d(4); sum = moveTotal(d6, d4);
       const r = this.config.rooms.find((x) => x.dice.includes(sum));
       if (sum === 7 || !r || r.id !== me.room) break;
     } while (++guard < 50);
@@ -880,10 +881,10 @@ export class Game {
       throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
 
     let d6 = this.d(6), d4 = this.d(4);
-    let base = Math.abs(d6 - d4);
+    let base = attackBase(d6, d4);
     if (base === 0 && this.trait(me).type === "rerollMiss") {
       this.say(this.t("logRerollMiss", { name: this.label(me) }));
-      d6 = this.d(6); d4 = this.d(4); base = Math.abs(d6 - d4);
+      d6 = this.d(6); d4 = this.d(4); base = attackBase(d6, d4);
     }
     this.lastRoll = { d6, d4 };
     const quote = this.hiddenCharacter(me) ? undefined : this.char(me)?.quote;

@@ -678,3 +678,4 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   .floor-name { width: 14px; }
   .pile-label b { font-size: 12px; }
 }
+.dice-dealt { font-size: .6em; opacity: .8; }
