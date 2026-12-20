@@ -696,8 +696,8 @@ function DiceResult({ dice }: { dice: DiceState }) {
   const base = attackBase(dice.d6, dice.d4);
   return (
     <b className="flip-in dice-sum" aria-label={t("diceAttack", { base, amount: dice.amount })}>
-      {base === 0 ? t("announceMiss") : `= ${base}`}
-      {base > 0 && dice.amount !== base && <small className="dice-dealt"> → −{dice.amount}</small>}
+      {base === 0 && dice.amount === 0 ? t("announceMiss") : `= ${base}`}
+      {dice.amount > 0 && dice.amount !== base && <small className="dice-dealt"> → −{dice.amount}</small>}
     </b>
   );
 }
