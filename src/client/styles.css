@@ -374,25 +374,46 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
   .reveal-face-body .avatar, .reveal-stamp, .reveal-title, .reveal-trait { animation-delay: 0s; }
 }
 
-/* Annonce de l'action en cours, au milieu de l'écran */
-.announce { background: var(--surface); color: var(--text); border-radius: var(--radius-l); box-shadow: var(--modal-shadow);
-  padding: 20px 28px; max-width: min(640px, calc(100vw - 32px)); text-align: center;
+/* Annonce de l'action en cours, en tête du journal (le plateau reste dégagé) */
+.announce { position: relative; overflow: hidden; background: var(--surface-high); color: var(--text);
+  border: 2px solid var(--accent); border-radius: var(--radius-m); padding: 10px 12px 12px; text-align: center;
   animation: announce var(--announce-ms, 2200ms) ease both; }
-.announce--text { font: 700 28px/1.3 var(--font-title); padding: 24px 36px; border: 2px solid var(--accent); }
-.announce--attack { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.announce-duel { display: flex; align-items: center; gap: 18px; }
-.announce-who { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 18px; max-width: 160px; }
-.announce-verb { font: 900 26px/1 var(--font-title); color: var(--damage); }
-.announce-result { display: flex; align-items: center; gap: 14px; min-height: 48px; }
-.announce-dice { font: 700 16px/1 var(--font-text); opacity: .7; }
-.announce-dmg, .announce-miss { font: 900 40px/1 var(--font-title); animation: announce-hit .5s cubic-bezier(.3,1.6,.6,1) both;
+/* Petite barre qui se vide : le temps qu'il reste avant l'action suivante. */
+.announce::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent);
+  transform-origin: left; animation: announce-time var(--announce-ms, 2200ms) linear both; opacity: .7; }
+.announce--text { font: 700 17px/1.3 var(--font-title); }
+.announce--attack { display: flex; flex-direction: column; align-items: center; gap: 6px; border-color: var(--damage); }
+.announce--attack::after { background: var(--damage); }
+.announce-duel { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.announce-who { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; line-height: 17px; max-width: 110px; overflow-wrap: anywhere; }
+.announce-verb { font: 900 18px/1 var(--font-title); color: var(--damage); }
+.announce-result { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 30px; }
+.announce-dice { font: 700 13px/1 var(--font-text); opacity: .7; }
+.announce-dmg, .announce-miss { font: 900 24px/1 var(--font-title); animation: announce-hit .5s cubic-bezier(.3,1.6,.6,1) both;
   animation-delay: calc(var(--announce-ms, 2800ms) * .35); }
 .announce-dmg { color: var(--damage); }
 .announce-miss { opacity: .75; }
-@keyframes announce { 0% { opacity: 0; transform: scale(.85); } 8% { opacity: 1; transform: none; } 92% { opacity: 1; } 100% { opacity: 0; transform: translateY(-12px); } }
-@keyframes announce-hit { from { opacity: 0; transform: scale(2.2); } to { opacity: 1; transform: none; } }
+@keyframes announce { 0% { opacity: 0; transform: translateY(-8px); } 6% { opacity: 1; transform: none; } 94% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes announce-time { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes announce-hit { from { opacity: 0; transform: scale(2); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
   .announce, .announce-dmg, .announce-miss { animation-duration: .01ms; animation-delay: 0s; }
+  .announce::after { display: none; }
+}
+/* Téléphone et tablette : le journal est loin sous le plateau, l'action s'affiche en bandeau en haut de l'écran. */
+@media (max-width: 960px) {
+  .announce-slot { position: fixed; top: calc(8px + env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 32;
+    display: flex; justify-content: center; pointer-events: none; }
+  .announce { width: min(520px, 100%); box-shadow: var(--modal-shadow); padding: 8px 12px 10px; }
+  .announce--text { font-size: 15px; line-height: 20px; }
+  .announce--attack { gap: 4px; }
+  .announce-who { flex-direction: row; gap: 6px; min-width: 0; max-width: 140px; text-align: left; font-size: 13px; line-height: 16px; }
+  .announce-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .announce-who .avatar, .announce-who .pawn { width: 28px !important; height: 28px !important; flex: none; }
+  .announce-duel { gap: 8px; max-width: 100%; }
+  .announce-verb { font-size: 14px; }
+  .announce-result { min-height: 0; white-space: nowrap; }
+  .announce-dmg, .announce-miss { font-size: 18px; }
 }
 
 /* ───────── Table de jeu : les autres joueurs, le chalet en coupe, ma carte ───────── */
@@ -648,7 +669,6 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   .end-box { padding: 20px 16px; }
   .end-box h1 { font-size: 36px; }
   .turn-banner { font-size: 30px; padding: 14px 26px; }
-  .announce--text { font-size: 22px; padding: 18px 22px; }
 }
 /* Très petit téléphone : la vignette de la pièce laisse toute la place au nom. */
 @media (max-width: 380px) {

@@ -24,7 +24,7 @@ interface Props {
 
 interface Float { id: number; player: string; kind: "damage" | "heal"; amount: number }
 type DiceState = { d6: number; d4: number; rolling: boolean };
-/** Ce qui s'affiche au centre de l'écran, une action à la fois. */
+/** L'action en cours, mise en avant en tête du journal, une à la fois. */
 type Announce = { key: number; ms: number } & (
   | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
   | { kind: "say"; text: string }
@@ -447,16 +447,17 @@ export function Board({ view, onError, onLeave }: Props) {
               </>
             )}
           </section>
-          <Log view={view} />
+          <Log view={view}>
+            {fx.announce && !fx.reveal && !dealing && (
+              <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label} />
+            )}
+          </Log>
         </aside>
       </div>
 
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
       {fx.reveal && (
         <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={fx.closeReveal} />
-      )}
-      {fx.announce && !fx.reveal && !dealing && (
-        <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label} />
       )}
       {fx.banner && (
         <div className="overlay overlay--soft">
@@ -746,7 +747,10 @@ function CardFace({ deck, deckName, card, style }: { deck: string; deckName: str
   );
 }
 
-/** L'action en cours, en grand au milieu de l'écran : « A attaque B », puis les dégâts. */
+/**
+ * L'action en cours, mise en avant en tête du journal (« A attaque B », puis les dégâts) :
+ * le plateau reste dégagé. Sur téléphone, elle s'affiche en bandeau en haut de l'écran.
+ */
 function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (p?: PlayerView) => string }) {
   const { t, pawn: pawnOf } = useTheme();
   const p = (id: string) => view.players.find((x) => x.id === id);
@@ -755,14 +759,14 @@ function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (
     const c = view.config.characters.find((x) => x.id === pl?.characterId);
     return (
       <span className="announce-who">
-        {c || !pl ? <Avatar c={c} color={pl ? pawnOf(pl.pawnId).color : "var(--accent)"} size={64} fallback={pl?.name} /> : <Pawn id={pl.pawnId} size={64} />}
+        {c || !pl ? <Avatar c={c} color={pl ? pawnOf(pl.pawnId).color : "var(--accent)"} size={40} fallback={pl?.name} /> : <Pawn id={pl.pawnId} size={40} />}
         <b>{label(pl)}</b>
       </span>
     );
   };
   const style = { "--announce-ms": `${a.ms}ms` } as CSSProperties;
   return (
-    <div className="overlay overlay--soft" aria-live="polite">
+    <div className="announce-slot" aria-live="polite">
       {a.kind === "say" && <div className="announce announce--text" style={style}>{a.text}</div>}
       {a.kind === "turn" && <div className="announce announce--text" style={style}>{t("turnOf", { name: label(p(a.player)) })}</div>}
       {a.kind === "attack" && (
@@ -995,7 +999,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
   );
 }
 
-function Log({ view }: { view: GameView }) {
+function Log({ view, children }: { view: GameView; children?: ReactNode }) {
   const { t } = useTheme();
   const ref = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -1004,6 +1008,7 @@ function Log({ view }: { view: GameView }) {
   return (
     <section className="panel" style={{ flex: 1 }}>
       <span className="label">{t("log")}</span>
+      {children}
       <ul className="log" ref={ref} role="log" aria-live="polite">
         {view.log.map((l, i) => (
           <li key={`${l.t}-${i}`} className={l.private ? "secret" : ""}>{l.text}</li>
