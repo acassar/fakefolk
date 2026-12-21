@@ -58,6 +58,26 @@ describe("mode révélation", () => {
     expect(deals.size).toBeGreaterThan(6);
   });
 
+  it("le tirage est équitable : chaque place a les mêmes chances pour chaque camp et chaque personnage", () => {
+    const n = 6, games = 3000;
+    const camp = new Map<string, number>(), char = new Map<string, number>(), first = Array(n).fill(0);
+    for (let k = 0; k < games; k++) {
+      const { g } = lobby(n, 0, k + 1);
+      g.start("p0");
+      g.players.forEach((pl, i) => {
+        camp.set(`${i}:${pl.camp}`, (camp.get(`${i}:${pl.camp}`) ?? 0) + 1);
+        char.set(`${i}:${pl.characterId}`, (char.get(`${i}:${pl.characterId}`) ?? 0) + 1);
+      });
+      first[g.players.findIndex((pl) => pl.id === g.view("p0").order[0])]++;
+    }
+    // À 6 joueurs : 2 héros, 2 méchants, 2 neutres. Chaque place devrait tomber 1 fois sur 3 dans chaque camp.
+    for (let i = 0; i < n; i++)
+      for (const c of ["hero", "villain", "neutral"]) expect(Math.abs(camp.get(`${i}:${c}`)! / games - 1 / 3)).toBeLessThan(0.04);
+    for (let i = 0; i < n; i++)
+      for (const c of config.characters) expect(Math.abs(char.get(`${i}:${c.id}`)! / games - 1 / config.characters.length)).toBeLessThan(0.025);
+    for (const f of first) expect(Math.abs(f / games - 1 / n)).toBeLessThan(0.03);
+  });
+
   it("chacun ne voit que son propre camp après la distribution", () => {
     const { g } = lobby(5);
     g.start("p0");
