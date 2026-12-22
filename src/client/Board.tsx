@@ -71,6 +71,8 @@ function useEffects(view: GameView) {
   const [revealedFx, setRevealedFx] = useState<Record<string, number>>({});
   /** Pions en train de marcher d'une pièce à l'autre. */
   const [walks, setWalks] = useState<Walk[]>([]);
+  /** Dernier KO montré à l'écran (ceux d'avant l'arrivée comptent comme montrés). */
+  const [koShown, setKoShown] = useState(() => view.events.at(-1)?.seq ?? 0);
   /** Pions retenus dans leur ancienne pièce tant que leur déplacement n'a pas été montré. */
   const [held, setHeld] = useState<Record<string, { room: string; seq: number }>>({});
   /** Dernière pièce connue de chaque joueur : point de départ de sa prochaine marche. */
@@ -207,6 +209,7 @@ function useEffects(view: GameView) {
             ms,
             start: () => {
               shown = true;
+              if (e.kind === "ko") setKoShown(e.seq);
               setReveal({ key: e.seq, player: e.player, camp: e.camp, ko: e.kind === "ko" });
               playSound("draw");
               // Le son de révélation tombe pile au retournement de la carte.
@@ -260,9 +263,12 @@ function useEffects(view: GameView) {
     setArrive((a) => ({ ...a, [w.player]: w.key }));
   }, []);
 
+  // Pions encore debout à l'écran : leur KO est arrivé mais son tour n'est pas venu. Calculé au rendu,
+  // et non dans l'effet, pour que le pion ne disparaisse pas même le temps d'une image.
+  const standing = new Set(view.events.flatMap((e) => (e.kind === "ko" && e.seq > koShown ? [e.player] : [])));
   // Dès l'arrivée d'un événement, avant même sa mise en file.
   const pending = busy || (last.current !== null && (view.events.at(-1)?.seq ?? 0) > last.current);
-  return { pending, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
+  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -283,6 +289,9 @@ export function Board({ view, onError, onLeave }: Props) {
   const mine = myTurn || !!view.decision;
   const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
+  /** Les joueurs tels que le plateau les montre : un KO n'y paraît qu'après l'attaque qui le cause. */
+  const shownPlayers = view.players.map((p) => (fx.standing.has(p.id) ? { ...p, ko: false } : p));
+  const shownMe = shownPlayers.find((p) => p.id === me.id) ?? me;
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
   const wingIdx = (room: string | null) => view.wings.findIndex((w) => room !== null && w.includes(room));
   /** Étiquette sous la figurine : « Toi », sinon le personnage s'il est connu, sinon le pseudo. L'article saute, faute de place. */
@@ -394,7 +403,7 @@ export function Board({ view, onError, onLeave }: Props) {
   }, [fx.reveal, fx.closeReveal, view.spectator]);
 
   // Les autres joueurs, autour de la table, dans l'ordre du tour (tout le monde pour un spectateur).
-  const seats = view.order.map((id) => view.players.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
+  const seats = view.order.map((id) => shownPlayers.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
 
   return (
     <div className="game">
@@ -427,7 +436,7 @@ export function Board({ view, onError, onLeave }: Props) {
                 <BoardTop decor={decor} />
                 <div className={`floors ${decor.floor === "planks" ? "floors--planks" : ""}`} ref={floorsRef}>
                   {view.wings.map((wing, wi) => (
-                    <div key={wi} className={`floor floor--${decor.walls?.[wi] ?? "plain"} ${wingIdx(me.room) === wi && !me.ko ? "floor--mine" : ""}`}>
+                    <div key={wi} className={`floor floor--${decor.walls?.[wi] ?? "plain"} ${wingIdx(me.room) === wi && !shownMe.ko ? "floor--mine" : ""}`}>
                       <div className="floor-name"><span>{cfg.wings?.[wi] ?? `${wi + 1}`}</span></div>
                       {wing.map((rid) => {
                         const r = roomOf(rid)!;
@@ -465,7 +474,7 @@ export function Board({ view, onError, onLeave }: Props) {
                                 )}
                               </div>
                             </div>
-                            <div className="room-floor">{view.players.filter((p) => shownRoom(p) === rid && !p.ko).map(pawn)}</div>
+                            <div className="room-floor">{shownPlayers.filter((p) => shownRoom(p) === rid && !p.ko).map(pawn)}</div>
                           </div>
                         );
                       })}
@@ -484,7 +493,7 @@ export function Board({ view, onError, onLeave }: Props) {
             <div className="track" style={{ gridTemplateColumns: `repeat(${trackTop + 2}, 1fr)` }} aria-label={t("damageTrack")}>
               {Array.from({ length: trackTop + 2 }, (_, d) => {
                 const ko = d === trackTop + 1;
-                const here = view.players.filter((p) => (ko ? p.ko : !p.ko && Math.min(p.damage, trackTop) === d));
+                const here = shownPlayers.filter((p) => (ko ? p.ko : !p.ko && Math.min(p.damage, trackTop) === d));
                 return (
                   <div key={d} className={`track-cell ${ko ? "track-cell--ko" : ""}`}>
                     <b>{ko ? t("ko") : d}</b>
@@ -505,7 +514,7 @@ export function Board({ view, onError, onLeave }: Props) {
               {view.spectators.length > 0 && <span className="muted small">{t("spectatorsList", { names: view.spectators.join(", ") })}</span>}
             </section>
           ) : (
-            <MyCard key={`${fx.hit[me.id] ?? 0}-${fx.healed[me.id] ?? 0}`} view={view} me={me} floats={fx.floats.filter((f) => f.player === me.id)}
+            <MyCard key={`${fx.hit[me.id] ?? 0}-${fx.healed[me.id] ?? 0}`} view={view} me={shownMe} floats={fx.floats.filter((f) => f.player === me.id)}
               hit={!!fx.hit[me.id]} healed={!!fx.healed[me.id]} myTurn={myTurn} />
           )}
         </div>
