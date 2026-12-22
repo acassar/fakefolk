@@ -111,9 +111,8 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .quote { font-style: italic; color: var(--text-muted); font-size: 14px; }
 
 /* Partie */
-.layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; }
+.layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; }
 .main-col, .side-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.room--flash { animation: room-flash 1s ease; }
 .pawn-picker { display: flex; flex-wrap: wrap; gap: 8px; }
 .pawn-choice { --fig-w: 40px; width: 54px; height: 72px; border-radius: var(--radius-m); border: 2px solid var(--on-color); display: grid; place-items: center;
   background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--pawn) 50%, var(--surface-high)), var(--surface-high)); cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,.4); transition: transform .15s, box-shadow .15s, opacity .15s; padding: 0; }
@@ -437,7 +436,6 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 }
 
 /* ───────── Table de jeu : les autres joueurs, le plateau, ma carte ───────── */
-.layout { grid-template-columns: 1fr 340px; }
 
 /* Info-bulles au survol (ou au focus clavier) */
 .tip { position: relative; cursor: help; outline: none; text-decoration: underline dotted 2px; text-underline-offset: 4px; }
@@ -599,8 +597,27 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   .pile-tip::after { left: 50%; right: auto; }
   .my-card { flex-wrap: wrap; }
 }
-@media (max-width: 960px) {
-  .layout { grid-template-columns: 1fr; }
+/* Grand écran : la partie prend la largeur libre, et le plateau grossit avec elle. */
+.app:has(> .game) { max-width: 1800px; }
+/* Le contenu du plateau ne grossit que s'il y a aussi la hauteur, pour ne pas le pousser sous l'écran. */
+@media (min-width: 1600px) and (min-height: 850px) {
+  .board { --fig-w: 46px; }
+  .board-head-sign { font-size: 15px; line-height: 18px; }
+  .floor-name { width: 26px; }
+  .floor-name span { font-size: 12px; }
+  .room-body { gap: 12px; padding: 8px 12px 6px; }
+  .room-art { width: 60px; height: 60px; }
+  .room h5 { font-size: 19px; line-height: 22px; }
+  .room p { font-size: 14.5px; line-height: 18px; }
+  .room-dice { font-size: 18px; }
+  .room-deck { font-size: 12px; line-height: 16px; }
+  .room-floor { min-height: 66px; }
+  .pawn-tag { max-width: 88px; font-size: 12px; line-height: 15px; }
+  .wing-link { width: 56px; }
+  .piles { width: 160px; }
+  .pile-stack { width: 48px; height: 66px; }
+  .pile-label b { font-size: 18px; line-height: 22px; }
+  .pile-count { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .walker-hop, .seat--turn, .seat--revealed { animation: none; }
