@@ -357,7 +357,7 @@ export function Board({ view, onError, onLeave }: Props) {
     const to = view.players.find((p) => p.id === id);
     if (!to) return false;
     const order = view.wings.flatMap((w) => w);
-    const rank = (p: PlayerView) => order.indexOf(shownRoom(p) ?? "") * 100 + view.players.indexOf(p);
+    const rank = (p: PlayerView) => order.indexOf(shownRoom(p) ?? "") * 100 + view.players.findIndex((x) => x.id === p.id);
     return rank(to) > rank(from);
   };
 
