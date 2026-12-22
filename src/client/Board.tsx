@@ -3,7 +3,8 @@ import type { Action, BoardDecor, CampKind, CardView, GameEvent, GameStats, Game
 import { amountFor, powersOf, type ActivePower, type PowerConfig, type PowerOffer } from "../shared/powers";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
-import { Avatar, ThemeSwitch } from "./Lobby";
+import { Avatar } from "./Lobby";
+import { GameMenu } from "./GameMenu";
 import { Icon, safeUrl, useTheme } from "./theme";
 import { Figurine, Pawn, PawnDot, PawnTag } from "./Pawn";
 import { D4, D6 } from "./Dice3D";
@@ -407,26 +408,20 @@ export function Board({ view, onError, onLeave }: Props) {
 
   return (
     <div className="game">
-      <header className="topbar">
-        <div className="title">
-          {cfg.name}
-          <span className="chip">{view.code}</span>
+      <div className="game-head">
+        <section className="seats" aria-label={t("otherPlayers")}>
+          {seats.map((p) => (
+            <Seat key={`${p.id}-${fx.hit[p.id] ?? 0}-${fx.healed[p.id] ?? 0}`} view={view} p={p} label={label} pick={pickable(p) ? pick : null}
+              floats={fx.floats.filter((f) => f.player === p.id)} hit={!!fx.hit[p.id]} healed={!!fx.healed[p.id]} revealedFx={!!fx.revealedFx[p.id]} />
+          ))}
+        </section>
+        <div className="game-tools">
+          <GameMenu name={cfg.name} code={view.code} onLeave={onLeave} />
+          {view.phase !== "over" && view.turnRemainingMs !== null && (
+            <TurnClock ms={view.turnRemainingMs} frozen={view.waitingFor.length > 0 || view.decisionRemainingMs !== null} mine={myTurn} />
+          )}
         </div>
-        {view.phase !== "over" &&
-          (myTurn ? <span className="chip chip--turn">{t("yourTurn")}</span> : <span className="chip">{t("turnOf", { name: label(current) })}</span>)}
-        {view.phase !== "over" && view.turnRemainingMs !== null && (
-          <TurnClock ms={view.turnRemainingMs} frozen={view.waitingFor.length > 0 || view.decisionRemainingMs !== null} mine={myTurn} />
-        )}
-        <ThemeSwitch />
-        <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
-      </header>
-
-      <section className="seats" aria-label={t("otherPlayers")}>
-        {seats.map((p) => (
-          <Seat key={`${p.id}-${fx.hit[p.id] ?? 0}-${fx.healed[p.id] ?? 0}`} view={view} p={p} label={label} pick={pickable(p) ? pick : null}
-            floats={fx.floats.filter((f) => f.player === p.id)} hit={!!fx.hit[p.id]} healed={!!fx.healed[p.id]} revealedFx={!!fx.revealedFx[p.id]} />
-        ))}
-      </section>
+      </div>
 
       <div className="layout">
         <div className="main-col">

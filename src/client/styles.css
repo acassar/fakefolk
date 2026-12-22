@@ -44,7 +44,6 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .field--small { font-size: 14px; line-height: 20px; padding: 4px 8px; width: auto; }
 .turn-clock { font-variant-numeric: tabular-nums; min-width: 52px; justify-content: center; }
 .turn-clock--urgent { background: var(--damage); color: var(--on-color); animation: bob .5s ease infinite; }
-.chip--turn { background: var(--accent); color: var(--on-color); }
 .field { font: 700 18px/26px var(--font-text); padding: 10px 14px; border-radius: var(--radius-m);
   border: 2px solid var(--text-muted); background: var(--background); color: var(--text); width: 100%; }
 .field:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
@@ -437,6 +436,19 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 
 /* ───────── Table de jeu : les autres joueurs, le plateau, ma carte ───────── */
 
+/* En haut de la partie : les autres joueurs, puis le menu flottant et le minuteur, sans ligne à eux. */
+.game-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
+.game-head > .seats { flex: 1; min-width: 0; margin-bottom: 0; }
+.game-tools { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; padding-top: 4px; }
+.game-menu { position: relative; }
+.game-menu-button { font-size: 20px; }
+.game-menu-drop { position: absolute; top: 100%; right: 0; z-index: 36; padding-top: 6px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
+@media (hover: hover) { .game-menu:hover .game-menu-drop { visibility: visible; opacity: 1; } }
+.game-menu:focus-within .game-menu-drop, .game-menu--open .game-menu-drop { visibility: visible; opacity: 1; }
+.game-menu-box { width: max-content; max-width: calc(100vw - 24px); align-items: flex-start; box-shadow: var(--modal-shadow); }
+.game-menu-box .row { max-width: 300px; }
+.game-menu-title { font: 900 20px/1.2 var(--font-title); display: flex; gap: 10px; align-items: center; }
+
 /* Info-bulles au survol (ou au focus clavier) */
 .tip { position: relative; cursor: help; outline: none; text-decoration: underline dotted 2px; text-underline-offset: 4px; }
 .tip:focus-visible { box-shadow: 0 0 0 3px var(--accent); border-radius: 4px; }
@@ -598,20 +610,27 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   .my-card { flex-wrap: wrap; }
 }
 /* Grand écran : la partie prend la largeur libre, et le plateau grossit avec elle. */
-.app:has(> .game) { max-width: 1800px; }
+.app:has(> .game) { max-width: 1800px; padding-top: 10px; padding-bottom: 12px; }
 /* Le contenu du plateau ne grossit que s'il y a aussi la hauteur, pour ne pas le pousser sous l'écran. */
 @media (min-width: 1600px) and (min-height: 850px) {
-  .board { --fig-w: 46px; }
+  .board { --fig-w: clamp(38px, 4.2vh, 46px); }
   .board-head-sign { font-size: 15px; line-height: 18px; }
   .floor-name { width: 26px; }
   .floor-name span { font-size: 12px; }
-  .room-body { gap: 12px; padding: 8px 12px 6px; }
+  .room-body { gap: 12px; padding: 6px 12px 4px; }
   .room-art { width: 60px; height: 60px; }
   .room h5 { font-size: 19px; line-height: 22px; }
   .room p { font-size: 14.5px; line-height: 18px; }
   .room-dice { font-size: 18px; }
   .room-deck { font-size: 12px; line-height: 16px; }
-  .room-floor { min-height: 66px; }
+  /* Le sol a d'avance la hauteur d'une figurine : le plateau ne grandit pas quand un pion entre. */
+  .room-floor { min-height: calc(var(--fig-w) * 1.5 + 10px); }
+  .board-head { height: 46px; }
+  .board-head-sign { top: 11px; }
+  .board { padding: 8px; }
+  .track { margin-top: 6px; }
+  .main-col { gap: 8px; }
+  .my-card { padding-top: 10px; padding-bottom: 10px; }
   .pawn-tag { max-width: 88px; font-size: 12px; line-height: 15px; }
   .wing-link { width: 56px; }
   .piles { width: 160px; }
