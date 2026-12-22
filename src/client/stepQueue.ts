@@ -8,6 +8,9 @@ export interface Step {
 }
 
 /** Joue les annonces l'une après l'autre ; celles que tout le monde a validées finissent tout de suite. */
+/** Retard au-delà duquel les plus vieilles annonces ne sont plus affichées (elles restent au journal). */
+export const MAX_WAITING_MS = 60_000;
+
 export class StepQueue {
   private waiting: Step[] = [];
   private current: Step | null = null;
@@ -18,6 +21,12 @@ export class StepQueue {
 
   push(steps: Step[]) {
     this.waiting.push(...steps);
+    // Écran resté en arrière (veille, coupure) : on revient vite au présent.
+    let late = this.waiting.reduce((n, s) => n + s.ms, 0) - MAX_WAITING_MS;
+    for (let i = 0; late > 0 && i < this.waiting.length; i++) {
+      late -= this.waiting[i].ms;
+      this.waiting[i] = { ...this.waiting[i], ms: 0 };
+    }
     if (!this.current) this.next();
   }
 

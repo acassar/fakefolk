@@ -249,7 +249,10 @@ function useEffects(view: GameView) {
   }, [view.events, view.you, view.lastRoll]);
 
   // Après l'ajout des nouvelles étapes : une annonce validée par tous peut arriver dans le même état.
-  useEffect(() => queue.skip(view.skipped), [queue, view.skipped]);
+  // Un spectateur ne clique pas : son écran garde son rythme au lieu de sauter ce qu'il n'a pas vu.
+  useEffect(() => {
+    if (!view.spectator) queue.skip(view.skipped);
+  }, [queue, view.skipped, view.spectator]);
 
   const endWalk = useCallback((w: Walk) => {
     setWalks((ws) => ws.filter((x) => x.key !== w.key));

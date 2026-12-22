@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { Game } from "../src/server/engine";
 import { Screen } from "../src/server/screens";
-import { StepQueue, type Step } from "../src/client/stepQueue";
+import { MAX_WAITING_MS, StepQueue, type Step } from "../src/client/stepQueue";
 import { DEAL_SEQ, PACE } from "../src/shared/pace";
 import type { GameConfig } from "../src/shared/types";
 
@@ -48,6 +48,26 @@ describe("« OK » des annonces", () => {
     expect(g.screenBusyUntil()).toBeLessThan(before);
   });
 
+  it("on n'attend plus le « OK » de quelqu'un qui se déconnecte", () => {
+    const { g } = setup();
+    g.acknowledge("a", DEAL_SEQ);
+    g.setConnected("b", false);
+    expect(g.dealRemainingMs).toBe(0);
+  });
+
+  it("une distribution écourtée ne rallonge pas le chrono du premier tour", () => {
+    const clock = { t: 1_000_000 };
+    const g = new Game("TEST", config, Math.random, () => clock.t);
+    g.join("a", "A");
+    for (let i = 0; i < 3; i++) g.addBot("a");
+    g.setRevealMode("a", true);
+    g.setTurnSeconds("a", 60);
+    g.start("a");
+    g.acknowledge("a", DEAL_SEQ);
+    // Reste au plus le bandeau du tour avant que le chrono parte.
+    expect(g.view("a").turnRemainingMs).toBeLessThanOrEqual(60_000 + PACE.yourTurn);
+  });
+
   it("on ne valide pas un coup d'œil", () => {
     const { g } = setup();
     const turn = g.view("a").events.find((e) => e.kind === "turn")!;
@@ -66,6 +86,15 @@ describe("files d'affichage", () => {
     s.push(2, PACE.text, 0);
     s.skip(1, 1000);
     expect(s.busyUntil(1000)).toBe(1000 + PACE.text);
+  });
+
+  it("côté écran : un gros retard ne rejoue pas les vieilles annonces", () => {
+    vi.useFakeTimers();
+    const shown: number[] = [];
+    const q = new StepQueue(() => {});
+    q.push(Array.from({ length: 30 }, (_, i) => ({ seq: i + 1, ms: 10_000, start: () => shown.push(i + 1) })));
+    vi.advanceTimersByTime(MAX_WAITING_MS);
+    expect(shown).toHaveLength(30);
   });
 
   it("côté écran : les étapes s'enchaînent, et une étape validée finit avant son terme", () => {

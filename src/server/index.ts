@@ -72,7 +72,8 @@ function scheduleBot(game: Game) {
   const now = Date.now();
   const since = pending?.since ?? now;
   const base = game.phase === "move" ? BOT_DELAY_MS * 0.8 : BOT_DELAY_MS;
-  const at = Math.max(since + base, game.screenBusyUntil() + BOT_DELAY_MS * 0.5, now + game.dealRemainingMs + base);
+  const deal = game.dealRemainingMs;
+  const at = Math.max(since + base, game.screenBusyUntil() + BOT_DELAY_MS * 0.5, deal && now + deal + base);
   const timer = setTimeout(() => {
     botTimers.delete(game.code);
     // Salon fermé, ou partie mise en pause (déconnexion) pendant l'attente : rien à jouer.

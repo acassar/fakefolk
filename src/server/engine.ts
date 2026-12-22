@@ -167,19 +167,38 @@ export class Game {
     const deal = seq === DEAL_SEQ;
     const ev = deal ? undefined : this.events.find((e) => e.seq === seq);
     if (deal ? this.dealRemainingMs <= 0 : !ev || !hasOk(ev) || this.skipped.includes(seq)) return;
-    const concerned = this.players.filter((p) => !p.bot && p.connected && (!ev || this.sees(p.id, ev))).map((p) => p.id);
-    if (!concerned.includes(id)) return;
+    if (!this.readers(seq).includes(id)) return;
     const oks = this.oks.get(seq) ?? new Set<string>();
     this.oks.set(seq, oks.add(id));
-    if (!concerned.every((p) => oks.has(p))) return;
+    this.settle(seq);
+  }
+
+  /** Les humains connectés qui voient cette annonce. */
+  private readers(seq: number) {
+    const ev = seq === DEAL_SEQ ? undefined : this.events.find((e) => e.seq === seq);
+    return this.players.filter((p) => !p.bot && p.connected && (!ev || this.sees(p.id, ev))).map((p) => p.id);
+  }
+
+  /** Termine l'annonce si tous ceux qu'on attend ont cliqué. */
+  private settle(seq: number) {
+    const oks = this.oks.get(seq);
+    const readers = this.readers(seq);
+    if (!oks || !readers.length || !readers.every((p) => oks.has(p))) return;
     this.oks.delete(seq);
-    if (deal) {
-      this.dealUntil = this.now();
-      return;
+    const before = this.turnStartsAt();
+    if (seq === DEAL_SEQ) this.dealUntil = this.now();
+    else {
+      this.skipped.push(seq);
+      if (this.skipped.length > 50) this.skipped.shift();
+      for (const s of this.screens.values()) s.skip(seq, this.now());
     }
-    this.skipped.push(seq);
-    if (this.skipped.length > 50) this.skipped.shift();
-    for (const s of this.screens.values()) s.skip(seq, this.now());
+    // Le temps de lecture économisé avait été ajouté au chrono : on le reprend.
+    if (this.turnDeadline !== null) this.turnDeadline -= before - this.turnStartsAt();
+  }
+
+  /** Instant à partir duquel le joueur actif peut agir : cartes distribuées et annonces lues. */
+  private turnStartsAt() {
+    return Math.max(this.now(), this.dealUntil, this.screenBusyUntil(this.current?.id));
   }
 
   private sees(id: string, e: { to?: string[]; except?: string[] }) {
@@ -343,6 +362,11 @@ export class Game {
     const wasPaused = this.waitingFor.length > 0;
     pl.connected = connected;
     if (connected) pl.away = false;
+    else {
+      // Un écran parti n'a plus rien à lire (au rechargement, il repart du présent) et on n'attend plus son « OK ».
+      this.screens.delete(id);
+      for (const seq of [...this.oks.keys()]) this.settle(seq);
+    }
     if (!this.running || pl.ko) return;
     if (!connected) {
       if (!pl.away) this.say(this.t("logPaused", { name: this.label(pl) }));
@@ -575,7 +599,7 @@ export class Game {
     this.pausedLeft = null;
     // Le chrono du premier tour ne part qu'après la distribution des cartes.
     // Ni avant que le joueur ait fini de voir les annonces de l'action précédente.
-    const from = Math.max(this.now(), this.dealUntil, this.screenBusyUntil(this.current!.id));
+    const from = this.turnStartsAt();
     this.turnDeadline = this.settings.turnSeconds ? from + this.settings.turnSeconds * 1000 : null;
   }
 
