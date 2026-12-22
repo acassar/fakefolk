@@ -408,7 +408,7 @@ export function Board({ view, onError, onLeave }: Props) {
         {view.phase !== "over" &&
           (myTurn ? <span className="chip chip--turn">{t("yourTurn")}</span> : <span className="chip">{t("turnOf", { name: label(current) })}</span>)}
         {view.phase !== "over" && view.turnRemainingMs !== null && (
-          <TurnClock ms={view.turnRemainingMs} frozen={view.waitingFor.length > 0} mine={myTurn} />
+          <TurnClock ms={view.turnRemainingMs} frozen={view.waitingFor.length > 0 || view.decisionRemainingMs !== null} mine={myTurn} />
         )}
         <ThemeSwitch />
         <button className="btn btn--ghost btn--small" onClick={onLeave}>{t("leave")}</button>
@@ -994,7 +994,17 @@ function decisionPick(view: GameView, label: (p?: PlayerView) => string, act: (a
 
 function Waiting({ view, label }: { view: GameView; label: (p?: PlayerView) => string }) {
   const { t } = useTheme();
-  return <p className="muted small" style={{ margin: 0 }}>{t("waitingChoice", { name: label(view.players.find((p) => p.id === view.deciding)) })}</p>;
+  return (
+    <p className="muted small" style={{ margin: 0 }}>
+      {t("waitingChoice", { name: label(view.players.find((p) => p.id === view.deciding)) })} <DecisionClock view={view} />
+    </p>
+  );
+}
+
+/** Le temps qu'il reste pour répondre hors de son tour. */
+function DecisionClock({ view }: { view: GameView }) {
+  return view.decisionRemainingMs === null ? null
+    : <TurnClock ms={view.decisionRemainingMs} frozen={view.waitingFor.length > 0} mine={!!view.decision} />;
 }
 
 /** Cible d'une carte, pouvoir proposé, carte à donner ou détruire : ce que le serveur attend de moi. */
@@ -1013,6 +1023,7 @@ function DecisionPanel({ view, label, act, boardPick }: {
   };
   return (
     <>
+      <DecisionClock view={view} />
       {power && <span className="label">{t("useOptional", { power })}</span>}
       {card && (
         <CardFace
@@ -1057,7 +1068,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
   const picked = offers.find((o) => o.index === pickMode);
   const endsTurnLabel = (power: ActivePower) => {
     const [heal] = power.do;
-    return power.do.length === 1 && heal.type === "heal" && heal.who === "self" && heal.amount !== "full"
+    return power.do.length === 1 && heal.type === "heal" && heal.who === "self" && typeof heal.amount !== "string"
       ? t("napButton", { trait: power.name, amount: amountFor(heal.amount, view.players.length) })
       : t("powerEndsTurn", { trait: power.name });
   };

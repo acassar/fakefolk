@@ -41,7 +41,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
       // Au pire : toutes les branches comptent.
-      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" && e.amount !== "same" ? amountFor(e.amount, v.players.length) : 0), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;

@@ -2,13 +2,14 @@ import type {
   Action, Award, AwardId, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
-import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 import {
-  amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
-  type ResolvedMods, type TargetKind, type TriggeredPower,
+  allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
+  type ResolvedMods, type TargetKind, type TriggeredPower, type When,
 } from "../shared/powers";
-import { applyEffect, type EffectContext, type EffectWorld } from "./effects";
+import { Agenda } from "./agenda";
+import { applyEffect, type EffectContext, type EffectWorld, type Hit } from "./effects";
 import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
 import { Screen } from "./screens";
 import { pawnsOf } from "../shared/pawns";
@@ -48,6 +49,16 @@ interface Decision {
   resolve(option: string | null): void;
 }
 
+/** Une décision en cours ; `clock` n'existe que hors du tour de son joueur. */
+interface Pending extends Decision {
+  clock?: {
+    /** Passé cet instant, c'est « non ». */
+    deadline: number;
+    /** Depuis quand le chrono du tour est arrêté. */
+    since: number;
+  };
+}
+
 interface Player {
   id: string;
   name: string;
@@ -78,6 +89,8 @@ interface Player {
   uses: number[];
   /** Pouvoirs à bouton déjà utilisés pendant ce tour : une fois par tour chacun. */
   usedThisTurn: number[];
+  /** Utilisations de chaque pouvoir depuis le début de son dernier tour. */
+  roundUses: number[];
   knownCamps: Set<string>;
   stats: PlayerStats;
 }
@@ -120,9 +133,8 @@ export class Game {
   discards: Record<string, Card[]> = {};
   lastRoll: { d6: number; d4: number } | null = null;
   /** Le choix en attente : rien d'autre n'avance tant qu'il n'est pas fait. */
-  decision: Decision | null = null;
-  /** Ce qui reste à faire, dans l'ordre : effets, réactions, fin de tour. */
-  private agenda: (() => void)[] = [];
+  decision: Pending | null = null;
+  private agenda = new Agenda();
   private attackBoost = 0;
   attackFactor = 1;
   winners: string[] | null = null;
@@ -330,7 +342,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [],
-      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], usedThisTurn: [], knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], usedThisTurn: [], roundUses: [], knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -629,7 +641,7 @@ export class Game {
 
   private get turnRemainingMs(): number | null {
     if (!this.running || this.turnDeadline === null) return null;
-    return Math.max(0, this.pausedLeft ?? this.turnDeadline - this.now());
+    return Math.max(0, this.pausedLeft ?? this.turnDeadline - (this.decision?.clock?.since ?? this.now()));
   }
 
   /**
@@ -637,19 +649,28 @@ export class Game {
    * quand le temps est écoulé. Renvoie vrai si l'état a changé.
    */
   tick(): boolean {
-    if (!this.running || this.turnDeadline === null) return false;
+    if (!this.running) return false;
     const now = this.now();
+    const clock = this.decision?.clock;
     if (this.waitingFor.length) {
-      if (this.pausedLeft === null) this.pausedLeft = Math.max(0, this.turnDeadline - now);
+      // En pause : le délai de réponse repart de zéro au retour.
+      if (clock) clock.deadline = this.reactionDeadline(this.decision!.player);
+      if (this.turnDeadline !== null && this.pausedLeft === null) this.pausedLeft = Math.max(0, this.turnDeadline - (clock?.since ?? now));
       return false;
     }
     if (this.pausedLeft !== null) {
       // Après une pause, on laisse au moins 10 s pour se remettre dans le bain.
       this.turnDeadline = now + Math.max(this.pausedLeft, 10_000);
       this.pausedLeft = null;
+      if (clock) clock.since = now;
       return true;
     }
-    if (now < this.turnDeadline) return false;
+    if (clock) {
+      if (now < clock.deadline) return false;
+      this.settleDecision(null);
+      return true;
+    }
+    if (this.turnDeadline === null || now < this.turnDeadline) return false;
     const me = this.current!;
     this.say(this.t("logTimeout", { name: this.label(me) }));
     this.abandonTurn();
@@ -689,21 +710,18 @@ export class Game {
     }
   }
 
-  /** Met des étapes à faire avant tout ce qui attend déjà. */
-  private next(...steps: (() => void)[]) {
-    this.agenda.unshift(...steps);
-  }
-
   /** Avance tant que personne n'a de choix à faire. */
   private pump() {
-    while (!this.decision && this.agenda.length && this.phase !== "over") this.agenda.shift()!();
+    this.agenda.run(() => !!this.decision || this.phase === "over");
     // Si le joueur actif s'est mis KO tout seul, on passe au suivant.
-    if (!this.decision && !this.agenda.length && this.phase !== "over" && this.current?.ko) this.endTurn();
+    if (!this.decision && this.agenda.empty && this.phase !== "over" && this.current?.ko) this.endTurn();
   }
 
   private settleDecision(option: string | null) {
     const d = this.decision!;
     this.decision = null;
+    // Le temps pris par un autre n'est pas compté au joueur actif.
+    if (d.clock && this.turnDeadline !== null) this.turnDeadline += this.now() - d.clock.since;
     d.resolve(option);
     this.pump();
   }
@@ -848,20 +866,12 @@ export class Game {
   /** La carte arrive chez `holder` : ses pouvoirs de pioche, ceux de ses voisins, puis son effet. */
   private receiveCard(holder: Player, live: LiveCard) {
     const { config, deck } = live.card;
-    const fits = (p: PowerConfig): p is Extract<PowerConfig, { when: "draw" }> =>
-      p.when === "draw" && (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
+    const fits = (p: Extract<TriggeredPower, { when: "draw" }>) =>
+      (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
     // Une carte secrète ne se montre à personne : les voisins ne peuvent pas y réagir.
-    const neighbours = config.secret ? [] : this.alive().filter((x) => x !== holder && x.room && x.room === holder.room);
-    const watchers = [holder, ...neighbours];
-    const reactions = watchers.flatMap((owner) =>
-      this.powers(owner).filter(fits)
-        .filter((p) => (p.whose ?? "self") === (owner === holder ? "self" : "roomOthers"))
-        .map((power) => () => {
-          if (live.gone || live.seen.has(power)) return;
-          live.seen.add(power);
-          this.trigger(owner, power, { drawer: holder, card: live });
-        }));
-    this.next(...reactions, () => {
+    const reactions = this.reactions("draw", holder, (power) =>
+      (config.secret && power.whose === "roomOthers") || !fits(power) ? null : { drawer: holder, card: live, power });
+    this.agenda.next(...reactions, () => {
       if (live.gone) return;
       if (holder.ko) this.discard(live.card);
       else this.playCard(holder, live.card);
@@ -917,8 +927,15 @@ export class Game {
   /** Attend le choix d'un joueur ; s'il ne peut plus en faire (KO, parti), il renonce tout de suite. */
   private ask(decision: Decision) {
     const player = this.p(decision.player);
-    if (player.ko || player.away) decision.resolve(null);
-    else this.decision = decision;
+    if (player.ko || player.away) return decision.resolve(null);
+    this.decision = decision;
+    if (player !== this.current)
+      this.decision.clock = { deadline: this.reactionDeadline(player.id), since: this.now() };
+  }
+
+  /** Le délai court une fois les annonces vues. */
+  private reactionDeadline(playerId: string) {
+    return Math.max(this.now(), this.screenBusyUntil(playerId)) + (this.config.reactionSeconds ?? REACTION_SECONDS) * 1000;
   }
 
   private sayDestroyed(card: Card) {
@@ -973,34 +990,45 @@ export class Game {
     if (this.notArrived(t))
       throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
 
+    const bonus = this.attackBoost, factor = this.attackFactor;
+    this.resetBoost();
+    this.strike(me, t, bonus, factor);
+    this.agenda.last(() => this.endTurn());
+  }
+
+  /** Les dés d'une attaque : on les montre, et on rend les dégâts à infliger. */
+  private rollAttack(me: Player, t: Player, bonus: number, factor: number, quote?: string): number | null {
     let d6 = this.d(6), d4 = this.d(4);
     let base = attackBase(d6, d4);
-    if (base === 0 && this.mods(me).rerollMiss) {
+    const mm = this.mods(me);
+    if (base === 0 && mm.rerollMiss) {
       this.say(this.t("logRerollMiss", { name: this.label(me) }));
       d6 = this.d(6); d4 = this.d(4); base = attackBase(d6, d4);
     }
     this.lastRoll = { d6, d4 };
-    const quote = this.hiddenCharacter(me) ? undefined : this.char(me)?.quote;
     if (quote) this.say(this.t("logQuote", { name: this.label(me), quote }));
-    const mm = this.mods(me);
     if (base === 0 && mm.missToOne) base = 1;
-    me.stats.attacks++;
     if (base === 0) {
-      me.stats.misses++;
       this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }), undefined, false);
       this.emit({ kind: "attack", player: me.id, target: t.id, amount: 0, d6, d4 });
-      this.resetBoost();
-      return this.endTurn();
+      return null;
     }
-    let dmg = base + mm.attackBonus + this.attackBoost;
-    dmg *= this.attackFactor;
-    this.resetBoost();
-    dmg = Math.max(0, dmg - this.mods(t).defense);
+    const dmg = Math.max(0, (base + mm.attackBonus + bonus) * factor - this.mods(t).defense);
     this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
     this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
-    this.damage(t, dmg, me);
-    if (dmg > 0) this.retaliate(t, me);
-    this.agenda.push(() => this.endTurn());
+    return dmg;
+  }
+
+  /** `me` attaque `t`. `echo` : une contre-attaque, qui ne déclenche pas d'autres réactions. */
+  private strike(me: Player, t: Player, bonus = 0, factor = 1, echo = false) {
+    const quote = this.hiddenCharacter(me) ? undefined : this.char(me)?.quote;
+    me.stats.attacks++;
+    const amount = this.rollAttack(me, t, bonus, factor, quote);
+    if (amount === null) {
+      me.stats.misses++;
+      return;
+    }
+    this.hurt({ victim: t, amount, by: me, echo, attack: { reroll: () => this.rollAttack(me, t, bonus, factor) ?? 0 } });
   }
 
   private resetBoost() {
@@ -1024,8 +1052,9 @@ export class Game {
   // ------------------------------------------------------- pouvoirs personnels
 
   private spent(pl: Player, p: PowerConfig, index: number) {
-    return p.when !== "passive" && p.uses !== undefined &&
-      (pl.uses[index] ?? 0) >= amountFor(p.uses, this.players.length);
+    if (p.when === "passive" || p.uses === undefined) return false;
+    const used = "per" in p && p.per === "round" ? pl.roundUses : pl.uses;
+    return (used[index] ?? 0) >= amountFor(p.uses, this.players.length);
   }
 
   /** Les pouvoirs à bouton que le joueur actif peut utiliser maintenant, avec leurs cibles. */
@@ -1049,7 +1078,7 @@ export class Game {
     const power = this.char(me)!.powers[index] as ActivePower;
     me.usedThisTurn.push(index);
     // `pump` passe au joueur suivant si le pouvoir a mis son porteur KO.
-    if (power.when === "insteadOfMove") this.agenda.push(() => me.ko || this.endTurn());
+    if (power.when === "insteadOfMove") this.agenda.last(() => me.ko || this.endTurn());
     this.fire(me, power, { target: offer.targets ? this.p(targetId!) : undefined }, "logPower");
   }
 
@@ -1057,43 +1086,45 @@ export class Game {
   private fire(owner: Player, power: ActivePower | TriggeredPower, roles: Partial<Context>, line?: "logPower") {
     const index = this.char(owner)!.powers.indexOf(power);
     owner.uses[index] = (owner.uses[index] ?? 0) + 1;
-    const custom = this.powerLine(power, owner, roles.target ?? roles.attacker ?? roles.drawer);
+    owner.roundUses[index] = (owner.roundUses[index] ?? 0) + 1;
+    const custom = this.powerLine(power, owner, roles.target ?? roles.attacker ?? roles.drawer ?? roles.victim);
     const text = custom ?? (line ? this.t(line, { name: this.label(owner), power: power.name }) : null);
     if (text) this.say(text);
     this.run(power.do, { ...roles, self: owner, fromCard: false, source: power.name });
   }
 
   /** Un pouvoir de réaction : il agit seul, ou on demande à son porteur (et la cible s'il en faut une). */
-  private trigger(owner: Player, power: TriggeredPower, roles: Partial<Context>) {
+  private trigger(owner: Player, power: TriggeredPower, roles: Partial<Context> & { power?: PowerConfig }) {
     const index = this.char(owner)!.powers.indexOf(power);
-    if (owner.ko || this.spent(owner, power, index)) return;
+    const live = roles.card;
+    if (owner.ko || this.spent(owner, power, index) || live?.gone || live?.seen.has(power)) return;
+    if (roles.attacker?.ko && allEffects(power.do).some((e) => "who" in e && e.who === "attacker")) return;
+    // Une réaction avant les dégâts n'a plus d'objet s'il n'en reste pas.
+    if (power.when === "beforeHurt" && !(roles.hit!.amount > 0 && (!power.lethal || roles.hit!.amount >= owner.hp))) return;
     const targets = power.target ? this.targets(owner, power.target) : null;
     if (targets && !targets.length) return;
-    if (!power.optional && !targets) return this.fire(owner, power, roles, "logPower");
+    const go = (target?: Player) => {
+      live?.seen.add(power);
+      this.fire(owner, power, { ...roles, target }, "logPower");
+    };
+    const ask = power.choice === "ask";
+    if (!ask && !targets) return go();
     const options: Decision["options"] = targets
       ? targets.map((id) => ({ id, kind: "player", player: id }))
       : [{ id: "yes", kind: "yes" }];
-    if (power.optional) options.push({ id: "no", kind: "no" });
+    if (ask) options.push({ id: "no", kind: "no" });
     this.ask({
-      player: owner.id, card: roles.card?.card ?? null, power: power.name, options, helps: helpsTarget(power.do),
+      player: owner.id, card: live?.card ?? null, power: power.name, options, helps: helpsTarget(power.do),
       resolve: (id) => {
-        if (!id || id === "no") return;
-        this.fire(owner, power, { ...roles, target: targets ? this.p(id) : undefined }, "logPower");
+        if (id && id !== "no") go(targets ? this.p(id) : undefined);
+        else live?.seen.add(power);
       },
     });
   }
 
-  /** Pouvoirs qui répondent à une attaque encaissée. */
-  private retaliate(victim: Player, attacker: Player) {
-    this.next(...this.powers(victim).flatMap((power) =>
-      power.when !== "attacked" ? [] : () => {
-        if (!attacker.ko) this.trigger(victim, power, { attacker });
-      }));
-  }
-
   private run(effects: Effect[], ctx: Context) {
     const world = this.world();
-    this.next(...effects.map((e) => () => applyEffect(world, e, ctx)));
+    this.agenda.next(...effects.map((e) => () => applyEffect(world, e, ctx)));
   }
 
   /** La phrase du thème pour ce pouvoir, s'il en a une. */
@@ -1131,7 +1162,9 @@ export class Game {
         this.heal(to, amount === "full" ? to.maxHp : amount, fromCard);
         return to.hp - before;
       },
-      damage: (to, amount, by) => this.damage(to, amount, by),
+      damage: (to, amount, by, echo) => this.damage(to, amount, by, echo),
+      hpOf: (pl) => pl.hp,
+      attack: (by, target) => this.strike(by, target, 0, 1, true),
       peekCamp: (by, of) => {
         by.knownCamps.add(of.id);
         this.say(this.t("logSpy", { name: this.label(by), target: this.label(of) }));
@@ -1193,7 +1226,24 @@ export class Game {
     }
   }
 
-  private damage(pl: Player, amount: number, by: Player | null) {
+  private damage(pl: Player, amount: number, by: Player | null, echo = false) {
+    this.hurt({ victim: pl, amount, by, echo });
+  }
+
+  /** Des dégâts arrivent : les réactions qui peuvent les changer passent d'abord. */
+  private hurt(hit: Hit<Player>) {
+    if (hit.victim.ko || hit.amount <= 0 || this.phase === "over") return;
+    const before = hit.echo ? [] : this.reactions("beforeHurt", hit.victim, (power) => {
+      if (power.lethal && hit.amount < hit.victim.hp) return null;
+      if (!hit.attack && allEffects(power.do).some((e) => e.type === "rerollAttack")) return null;
+      return { victim: hit.victim, attacker: hit.by ?? undefined, hit, echo: true };
+    });
+    if (!before.length) return this.applyHit(hit);
+    this.agenda.next(...before, () => this.applyHit(hit));
+  }
+
+  private applyHit(hit: Hit<Player>) {
+    const { victim: pl, amount, by } = hit;
     if (pl.ko || amount <= 0 || this.phase === "over") return;
     const dealt = Math.min(amount, pl.hp);
     this.emit({ kind: "damage", player: pl.id, amount: dealt });
@@ -1203,7 +1253,44 @@ export class Game {
       by.stats.biggestHit = Math.max(by.stats.biggestHit, dealt);
     }
     pl.hp -= amount;
-    if (pl.hp > 0) return;
+    if (pl.hp <= 0) this.knockOut(pl, by);
+    if (!hit.echo && this.running) this.afterHit(hit);
+  }
+
+  private afterHit(hit: Hit<Player>) {
+    const { victim, by } = hit;
+    const roles = { victim, hit, echo: true };
+    if (hit.attack && by) {
+      this.agenda.next(
+        ...this.reactions("attackHit", by, () => roles),
+        ...this.reactions("attacked", victim, () => ({ ...roles, attacker: by })),
+      );
+    }
+    this.agenda.next(...this.reactions("hurt", victim, () => roles));
+  }
+
+  /**
+   * Les réactions `when` de ceux que `about` concerne : lui-même, ou les autres qui surveillent leur pièce
+   * (`roomOthers`) ou la table (`others`). `roles` rend null pour une réaction qui ne s'applique pas.
+   */
+  private reactions<W extends When>(
+    when: W,
+    about: Player,
+    roles: (power: Extract<TriggeredPower, { when: W }>) => Partial<Context> | null,
+  ): (() => void)[] {
+    return this.alive().flatMap((owner) => {
+      const near = !!about.room && owner.room === about.room;
+      return this.powers(owner).flatMap((power) => {
+        if (power.when !== when) return [];
+        const whose = ("whose" in power && power.whose) || "self";
+        const concerned = owner === about ? whose === "self" : whose === "others" || (whose === "roomOthers" && near);
+        const found = concerned ? roles(power as Extract<TriggeredPower, { when: W }>) : null;
+        return found ? [() => this.trigger(owner, power as TriggeredPower, found)] : [];
+      });
+    });
+  }
+
+  private knockOut(pl: Player, by: Player | null) {
     pl.hp = 0;
     pl.ko = true;
     pl.revealed = true;
@@ -1252,7 +1339,7 @@ export class Game {
       if (ok) winners.push(pl.id);
     }
     this.phase = "over";
-    this.agenda = [];
+    this.agenda.clear();
     this.decision = null;
     this.winners = winners;
     this.stats = this.computeStats();
@@ -1284,7 +1371,7 @@ export class Game {
     me.hasPlayed = true;
     me.usedThisTurn = [];
     this.resetBoost();
-    this.agenda = [];
+    this.agenda.clear();
     this.decision = null;
     const n = this.order.length;
     let wrapped = false;
@@ -1308,6 +1395,8 @@ export class Game {
     }
     // Le retardataire révélé est « arrivé » dès que son tour suivant commence.
     this.current!.lateShield = false;
+    // Nouveau tour de ce joueur : ses réactions « par tour de table » sont de nouveau disponibles.
+    this.current!.roundUses = [];
     this.phase = "move";
     this.lastRoll = null;
     this.current!.stats.turns++;
@@ -1352,6 +1441,7 @@ export class Game {
         ? { card: d.card ? this.cardView(d.card) : null, power: d.power, options: d.options, helps: d.helps }
         : null,
       deciding: d?.player ?? null,
+      decisionRemainingMs: d?.clock ? Math.max(0, d.clock.deadline - this.now()) : null,
       attackFactor: this.attackFactor,
       attackBonus: this.attackBoost,
       offers: me ? this.offers(me) : [],

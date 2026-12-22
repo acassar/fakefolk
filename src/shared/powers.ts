@@ -41,9 +41,10 @@ export type ResolvedMods = Record<(typeof NUMBER_MODS)[number], number> & Record
 /**
  * Qui subit un effet. `self` : le porteur du pouvoir ou de la carte ; `target` : le joueur choisi ;
  * `attacker` : celui qui vient d'attaquer ; `drawer` : celui qui vient de piocher ; `room` : tout le monde
- * dans la pièce du porteur ; `roomOthers` : les mêmes sans lui ; `wingOthers` : les autres de son aile.
+ * dans la pièce du porteur ; `roomOthers` : les mêmes sans lui ; `wingOthers` : les autres de son aile ;
+ * `victim` : celui qui subit les dégâts auxquels on réagit.
  */
-export const WHO = ["self", "target", "attacker", "drawer", "room", "roomOthers", "wingOthers"] as const;
+export const WHO = ["self", "target", "attacker", "drawer", "victim", "room", "roomOthers", "wingOthers"] as const;
 export type Who = (typeof WHO)[number];
 
 export type CampCondition = CampKind | `not-${CampKind}`;
@@ -52,9 +53,17 @@ export type Effect = {
   /** Phrase du journal à la place de celle par défaut : `{name}` (qui subit, ou qui se fait voler), `{self}`, `{amount}`, `{roll}`, `{card}`. */
   log?: string;
 } & (
-  /** `"full"` : retour aux PV max. */
-  | { type: "heal"; who: Who; amount: Amount | "full" }
-  | { type: "damage"; who: Who; amount: Amount }
+  /** `"full"` : retour aux PV max. `"same"` : autant que les dégâts auxquels on réagit. */
+  | { type: "heal"; who: Who; amount: Amount | "full" | "same" }
+  | { type: "damage"; who: Who; amount: Amount | "same" }
+  /** Avant qu'un voisin encaisse : le porteur prend une partie des dégâts à sa place. */
+  | { type: "takeOver"; amount: Amount | "same" }
+  /** Avant des dégâts qui mettraient le porteur KO : il reste à `hp` PV. */
+  | { type: "endure"; hp: Amount }
+  /** Avant d'encaisser une attaque : l'attaquant relance ses dés. */
+  | { type: "rerollAttack" }
+  /** Le porteur attaque son attaquant, sans compter pour son tour. */
+  | { type: "counterAttack" }
   /** Le porteur découvre en secret le camp du joueur visé. */
   | { type: "peekCamp"; who: Who }
   /** La prochaine attaque de ce tour fait `bonus` dégâts de plus, puis les multiplie par `factor`. */
@@ -100,21 +109,30 @@ export type PowerConfig = {
       do: Effect[];
     }
   | ({
-      /** Réaction automatique, ou proposée au joueur avec `optional`. */
-      optional?: boolean;
+      /** `ask` : le joueur décide s'il réagit ; `auto` (par défaut) : la réaction part toute seule. */
+      choice?: "ask" | "auto";
       uses?: Amount;
+      /** `uses` compte par partie (par défaut) ou entre deux tours du porteur. */
+      per?: "game" | "round";
       target?: TargetKind;
       do: Effect[];
     } & (
       /** Après avoir survécu à une attaque qui a fait des dégâts. */
       | { when: "attacked" }
+      /** Après une attaque du porteur qui a fait des dégâts. */
+      | { when: "attackHit" }
+      /** Avant des dégâts, qu'on peut encore changer ; `lethal` : seulement s'ils mettraient KO. */
+      | { when: "beforeHurt"; whose?: "self" | "roomOthers"; lethal?: boolean }
+      /** Après des dégâts. */
+      | { when: "hurt"; whose?: "self" | "roomOthers" | "others" }
       /** Quand une carte est piochée (par soi, ou par un autre dans sa pièce), avant qu'elle agisse. */
       | { when: "draw"; deck?: string; tag?: string; whose?: "self" | "roomOthers" }
     ))
 );
 
 export type ActivePower = Extract<PowerConfig, { when: "turn" | "insteadOfMove" }>;
-export type TriggeredPower = Extract<PowerConfig, { when: "attacked" | "draw" }>;
+export type TriggeredPower = Exclude<PowerConfig, ActivePower | { when: "passive" }>;
+export type When = TriggeredPower["when"];
 
 /** Un bouton de pouvoir que le joueur peut utiliser maintenant. */
 export interface PowerOffer {
@@ -207,6 +225,15 @@ export function modsErrors(where: string, mods: unknown): string[] {
 }
 
 const GROUPS: Who[] = ["room", "roomOthers", "wingOthers"];
+/** Les réactions à des dégâts : `"same"` y désigne leur montant. */
+const HURTS = ["attacked", "attackHit", "beforeHurt", "hurt"];
+/** Les effets qui ne valent que pour une réaction précise. */
+const ONLY: Partial<Record<Effect["type"], { when: string; whose: string }>> = {
+  takeOver: { when: "beforeHurt", whose: "roomOthers" },
+  endure: { when: "beforeHurt", whose: "self" },
+  rerollAttack: { when: "beforeHurt", whose: "self" },
+  counterAttack: { when: "attacked", whose: "self" },
+};
 
 /** Ce que le contexte d'une liste d'effets permet de désigner. */
 export interface EffectScope {
@@ -218,6 +245,8 @@ export interface EffectScope {
   target?: unknown;
   /** La liste peut agir pendant le tour du porteur, avant son attaque. */
   canBoost: boolean;
+  /** La réaction qui porte la liste, et qui elle surveille. */
+  trigger?: { when: unknown; whose: unknown };
 }
 
 /** Ce que chaque effet demande, en plus de `who`. Oublier un effet ici est une erreur de compilation. */
@@ -227,6 +256,10 @@ const EFFECTS: Record<Effect["type"], { who: boolean; amounts?: string[]; drawn?
   peekCamp: { who: true },
   boostAttack: { who: true },
   stealItem: { who: true },
+  takeOver: { who: false, amounts: ["amount"] },
+  endure: { who: false, amounts: ["hp"] },
+  rerollAttack: { who: false },
+  counterAttack: { who: false },
   pull: { who: true },
   roll: { who: false },
   ifCamp: { who: true },
@@ -240,8 +273,12 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
   if (!isObject(e) || !Object.hasOwn(EFFECTS, String(e.type))) return [`${where} : effet inconnu.`];
   const type = e.type as Effect["type"];
   const spec = EFFECTS[type];
-  const full = type === "heal" && e.amount === "full";
-  const errors = full ? [] : (spec.amounts ?? []).flatMap((k) => amountErrors(where, k, e[k]));
+  const word = (type === "heal" && e.amount === "full") ||
+    (["heal", "damage", "takeOver"].includes(type) && e.amount === "same" && HURTS.includes(String(scope.trigger?.when)));
+  const errors = word ? [] : (spec.amounts ?? []).flatMap((k) => amountErrors(where, k, e[k]));
+  const only = ONLY[type];
+  if (only && (scope.trigger?.when !== only.when || scope.trigger.whose !== only.whose))
+    errors.push(`${where} : « ${type} » demande « when » : "${only.when}" et « whose » : "${only.whose}".`);
   // `ifCamp` juge un joueur à la fois : sa branche ne saurait pas lequel d'un groupe a été retenu.
   const allowed = type === "ifCamp" ? scope.who.filter((w) => !GROUPS.includes(w)) : scope.who;
   if (spec.who && !allowed.includes(e.who as Who)) errors.push(`${where} : « who » doit valoir ${quoted(allowed)}.`);
@@ -270,7 +307,12 @@ export function effectListErrors(where: string, effects: unknown, scope: EffectS
   return effects.flatMap((e) => effectErrors(where, e, scope));
 }
 
-const WHEN = ["passive", "turn", "insteadOfMove", "attacked", "draw"];
+const WHEN = ["passive", "turn", "insteadOfMove", "attacked", "attackHit", "beforeHurt", "hurt", "draw"];
+const WHOSE: Record<string, string[]> = {
+  beforeHurt: ["self", "roomOthers"],
+  hurt: ["self", "roomOthers", "others"],
+  draw: ["self", "roomOthers"],
+};
 
 export function powerErrors(where: string, raw: unknown, decks: string[] = []): string[] {
   if (!isObject(raw) || typeof raw.name !== "string" || !raw.name || typeof raw.text !== "string")
@@ -289,19 +331,23 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers"], drawn: false, decks, target: raw.target, canBoost: false };
   scope.canBoost = raw.when === "turn" || (raw.when === "draw" && raw.whose !== "roomOthers");
   if (raw.uses !== undefined) errors.push(...amountErrors(at, "uses", raw.uses));
-  if (raw.optional !== undefined && typeof raw.optional !== "boolean") errors.push(`${at} : « optional » doit valoir true ou false.`);
+  if (raw.choice !== undefined && raw.choice !== "ask" && raw.choice !== "auto") errors.push(`${at} : « choice » doit valoir "ask" ou "auto".`);
+  if (raw.per !== undefined && raw.per !== "game" && raw.per !== "round") errors.push(`${at} : « per » doit valoir "game" ou "round".`);
+  const whose = WHOSE[String(raw.when)];
+  if (raw.whose !== undefined && !whose?.includes(String(raw.whose)))
+    errors.push(whose ? `${at} : « whose » doit valoir ${quoted(whose)}.` : `${at} : « whose » n'a pas de sens ici.`);
+  scope.trigger = { when: raw.when, whose: raw.whose ?? "self" };
   if (raw.target !== undefined) {
     if ((TARGETS as readonly string[]).includes(String(raw.target))) scope.who.push("target");
     else errors.push(`${at} : « target » doit valoir ${quoted(TARGETS)}.`);
   }
   if (raw.when === "attacked") scope.who.push("attacker");
+  else if (HURTS.includes(String(raw.when))) scope.who.push("victim");
   if (raw.when === "draw") {
     scope.who.push("drawer");
     scope.drawn = true;
     if (raw.deck !== undefined && !decks.includes(String(raw.deck))) errors.push(`${at} : pioche « ${String(raw.deck)} » inconnue.`);
     if (raw.tag !== undefined && typeof raw.tag !== "string") errors.push(`${at} : « tag » doit être un texte.`);
-    if (raw.whose !== undefined && raw.whose !== "self" && raw.whose !== "roomOthers")
-      errors.push(`${at} : « whose » doit valoir "self" ou "roomOthers".`);
   }
   return [...errors, ...effectListErrors(at, raw.do, scope)];
 }

@@ -87,6 +87,7 @@ export function validateConfig(raw: unknown): string[] {
       if (!covered.has(d)) errors.push(`Aucune pièce pour le total ${d}.`);
   }
 
+  if (c.reactionSeconds !== undefined && !posInt(c.reactionSeconds)) errors.push("« reactionSeconds » doit être un entier positif.");
   const deckIds = (Array.isArray(c.decks) ? c.decks : []).map((d) => d.id);
   if (!Array.isArray(c.decks) || c.decks.length === 0) errors.push("Il faut au moins une pioche.");
   for (const deck of c.decks ?? []) {
@@ -131,6 +132,9 @@ export const TURN_SECONDS_OPTIONS = [0, 60, 90, 120, 180, 300];
  * puis chacun voit sa carte. Personne ne peut jouer avant la fin.
  */
 export const DEAL_STEPS = { shuffle: 2600, deal: 2400, reveal: 20000 };
+/** Temps laissé à un joueur pour répondre hors de son tour, si le thème n'en dit rien. */
+export const REACTION_SECONDS = 15;
+
 export const DEAL_MS = DEAL_STEPS.shuffle + DEAL_STEPS.deal + DEAL_STEPS.reveal;
 
 /** Erreurs de la liste de pions d'un thème (absente = pions par défaut). */
