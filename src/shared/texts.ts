@@ -28,6 +28,7 @@ export const DEFAULT_TEXTS = {
   waitingHost: "En attente du lancement par l'hôte.",
   addBot: "+ Ajouter un bot",
   yourPawn: "Ton pion",
+  youTag: "Toi",
   pawnTakenBy: "{pawn} : pris par {name}",
   removeBot: "Retirer",
   botTag: "bot",

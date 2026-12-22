@@ -5,7 +5,7 @@ import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
 import { Icon, safeUrl, useTheme } from "./theme";
-import { Figurine, Pawn, PawnDot } from "./Pawn";
+import { Figurine, Pawn, PawnDot, PawnTag } from "./Pawn";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
@@ -283,6 +283,8 @@ export function Board({ view, onError, onLeave }: Props) {
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
   const wingIdx = (room: string | null) => view.wings.findIndex((w) => room !== null && w.includes(room));
+  /** Étiquette sous la figurine : « Toi », sinon le personnage s'il est connu, sinon le pseudo. L'article saute, faute de place. */
+  const tagOf = (p: PlayerView) => (p.id === me.id ? t("youTag") : label(p).replace(/^(le |la |les |l['’])/i, ""));
   const deckName = (id: string) => cfg.decks.find((d) => d.id === id)?.name ?? id;
 
   const act = async (a: Action) => {
@@ -373,6 +375,7 @@ export function Board({ view, onError, onLeave }: Props) {
         <span className={flip ? "piece-art piece-art--flip" : "piece-art"}>
           <Figurine look={look} acting={acting} />
         </span>
+        <PawnTag color={look.color} name={tagOf(p)} />
         {fx.hit[p.id] && <span className="impact" />}
       </button>
     );
@@ -468,9 +471,10 @@ export function Board({ view, onError, onLeave }: Props) {
                       <WingLink wing={wi} kind={decor.links} />
                     </div>
                   ))}
-                  {fx.walks.map((w) => (
-                    <Walker key={w.key} walk={w} area={floorsRef} wingOf={wingIdx} pawnId={view.players.find((p) => p.id === w.player)?.pawnId ?? ""} onDone={fx.endWalk} />
-                  ))}
+                  {fx.walks.map((w) => {
+                    const p = view.players.find((x) => x.id === w.player);
+                    return p && <Walker key={w.key} walk={w} area={floorsRef} wingOf={wingIdx} pawnId={p.pawnId} name={tagOf(p)} onDone={fx.endWalk} />;
+                  })}
                 </div>
               </div>
               <DeckPiles config={cfg} counts={view.deckCounts} drawn={fx.drawn} />
@@ -583,7 +587,11 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
   const inner = (
     <>
       {floats.map((f) => <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>)}
-      {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={42} /> : <Pawn id={p.pawnId} size={42} />}
+      {/* La figurine reste visible une fois le personnage connu : c'est elle qu'on cherche sur le plateau. */}
+      <span className="seat-face">
+        {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={42} /> : <Pawn id={p.pawnId} size={42} />}
+        {c && <Pawn id={p.pawnId} size={24} />}
+      </span>
       <span className="seat-info">
         {c ? (
           pick || !c.powers.length ? <span className="seat-role">{label(p)}</span> : (
@@ -673,8 +681,8 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
 interface Walk { key: number; player: string; from: string; to: string }
 
 /** Un pion qui marche d'une pièce à l'autre, en passant par les escaliers ou échelles du thème s'il change d'aile. */
-function Walker({ walk, area, wingOf, pawnId, onDone }: {
-  walk: Walk; area: React.RefObject<HTMLDivElement | null>; wingOf: (room: string | null) => number; pawnId: string; onDone: (w: Walk) => void;
+function Walker({ walk, area, wingOf, pawnId, name, onDone }: {
+  walk: Walk; area: React.RefObject<HTMLDivElement | null>; wingOf: (room: string | null) => number; pawnId: string; name: string; onDone: (w: Walk) => void;
 }) {
   const { pawn } = useTheme();
   const look = pawn(pawnId);
@@ -734,6 +742,7 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
       <span ref={turnRef} className="walker-turn">
         <span className={look.walkArt ? undefined : "walker-hop"}><Figurine look={look} walking /></span>
       </span>
+      <PawnTag color={look.color} name={name} />
     </span>
   );
 }

@@ -10,6 +10,11 @@ export function Figurine({ look, walking, acting }: { look: PawnLook; walking?: 
   );
 }
 
+/** Le nom sous une figurine, à la couleur du pion : on sait qui est qui sans survoler. */
+export function PawnTag({ color, name }: { color: string; name: string }) {
+  return <span className="pawn-tag" style={{ background: color }}>{name}</span>;
+}
+
 /** Le pion d'un joueur en médaillon : le buste de sa figurine sur un fond à sa couleur. */
 export function Pawn({ id, size = 26, label }: { id: string; size?: number; label?: string }) {
   const look = useTheme().pawn(id);
