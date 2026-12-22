@@ -5,7 +5,7 @@ import { validateConfig } from "../src/shared/config";
 import type { Condition } from "../src/shared/victory";
 import type { GameConfig } from "../src/shared/types";
 
-const config: GameConfig = JSON.parse(readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"));
+const config: GameConfig = JSON.parse(readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"));
 
 function seeded(seed: number) {
   return () => ((seed = (seed * 1664525 + 1013904223) % 4294967296), seed / 4294967296);

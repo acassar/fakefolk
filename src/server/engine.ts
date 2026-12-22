@@ -8,7 +8,7 @@ import {
   allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
   type CampCondition, type ResolvedMods, type TargetKind, type TriggeredPower, type When,
 } from "../shared/powers";
-import { campWins, meets, type CardFilter, type Counter } from "../shared/victory";
+import { allConditions, campWins, meets, type CardFilter, type Counter } from "../shared/victory";
 import { Agenda } from "./agenda";
 import { applyEffect, matchesCamp, type EffectContext, type EffectWorld, type Hit } from "./effects";
 import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
@@ -100,6 +100,12 @@ interface Player {
   usedThisTurn: number[];
   /** Utilisations de chaque pouvoir depuis le début de son dernier tour. */
   roundUses: number[];
+  /** Ce tour : peut attaquer dans une aile voisine. */
+  reach: boolean;
+  extraTurns: number;
+  marks: Record<string, number>;
+  /** Sa mise secrète. */
+  picked: string | null;
   knownCamps: Set<string>;
   stats: PlayerStats;
 }
@@ -284,7 +290,7 @@ export class Game {
   /** Ce pouvoir du personnage agit-il ? Il faut le bon camp et, en mode révélation, s'être révélé. */
   private awake(pl: Player, power: PowerConfig) {
     // Un pouvoir de camp trahit le camp : il faut toujours s'être révélé pour s'en servir.
-    if ((this.settings.revealMode || power.camp) && !pl.revealed) return false;
+    if ((this.settings.revealMode || power.camp) && !pl.revealed && !power.hidden) return false;
     return !power.camp || power.camp === pl.camp;
   }
 
@@ -352,7 +358,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [],
-      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], reach: false, extraTurns: 0, marks: {}, picked: null, knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -557,7 +563,7 @@ export class Game {
     this.players.forEach((pl, i) => {
       const c = this.char(pl)!;
       pl.camp = dealt[i];
-      pl.hp = pl.maxHp = c.hp;
+      pl.hp = pl.maxHp = typeof c.hp === "number" ? c.hp : c.hp.base + this.d(c.hp.die);
       pl.stats = emptyStats();
       if (pl.camp === "neutral") pl.objectiveId = c.objective ?? null;
     });
@@ -751,6 +757,10 @@ export class Game {
   private dispatch(me: Player, a: Action) {
     switch (a.type) {
       case "reveal": return this.reveal(me);
+      case "designate": {
+        if (!this.designation(me)?.targets.includes(a.target)) throw new GameError("Cible invalide.");
+        return this.designate(me, this.p(a.target));
+      }
       case "power": return this.usePower(me, a.power, a.target);
       case "roll": this.need("move"); return this.roll(me);
       case "chooseRoom": {
@@ -969,9 +979,10 @@ export class Game {
       other: () => true,
       otherWithItems: (x) => x.items.length > 0,
       room: (x) => !!me.room && x.room === me.room,
+      roomAndSelf: (x) => x === me || (!!me.room && x.room === me.room),
       wing: (x) => !!me.room && this.wingOf(x.room) === this.wingOf(me.room),
     };
-    return this.alive().filter((x) => x !== me && ok[kind](x)).map((x) => x.id);
+    return this.alive().filter((x) => (x !== me || kind === "roomAndSelf") && ok[kind](x)).map((x) => x.id);
   }
 
   private giveItem(to: Player, it: Card) {
@@ -1004,11 +1015,16 @@ export class Game {
     return it.name;
   }
 
+  /** Dans son aile, ou une aile voisine s'il a ce tour-ci le bras long. */
+  private inReach(me: Player, t: Player) {
+    if (!me.room || !t.room) return false;
+    return Math.abs(this.wingOf(t.room) - this.wingOf(me.room)) <= (me.reach ? 1 : 0);
+  }
+
   private attack(me: Player, targetId: string) {
     const t = this.p(targetId);
     if (t.ko || t.id === me.id) throw new GameError("Cible invalide.");
-    if (!me.room || this.wingOf(t.room) !== this.wingOf(me.room))
-      throw new GameError("Cette personne n'est pas dans ton aile.");
+    if (!this.inReach(me, t)) throw new GameError("Cette personne n'est pas dans ton aile.");
     if (this.notArrived(t))
       throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
 
@@ -1020,9 +1036,10 @@ export class Game {
 
   /** Les dés d'une attaque : on les montre, et on rend les dégâts à infliger. */
   private rollAttack(me: Player, t: Player, bonus: number, factor: number, quote?: string): number | null {
-    let d6 = this.d(6), d4 = this.d(4);
-    let base = attackBase(d6, d4);
     const mm = this.mods(me);
+    // Au d4 seul, le d6 compte pour zéro : l'écart entre les deux est alors le d4.
+    let d6 = mm.d4Attack ? 0 : this.d(6), d4 = this.d(4);
+    let base = attackBase(d6, d4);
     if (base === 0 && mm.rerollMiss) {
       this.say(this.t("logRerollMiss", { name: this.label(me) }));
       d6 = this.d(6); d4 = this.d(4); base = attackBase(d6, d4);
@@ -1037,7 +1054,7 @@ export class Game {
     }
     const dmg = Math.max(0, (base + mm.attackBonus + bonus) * factor - this.mods(t).defense);
     this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
-    this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
+    this.say(this.t(d6 ? "logAttack" : "logAttackD4", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
     return dmg;
   }
 
@@ -1084,8 +1101,12 @@ export class Game {
     if (this.current?.id !== me.id || me.ko || this.decision) return [];
     return (this.char(me)?.powers ?? []).flatMap((p, index) => {
       if (!this.awake(me, p)) return [];
-      if (p.when !== "turn" && p.when !== "insteadOfMove") return [];
+      if (p.when !== "turn" && p.when !== "insteadOfMove" && p.when !== "insteadOfAttack") return [];
       if (p.when === "insteadOfMove" && this.phase !== "move") return [];
+      if (p.when === "insteadOfAttack" && this.phase !== "attack") return [];
+      // Choisir sa pièce remplace le lancer ; allonger le bras ne sert qu'avant d'attaquer.
+      const does = (type: Effect["type"]) => allEffects(p.do).some((e) => e.type === type);
+      if (does("chooseRoom") && this.phase !== "move") return [];
       if (me.usedThisTurn.includes(index)) return [];
       if (this.spent(me, p, index)) return [];
       const targets = p.target ? this.targets(me, p.target) : null;
@@ -1100,7 +1121,7 @@ export class Game {
     const power = this.char(me)!.powers[index] as ActivePower;
     me.usedThisTurn.push(index);
     // `pump` passe au joueur suivant si le pouvoir a mis son porteur KO.
-    if (power.when === "insteadOfMove") this.agenda.last(() => me.ko || this.endTurn());
+    if (power.when !== "turn") this.agenda.last(() => me.ko || this.endTurn());
     this.fire(me, power, { target: offer.targets ? this.p(targetId!) : undefined }, "logPower");
   }
 
@@ -1188,6 +1209,27 @@ export class Game {
       damage: (to, amount, by, echo) => this.damage(to, amount, by, echo),
       hpOf: (pl) => pl.hp,
       attack: (by, target) => this.strike(by, target, 0, 1, true),
+      setDamage: (to, damage, by, echo) => {
+        const hp = Math.max(0, to.maxHp - damage);
+        if (hp < to.hp) this.damage(to, to.hp - hp, to === by ? null : by, echo);
+        else this.heal(to, hp - to.hp);
+      },
+      chooseRoom: (of) => {
+        if (of === this.current) this.phase = "chooseRoom";
+      },
+      reach: (of) => {
+        of.reach = true;
+      },
+      extraTurn: (of) => {
+        of.extraTurns++;
+      },
+      reveal: (of) => {
+        if (!of.revealed) this.reveal(of);
+      },
+      mark: (of, name) => {
+        of.marks[name] = (of.marks[name] ?? 0) + 1;
+      },
+      designate: (by, target) => this.designate(by, target),
       peekCamp: (by, of) => {
         by.knownCamps.add(of.id);
         this.say(this.t("logSpy", { name: this.label(by), target: this.label(of) }));
@@ -1241,7 +1283,8 @@ export class Game {
 
   private heal(pl: Player, amount: number, fromCard = false) {
     if (pl.ko) return;
-    if (fromCard) amount += this.mods(pl).cardHealBonus;
+    const mods = this.mods(pl);
+    if (amount > 0) amount += mods.healBonus + (fromCard ? mods.cardHealBonus : 0);
     const before = pl.hp;
     pl.hp = Math.min(pl.maxHp, pl.hp + amount);
     if (pl.hp > before) {
@@ -1320,7 +1363,7 @@ export class Game {
       const near = !!about.room && owner.room === about.room;
       return this.powers(owner).flatMap((power) => {
         if (power.when !== when) return [];
-        const whose = ("whose" in power && power.whose) || "self";
+        const whose = ("whose" in power && power.whose) || (when === "ko" ? "others" : "self");
         const concerned = owner === about ? whose === "self" : whose === "others" || (whose === "roomOthers" && near);
         const found = concerned ? roles(power as Extract<TriggeredPower, { when: W }>) : null;
         return found ? [() => this.trigger(owner, power as TriggeredPower, found)] : [];
@@ -1332,6 +1375,8 @@ export class Game {
     pl.hp = 0;
     pl.ko = true;
     this.firstKo ??= pl.id;
+    this.agenda.next(...this.reactions("ko", pl, (power) =>
+      power.first && this.firstKo !== pl.id ? null : { victim: pl, echo: true }));
     // « Jamais révélé » se juge avant que le KO ne montre tout.
     pl.hidden = !pl.revealed;
     pl.revealed = true;
@@ -1357,24 +1402,42 @@ export class Game {
     const camp = (["hero", "villain"] as const).find((k) => campWins(this.config.camps[k].win ?? [], isKo, n));
     if (!camp) return;
 
-    const winners = this.players.filter((x) => x.camp === camp).map((x) => x.id);
+    const campWinners = this.players.filter((x) => x.camp === camp).map((x) => x.id);
+    const winners = [...campWinners];
+    // Ceux à qui un neutre prend la place.
+    const replaced = new Set<string>();
     for (const pl of this.players.filter((x) => x.camp === "neutral")) {
       const goal = this.config.objectives.find((o) => o.id === pl.objectiveId);
-      if (goal?.all.every((c) => meets(c, this.facts(pl), n))) winners.push(pl.id);
+      if (!goal?.all.every((c) => meets(c, this.facts(pl, campWinners), n))) continue;
+      winners.push(pl.id);
+      if (pl.picked && allConditions(goal.all).some((c) => c.type === "pickedWins" && c.instead)) replaced.add(pl.picked);
     }
     this.phase = "over";
     this.agenda.clear();
     this.decision = null;
-    this.winners = winners;
+    this.winners = winners.filter((id) => !replaced.has(id));
     this.stats = this.computeStats();
-    this.emit({ kind: "win", camp, winners });
+    this.emit({ kind: "win", camp, winners: this.winners });
     this.winText = this.t("logWin", { camp: this.config.camps[camp].name });
     for (const pl of this.players) pl.revealed = true;
-    this.say(`${this.winText} ${this.t("logWinners", { names: winners.map((id) => this.label(this.p(id))).join(", ") })}`);
+    this.say(`${this.winText} ${this.t("logWinners", { names: this.winners.map((id) => this.label(this.p(id))).join(", ") })}`);
+  }
+
+  private designate(by: Player, target: Player) {
+    by.picked = target.id;
+    this.say(this.t("logDesignated", { target: this.label(target) }), [by.id]);
+  }
+
+  /** La mise secrète de ce joueur : offerte à son tour tant que son objectif en attend une et qu'il n'en a pas. */
+  private designation(me: Player): GameView["designation"] {
+    const goal = this.config.objectives.find((o) => o.id === me.objectiveId);
+    if (!goal || !allConditions(goal.all).some((c) => c.type === "pickedWins" || c.type === "pickedKo")) return null;
+    const open = !me.picked && !me.ko && this.running && this.current === me && !this.decision;
+    return { picked: me.picked, targets: open ? this.alive().filter((x) => x !== me).map((x) => x.id) : [] };
   }
 
   /** Ce que les objectifs peuvent savoir d'un joueur. */
-  private facts(pl: Player) {
+  private facts(pl: Player, campWinners: string[]) {
     const cards = (list: Card[], { decks, tag }: CardFilter) =>
       list.filter((c) => (!decks || decks.includes(c.deck)) && (!tag || c.config.tags?.includes(tag))).length;
     const counts: Record<Counter, (filter: CardFilter) => number> = {
@@ -1383,12 +1446,15 @@ export class Game {
       kosOnOwnTurn: () => pl.kosOnOwnTurn,
       cardsPlayed: (filter) => cards(pl.played, filter),
       cardsGiven: (filter) => cards(pl.given, filter),
+      marks: ({ mark }) => pl.marks[mark ?? ""] ?? 0,
     };
+    const picked = this.players.find((x) => x.id === pl.picked);
     return {
       alive: !pl.ko,
       firstKo: this.firstKo === pl.id,
       hidden: pl.ko ? !!pl.hidden : !pl.revealed,
       hp: pl.hp,
+      picked: picked ? { won: campWinners.includes(picked.id), ko: picked.ko } : null,
       count: (what: Counter, filter: CardFilter) => counts[what](filter),
     };
   }
@@ -1414,12 +1480,16 @@ export class Game {
     const me = this.current!;
     me.hasPlayed = true;
     me.usedThisTurn = [];
+    me.reach = false;
     this.resetBoost();
     this.agenda.clear();
     this.decision = null;
     const n = this.order.length;
     let wrapped = false;
-    for (let k = 1; k <= n; k++) {
+    // Un tour en plus : le même joueur recommence.
+    const again = me.extraTurns > 0 && !me.ko && !(me.away && !me.connected);
+    if (again) me.extraTurns--;
+    for (let k = 1; !again && k <= n; k++) {
       const idx = (this.currentIdx + k) % n;
       if (idx <= this.currentIdx) wrapped = true;
       const next = this.p(this.order[idx]);
@@ -1489,6 +1559,10 @@ export class Game {
       attackFactor: this.attackFactor,
       attackBonus: this.attackBoost,
       offers: me ? this.offers(me) : [],
+      attackable: me && this.running
+        ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x)).map((x) => x.id)
+        : [],
+      designation: me ? this.designation(me) : null,
       spent: me ? (this.char(me)?.powers ?? []).flatMap((p, i) => (this.spent(me, p, i) ? [i] : [])) : [],
       winners: this.winners,
       winText: this.winText,

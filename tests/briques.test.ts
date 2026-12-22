@@ -1,0 +1,211 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { Game, GameError } from "../src/server/engine";
+import { playBotStep } from "../src/server/bot";
+import { DEAL_MS, validateConfig } from "../src/shared/config";
+import { powerErrors } from "../src/shared/powers";
+import type { GameConfig } from "../src/shared/types";
+
+/** L'exemple livré : ses personnages n'existent que par les briques. */
+const example: GameConfig = JSON.parse(readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"));
+
+function seeded(seed: number) {
+  return () => ((seed = (seed * 1664525 + 1013904223) % 4294967296), seed / 4294967296);
+}
+
+/** Partie à personnages choisis, au tour du joueur p0 qui a le personnage `who`, dans le camp voulu. */
+function turnOf(who: string, camp: "hero" | "villain" | "neutral", players = 6, config = example) {
+  const others = config.characters.map((c) => c.id).filter((id) => id !== who && id !== "retard");
+  const g = new Game("TEST", config, seeded(5));
+  for (let i = 0; i < players; i++) g.join(`p${i}`, `J${i}`);
+  g.setRevealMode("p0", false);
+  [who, ...others.slice(0, players - 1)].forEach((id, i) => g.pickCharacter(`p${i}`, id));
+  g.start("p0");
+  const [me, ...rest] = g.players;
+  me.revealed = true;
+  // Le camp voulu s'échange avec un joueur qui l'a, pour garder la répartition.
+  const holder = g.players.find((p) => p.camp === camp)!;
+  [me.camp, holder.camp] = [holder.camp, me.camp];
+  me.objectiveId = config.characters.find((c) => c.id === who)!.objective ?? null;
+  g.currentIdx = g.order.indexOf(me.id);
+  g.phase = "move";
+  const wings = g.view(me.id).wings;
+  // Tout le monde dans la même pièce, sauf indication contraire.
+  for (const p of g.players) p.room = wings[0][0];
+  return { g, me, other: rest[0], rest, config, wings };
+}
+
+const power = (g: Game, id: string, name: string) => {
+  const me = g.players.find((p) => p.id === id)!;
+  return g.config.characters.find((c) => c.id === me.characterId)!.powers.findIndex((p) => p.name === name);
+};
+
+describe("dernières briques", () => {
+  it("l'exemple est valide et ses parties se terminent, à toutes les tailles", () => {
+    expect(validateConfig(example)).toEqual([]);
+    for (let players = 4; players <= 10; players++)
+      for (let seed = 0; seed < 15; seed++) {
+        let clock = 0;
+        const g = new Game("BOT", example, seeded(seed * 31 + players), () => clock);
+        for (let i = 0; i < players; i++) g.join(`p${i}`, `J${i}`);
+        g.start("p0");
+        clock += DEAL_MS;
+        let steps = 0;
+        while (g.phase !== "over" && steps++ < 5000) playBotStep(g);
+        expect(g.phase, `${players} joueurs, graine ${seed}`).toBe("over");
+      }
+  }, 30000);
+
+  it("attaque au dé à 4 seul : jamais raté", () => {
+    for (let i = 0; i < 8; i++) {
+      const { g, me, other } = turnOf("bagarreur", "hero");
+      g.phase = "attack";
+      const hp = other.hp;
+      g.act(me.id, { type: "attack", target: other.id });
+      expect(hp - other.hp).toBeGreaterThanOrEqual(1);
+      expect(hp - other.hp).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it("allonger le bras : une aile voisine devient attaquable, pour ce tour seulement", () => {
+    const { g, me, other, wings } = turnOf("bagarreur", "villain");
+    other.room = wings[1][0];
+    g.phase = "attack";
+    expect(g.view(me.id).attackable).not.toContain(other.id);
+    expect(() => g.act(me.id, { type: "attack", target: other.id })).toThrow(GameError);
+    g.act(me.id, { type: "power", power: power(g, me.id, "Coup de pression") });
+    expect(g.view(me.id).attackable).toContain(other.id);
+    g.act(me.id, { type: "attack", target: other.id });
+    expect(other.hp).toBeLessThan(other.maxHp);
+  });
+
+  it("choisir sa pièce, seulement avant de se déplacer", () => {
+    const { g, me, wings } = turnOf("bonvivant", "neutral");
+    const index = power(g, me.id, "Gueuleton");
+    g.act(me.id, { type: "power", power: index });
+    expect(g.phase).toBe("chooseRoom");
+    g.act(me.id, { type: "chooseRoom", room: wings[1][0] });
+    expect(me.room).toBe(wings[1][0]);
+    expect(g.view(me.id).offers.map((o) => o.index)).not.toContain(index);
+  });
+
+  it("fixer les blessures d'un joueur sur le dé", () => {
+    const { g, me, other } = turnOf("parieur", "villain");
+    other.hp = 1;
+    g.act(me.id, { type: "power", power: power(g, me.id, "Tapis"), target: other.id });
+    const wounds = other.maxHp - other.hp;
+    expect(wounds).toBeGreaterThanOrEqual(1);
+    expect(wounds).toBeLessThanOrEqual(6);
+  });
+
+  it("un dé peut fixer les dégâts, d'un côté ou de l'autre", () => {
+    const { g, me, other } = turnOf("parieur", "hero");
+    const before = [me.hp, other.hp];
+    g.act(me.id, { type: "power", power: power(g, me.id, "Quitte ou double"), target: other.id });
+    const [lost, dealt] = [before[0] - me.hp, before[1] - other.hp];
+    expect([lost, dealt].filter(Boolean)).toHaveLength(1);
+    const face = lost || dealt;
+    expect(face % 2).toBe(dealt ? 0 : 1);
+  });
+
+  it("miser en secret, et prendre la place du gagnant", () => {
+    const { g, me, rest } = turnOf("parieur", "neutral");
+    const picked = rest.find((p) => p.camp === "hero")!;
+    expect(g.view(me.id).designation?.targets).toContain(picked.id);
+    g.act(me.id, { type: "designate", target: picked.id });
+    expect(g.view(me.id).designation).toEqual({ picked: picked.id, targets: [] });
+    expect(g.view(picked.id).designation).toBeNull();
+    // Le dernier Possédé tombe : les Fêtards gagnent.
+    const villains = g.players.filter((p) => p.camp === "villain");
+    for (const v of villains) v.hp = 0, v.ko = v !== villains[0];
+    villains[0].ko = false;
+    villains[0].hp = 1;
+    g.phase = "attack";
+    g.currentIdx = g.order.indexOf(picked.id);
+    let tries = 0;
+    while (!villains[0].ko && tries++ < 50) {
+      villains[0].room = picked.room;
+      g.phase = "attack";
+      g.act(picked.id, { type: "attack", target: villains[0].id });
+      g.currentIdx = g.order.indexOf(picked.id);
+    }
+    expect(g.winners).toContain(me.id);
+    expect(g.winners).not.toContain(picked.id);
+  });
+
+  it("rejouer un tour après le KO d'un autre", () => {
+    const { g, me, other } = turnOf("noctambule", "hero");
+    other.hp = 1;
+    g.phase = "attack";
+    let tries = 0;
+    while (!other.ko && tries++ < 50) {
+      g.act(me.id, { type: "attack", target: other.id });
+      if (!other.ko) (g.currentIdx = g.order.indexOf(me.id)), (g.phase = "attack");
+    }
+    // Le tour fini, c'est de nouveau le sien.
+    expect(g.current!.id).toBe(me.id);
+    expect(g.phase).toBe("move");
+  });
+
+  it("une carte étiquetée marque son mangeur, et l'objectif compte la marque", () => {
+    const { g, me, config } = turnOf("vegan", "neutral");
+    const apero = config.decks.find((d) => d.id === "apero")!;
+    const only = { ...config, decks: config.decks.map((d) => (d === apero ? { ...d, cards: d.cards.filter((c) => c.id === "saucisson") } : d)) };
+    const t = turnOf("vegan", "neutral", 6, only);
+    t.me.room = only.rooms.find((r) => r.effect?.type === "draw" && r.effect.deck === "apero")!.id;
+    t.g.phase = "room";
+    const hp = t.me.hp;
+    t.g.act(t.me.id, { type: "useRoom" });
+    // Le Régime strict propose de jeter la carte : on refuse, on la subit.
+    expect(t.g.view(t.me.id).decision?.options.map((o) => o.id)).toContain("no");
+    t.g.act(t.me.id, { type: "choose", option: "no" });
+    expect(t.me.hp).toBe(hp - 1);
+    expect(t.me.marks.viande).toBe(1);
+    expect(me.marks.viande).toBeUndefined();
+    expect(g.phase).toBe("move");
+  });
+
+  it("le premier KO d'un autre révèle de force", () => {
+    const { g, me, rest } = turnOf("altruiste", "neutral");
+    g.players.forEach((p) => (p.revealed = false));
+    const victim = rest.find((p) => p.camp === "hero")!;
+    victim.hp = 1;
+    g.currentIdx = g.order.indexOf(rest.find((p) => p !== victim)!.id);
+    const attacker = g.current!;
+    g.phase = "attack";
+    let tries = 0;
+    while (!victim.ko && tries++ < 50) {
+      g.act(attacker.id, { type: "attack", target: victim.id });
+      g.currentIdx = g.order.indexOf(attacker.id);
+      g.phase = "attack";
+    }
+    expect(me.revealed).toBe(true);
+  });
+
+  it("à la place de l'attaque : le tour se termine", () => {
+    const config: GameConfig = {
+      ...example,
+      characters: example.characters.map((c) => c.id !== "bonvivant" ? c : {
+        ...c,
+        powers: [{ name: "Cul sec", text: "", when: "insteadOfAttack", target: "room", do: [{ type: "dealCard", who: "target", deck: "bouteille" }] }],
+      }),
+    };
+    const { g, me, other } = turnOf("bonvivant", "hero", 6, config);
+    expect(g.view(me.id).offers).toEqual([]);
+    g.phase = "attack";
+    g.act(me.id, { type: "power", power: 0, target: other.id });
+    expect(g.current!.id).not.toBe(me.id);
+  });
+
+  it("refuse les nouvelles briques mal écrites", () => {
+    const turn = { name: "P", text: "", when: "turn", target: "other", do: [{ type: "setDamage", who: "target", amount: 2 }] };
+    expect(powerErrors("X", turn)).toEqual([]);
+    for (const bad of [
+      { ...turn, do: [{ type: "setDamage", who: "target", amount: "roll" }] },
+      { ...turn, when: "insteadOfMove", do: [{ type: "chooseRoom" }] },
+      { ...turn, when: "insteadOfAttack", do: [{ type: "reach" }] },
+      { ...turn, do: [{ type: "mark" }] },
+    ])
+      expect(powerErrors("X", bad), JSON.stringify(bad)).toHaveLength(1);
+  });
+});

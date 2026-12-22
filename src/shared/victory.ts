@@ -12,19 +12,26 @@ export interface CampWin {
   min: Amount | "all";
 }
 
-export const COUNTERS = ["items", "kos", "kosOnOwnTurn", "cardsPlayed", "cardsGiven"] as const;
+export const COUNTERS = ["items", "kos", "kosOnOwnTurn", "cardsPlayed", "cardsGiven", "marks"] as const;
 export type Counter = (typeof COUNTERS)[number];
 
 /** Restreint les compteurs de cartes à certaines pioches ou à une étiquette. */
 export interface CardFilter {
   decks?: string[];
   tag?: string;
+  /** Pour `marks` : le nom de la marque. */
+  mark?: string;
 }
 
 export type Condition =
   /** Debout, KO, premier KO de la partie, ou jamais révélé. */
   | { type: "alive" | "ko" | "firstKo" | "hidden" }
   | { type: "hp"; max: Amount }
+  /** La mise secrète du joueur : elle gagne la partie (`instead` : il prend sa place), ou elle est KO. */
+  | { type: "pickedWins"; instead?: boolean }
+  | { type: "pickedKo" }
+  /** Au moins une de ces conditions. */
+  | { type: "any"; of: Condition[] }
   | ({ type: "count"; what: Counter; min?: Amount; max?: number } & CardFilter);
 
 /** Ce que la partie sait d'un joueur au moment de juger son objectif. */
@@ -33,6 +40,8 @@ export interface Facts {
   firstKo: boolean;
   hidden: boolean;
   hp: number;
+  /** Le joueur sur qui il a misé. */
+  picked: { won: boolean; ko: boolean } | null;
   count(what: Counter, filter: CardFilter): number;
 }
 
@@ -43,6 +52,9 @@ export function meets(c: Condition, f: Facts, players: number): boolean {
     case "firstKo": return f.firstKo;
     case "hidden": return f.hidden;
     case "hp": return f.hp <= amountFor(c.max, players);
+    case "pickedWins": return !!f.picked?.won;
+    case "pickedKo": return !!f.picked?.ko;
+    case "any": return c.of.some((x) => meets(x, f, players));
     case "count": {
       const n = f.count(c.what, c);
       return (c.min === undefined || n >= amountFor(c.min, players)) && (c.max === undefined || n <= c.max);
@@ -61,7 +73,12 @@ export function campWins(wins: CampWin[], isKo: (camp: CampCondition) => boolean
 
 // ---------------------------------------------------------------- vérification
 
-const CONDITIONS = ["alive", "ko", "firstKo", "hidden", "hp", "count"];
+const CONDITIONS = ["alive", "ko", "firstKo", "hidden", "hp", "count", "pickedWins", "pickedKo", "any"];
+
+/** Toutes les conditions d'une liste, celles des « any » comprises. */
+export function allConditions(list: Condition[]): Condition[] {
+  return list.flatMap((c) => (c.type === "any" ? [c, ...allConditions(c.of)] : [c]));
+}
 
 export function campWinErrors(where: string, wins: unknown): string[] {
   if (!Array.isArray(wins) || !wins.length) return [`${where} : « win » doit lister au moins une façon de gagner.`];
@@ -78,6 +95,7 @@ export function conditionErrors(where: string, all: unknown, decks: string[]): s
   return all.flatMap((c) => {
     if (!isObject(c) || !CONDITIONS.includes(String(c.type))) return [`${where} : condition inconnue.`];
     if (c.type === "hp") return amountErrors(where, "max", c.max);
+    if (c.type === "any") return conditionErrors(where, c.of, decks);
     if (c.type !== "count") return [];
     const errors: string[] = [];
     if (!(COUNTERS as readonly string[]).includes(String(c.what))) errors.push(`${where} : « what » doit valoir ${quoted(COUNTERS)}.`);
@@ -86,6 +104,7 @@ export function conditionErrors(where: string, all: unknown, decks: string[]): s
     if (c.max !== undefined && !(Number.isInteger(c.max) && (c.max as number) >= 0)) errors.push(`${where} : « max » doit être un entier positif ou nul.`);
     if (c.decks !== undefined && !(Array.isArray(c.decks) && c.decks.every((d) => decks.includes(String(d)))))
       errors.push(`${where} : « decks » doit lister des pioches qui existent.`);
+    if (c.what === "marks" && typeof c.mark !== "string") errors.push(`${where} : « marks » demande un « mark ».`);
     if (c.tag !== undefined && typeof c.tag !== "string") errors.push(`${where} : « tag » doit être un texte.`);
     return errors;
   });

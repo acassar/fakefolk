@@ -16,10 +16,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const others = v.players.filter((p) => !p.ko && p.id !== v.you);
   const enemy = (p: typeof me) => p.camp !== null && p.camp !== myCamp && myCamp !== "neutral";
   const ally = (p: typeof me) => p.camp === myCamp && myCamp !== "neutral";
-  const wingOf = (room: string | null) => v.wings.findIndex((w) => room && w.includes(room));
   const character = config.characters.find((c) => c.id === me.characterId);
-  // Mêmes règles que le moteur : même aile, et pas un retardataire qui n'a pas encore joué.
-  const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !p.notArrived);
+  const inWing = others.filter((p) => v.attackable.includes(p.id));
   // PV d'un personnage caché : estimés d'après ses dégâts encaissés.
   const hpOf = (p: typeof me) => p.hp ?? 11 - p.damage;
   const lowHp = hpOf(me) <= Math.max(3, (me.maxHp ?? 11) / 3);
@@ -41,7 +39,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
       // Au pire : toutes les branches comptent.
-      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" && e.amount !== "same" ? amountFor(e.amount, v.players.length) : 0), 0);
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" && typeof e.amount !== "string" ? amountFor(e.amount, v.players.length) : 0), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
@@ -49,7 +47,13 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       const does = (type: Effect["type"], who: Who) => allEffects(power.do).some((e) => e.type === type && "who" in e && e.who === who);
       let wanted: boolean;
       let aim = hostileTarget;
+      const self = (type: Effect["type"]) => allEffects(power.do).some((e) => e.type === type);
       if (does("heal", "self") && !does("damage", "target")) wanted = lowHp;
+      else if (self("chooseRoom")) wanted = lowHp || rnd() < 0.2;
+      else if (self("reach")) wanted = v.phase === "attack" && !v.attackable.some((x) => hostileTarget(others.filter((p) => p.id === x)));
+      else if (self("designate")) wanted = false;
+      else if (power.when === "insteadOfAttack") wanted = !!targets?.some((p) => !ally(p)) && rnd() < 0.5;
+      else if (self("setDamage")) wanted = rnd() < 0.5;
       else if (does("boostAttack", "self")) wanted = v.phase === "attack" && v.attackFactor === 1;
       else if (does("stealItem", "target")) wanted = v.phase === "attack";
       else if (does("damage", "target")) wanted = v.phase === "move" && rnd() < 0.5;
@@ -84,13 +88,15 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     const effects = offered && "do" in offered ? allEffects(offered.do) : [];
     const cost = effects.reduce((n, e) => {
       const hurtsMe = e.type === "takeOver" || (e.type === "damage" && e.who === "self");
-      return n + (hurtsMe && e.amount !== "same" ? amountFor(e.amount, v.players.length) : 0);
+      return n + (hurtsMe && typeof e.amount !== "string" ? amountFor(e.amount, v.players.length) : 0);
     }, 0);
     const stranger = effects.some((e) => e.type === "takeOver") && !others.some((p) => p.id === v.decision!.about && ally(p));
     const no = options.find((o) => o.kind === "no");
     if (no && (stranger || (cost > 0 && cost >= hpOf(me)))) return { type: "choose", option: no.id };
     return { type: "choose", option: (options.find((o) => o.kind === "yes") ?? options[0]).id };
   }
+  // Une mise se fait dès qu'elle est proposée, au hasard : le bot ne sait rien de plus.
+  if (v.designation?.targets.length) return { type: "designate", target: pick(v.designation.targets) };
   switch (v.phase) {
     case "move": {
       const use = usePower();

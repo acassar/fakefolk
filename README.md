@@ -86,7 +86,9 @@ Un objectif a une liste `all` de conditions, toutes vraies à la fin de la parti
 | `firstKo` | a été le premier KO |
 | `hidden` | ne s'est jamais révélé |
 | `hp` | a `max` PV ou moins |
-| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`. Les cartes se filtrent par `decks` ou `tag` |
+| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`, `marks` (avec `mark`). Les cartes se filtrent par `decks` ou `tag` |
+| `pickedWins`, `pickedKo` | a misé en secret sur un joueur qui gagne avec son camp (`instead: true` : il prend sa place), ou qui est KO |
+| `any` | remplit au moins une des conditions de `of` |
 
 ```json
 { "id": "regime", "name": "Régime strict", "text": "Debout à la fin sans avoir mangé de viande.",
@@ -116,14 +118,16 @@ l'attaquant ou le piocheur).
 | `passive` | En permanence | `mods` |
 | `turn` | Bouton pendant son tour, une fois par tour | `do`, `uses`, `target` |
 | `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
+| `insteadOfAttack` | Bouton à la place de l'attaque, le tour se termine | `do`, `uses`, `target` |
+| `ko` | Quand un joueur tombe KO | idem, plus `whose` (`others` par défaut, ou `roomOthers`) et `first` (le premier KO seulement) |
 | `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do`, `uses`, `per`, `target`, `choice` |
 | `attackHit` | Après une de ses attaques qui a fait des dégâts | idem |
 | `beforeHurt` | Avant des dégâts, qu'on peut encore changer | idem, plus `whose` (`self` ou `roomOthers`) et `lethal` |
 | `hurt` | Après des dégâts | idem, plus `whose` (`self`, `roomOthers` ou `others`) |
 | `draw` | Quand une carte est piochée, avant qu'elle agisse | idem, plus `deck`, `tag`, `whose` (`self` ou `roomOthers`) |
 
-- `mods` : `attackBonus`, `defense`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
-  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
+- `mods` : `attackBonus`, `defense`, `healBonus`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
+  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn`, `d4Attack` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
 - `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
   Chacun ne voit que la version qui le concerne.
 - `choice` : `"auto"` (par défaut), la réaction part toute seule ; `"ask"`, le joueur décide. Hors de son tour, il a
@@ -131,14 +135,23 @@ l'attaquant ou le piocheur).
 - `per: "round"` : `uses` se recharge au début de chacun de ses tours.
 - `lethal: true` : la réaction `beforeHurt` ne part que si les dégâts mettraient KO.
 - Les dégâts causés par une réaction à des dégâts n'en déclenchent pas d'autres.
-- `target` : `other`, `otherWithItems`, `room` ou `wing`.
+- `target` : `other`, `otherWithItems`, `room`, `roomAndSelf` ou `wing`.
+- `hidden: true` : le pouvoir agit même si son porteur ne s'est pas révélé.
+- `hp` d'un personnage : un nombre, ou `{ "base": 8, "die": 4 }` (tiré au lancement).
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
 
 ### Effets (cartes et pouvoirs)
 
 | `type` | Ce qu'il fait |
 | --- | --- |
-| `heal`, `damage` | `amount` PV (`heal` accepte `"full"` ; en réaction à des dégâts, `"same"` : autant qu'eux) |
+| `heal`, `damage` | `amount` PV (`heal` accepte `"full"` ; en réaction à des dégâts, `"same"` : autant qu'eux ; après un `roll`, `"roll"` : la face) |
+| `setDamage` | Les blessures du joueur deviennent égales à `amount` |
+| `chooseRoom` | Choisir sa pièce au lieu de lancer les dés (bouton `turn`) |
+| `reach` | Attaquer aussi dans une aile voisine pendant ce tour (bouton `turn`) |
+| `extraTurn` | Rejouer un tour juste après le sien |
+| `reveal` | Le porteur est révélé de force |
+| `mark` | Note `name` sur le porteur, qu'un objectif compte avec `what: "marks"` |
+| `designate` | Change le joueur sur qui le porteur a misé |
 | `takeOver` | Prend `amount` dégâts à la place d'un voisin (`beforeHurt`, `whose: "roomOthers"`) |
 | `endure` | Reste à `hp` PV (`beforeHurt` sur soi) |
 | `rerollAttack` | L'attaquant relance ses dés (`beforeHurt` sur soi) |

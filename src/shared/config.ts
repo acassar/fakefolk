@@ -1,5 +1,5 @@
 import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
-import type { CampKind, CardConfig, GameConfig, ObjectiveConfig, PawnConfig, RoomEffect } from "./types";
+import type { CampKind, CardConfig, CharacterConfig, GameConfig, ObjectiveConfig, PawnConfig, RoomEffect } from "./types";
 import { amountFor, effectListErrors, isObject, modsErrors, powerErrors, TARGETS } from "./powers";
 import { campWinErrors, conditionErrors } from "./victory";
 
@@ -95,7 +95,8 @@ export function validateConfig(raw: unknown): string[] {
     if (!ch.id || !ch.name) errors.push("Chaque personnage doit avoir un id et un nom.");
     if (ids.has(ch.id)) errors.push(`Personnage en double : ${ch.id}.`);
     ids.add(ch.id);
-    if (!(ch.hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
+    const hp = typeof ch.hp === "number" ? ch.hp : posInt(ch.hp?.die) ? ch.hp.base : 0;
+    if (!(hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
     if (!Array.isArray(ch.powers)) errors.push(`Personnage « ${ch.id} » : « powers » doit être une liste de pouvoirs.`);
     else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p, deckIds)));
   }
@@ -198,3 +199,10 @@ export function campGoal(config: GameConfig, camp: CampKind, players: number): s
   const kos = counted && counted.min !== "all" ? String(amountFor(counted.min, players)) : "";
   return (config.camps[camp].description ?? "").replaceAll("{kos}", kos);
 }
+
+/** PV de départ tels qu'on les annonce : un nombre, ou une fourchette si un dé les complète. */
+export function hpRange(hp: CharacterConfig["hp"]): string {
+  return typeof hp === "number" ? String(hp) : `${hp.base + 1}-${hp.base + hp.die}`;
+}
+
+export const maxStartHp = (hp: CharacterConfig["hp"]) => (typeof hp === "number" ? hp : hp.base + hp.die);

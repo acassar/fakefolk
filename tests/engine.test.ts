@@ -19,7 +19,7 @@ import type { Action, GameConfig, Phase } from "../src/shared/types";
 import type { Mods, PowerConfig } from "../src/shared/powers";
 
 const config: GameConfig = JSON.parse(
-  readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
+  readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"),
 );
 
 function seeded(seed: number) {

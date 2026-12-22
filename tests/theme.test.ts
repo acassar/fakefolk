@@ -5,7 +5,7 @@ import { makeT } from "../src/shared/texts";
 import type { GameConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
-  readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
+  readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"),
 );
 const withBoard = (board: unknown) => ({ ...config, theme: { ...config.theme, board } }) as GameConfig;
 

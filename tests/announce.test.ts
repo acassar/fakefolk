@@ -5,7 +5,7 @@ import { PACE, paceOf } from "../src/shared/pace";
 import { DEAL_MS } from "../src/shared/config";
 import type { GameConfig, GameEvent } from "../src/shared/types";
 
-const config: GameConfig = JSON.parse(readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"));
+const config: GameConfig = JSON.parse(readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"));
 
 function seeded(seed: number) {
   return () => {
