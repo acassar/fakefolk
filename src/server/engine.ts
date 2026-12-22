@@ -763,12 +763,7 @@ export class Game {
     if (e.type !== "item") this.discards[card.deck].push(card);
     switch (e.type) {
       case "item": {
-        me.items.push(card);
-        me.stats.itemsGained++;
-        if (e.mods.maxHp) {
-          me.maxHp += e.mods.maxHp;
-          me.hp += e.mods.maxHp;
-        }
+        this.giveItem(me, card);
         this.say(this.t("logKeepItem", { name: this.label(me), card: card.name }));
         break;
       }
@@ -853,7 +848,11 @@ export class Game {
   private giveItem(to: Player, it: Card) {
     to.items.push(it);
     to.stats.itemsGained++;
-    if (it.effect.type === "item" && it.effect.mods.maxHp) to.maxHp += it.effect.mods.maxHp;
+    // Les PV montent avec les PV max : la piste affiche « PV max − PV », recevoir un objet ne blesse pas.
+    if (it.effect.type === "item" && it.effect.mods.maxHp) {
+      to.maxHp += it.effect.mods.maxHp;
+      to.hp += it.effect.mods.maxHp;
+    }
   }
 
   private takeItem(from: Player, idx: number) {
