@@ -1,5 +1,6 @@
 import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
-import type { CampKind, CardEffect, GameConfig, PawnConfig, RoomEffect, TraitEffect } from "./types";
+import type { CampKind, CardEffect, GameConfig, PawnConfig, RoomEffect } from "./types";
+import { modsErrors, powerErrors } from "./powers";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "4": [2, 2, 0],
@@ -26,22 +27,16 @@ const CARD_TYPES = new Set([
   "healSelf", "damageSelf", "healRoom", "healTargetAndSelf", "damageWing",
   "damageTarget", "risky", "gamble", "stealItem", "pullToMyRoom", "item", "ragot",
 ]);
-const TRAIT_TYPES = new Set([
-  "none", "lateStarter", "bigEater", "rerollMiss", "nap", "looter", "lostOn7", "vengeful", "spy",
-  "tough", "strong",
-]);
 const CAMPS: CampKind[] = ["hero", "villain", "neutral"];
 
 const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 
 /** Champs numériques obligatoires de chaque effet. */
-function numericErrors(where: string, e: CardEffect | RoomEffect | TraitEffect): string[] {
+function numericErrors(where: string, e: CardEffect | RoomEffect): string[] {
   const need: Record<string, string[]> = {
     healSelf: ["amount"], damageSelf: ["amount"], healRoom: ["amount"], damageWing: ["amount"],
     damageTarget: ["amount"], risky: ["amount"], healTargetAndSelf: ["target", "self"],
     gamble: ["heal", "damage"], ragot: ["amount"], heal: ["amount"], hurtOrHeal: ["damage", "heal"],
-    bigEater: ["bonus"], nap: ["amount"], looter: ["count"], vengeful: ["amount"],
-    tough: ["amount"], strong: ["bonus"],
   };
   const errors = (need[e.type] ?? [])
     .filter((k) => !posInt((e as unknown as Record<string, unknown>)[k]))
@@ -54,7 +49,7 @@ function numericErrors(where: string, e: CardEffect | RoomEffect | TraitEffect):
     if (!/^(not-)?(hero|villain|neutral)$/.test(e.condition)) errors.push(`${where} : « condition » invalide.`);
     if (!["damage", "heal", "giveItemOrDamage"].includes(e.action)) errors.push(`${where} : « action » invalide.`);
   }
-  if (e.type === "item" && (typeof e.mods !== "object" || !e.mods)) errors.push(`${where} : « mods » manquant.`);
+  if (e.type === "item") errors.push(...modsErrors(where, e.mods));
   return errors;
 }
 
@@ -116,8 +111,8 @@ export function validateConfig(raw: unknown): string[] {
     if (ids.has(ch.id)) errors.push(`Personnage en double : ${ch.id}.`);
     ids.add(ch.id);
     if (!(ch.hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
-    if (!TRAIT_TYPES.has(ch.trait?.effect?.type)) errors.push(`Personnage « ${ch.id} » : trait inconnu.`);
-    else errors.push(...numericErrors(`Personnage « ${ch.id} »`, ch.trait.effect));
+    if (!Array.isArray(ch.powers)) errors.push(`Personnage « ${ch.id} » : « powers » doit être une liste de pouvoirs.`);
+    else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p)));
   }
 
   if (!Array.isArray(c.objectives) || c.objectives.length === 0)

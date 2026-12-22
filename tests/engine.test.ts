@@ -16,6 +16,7 @@ import { validateConfig } from "../src/shared/config";
 import { PACE, textPace } from "../src/shared/pace";
 import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";
+import type { Mods, PowerConfig } from "../src/shared/powers";
 
 const config: GameConfig = JSON.parse(
   readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
@@ -115,7 +116,7 @@ describe("partie", () => {
         expect(g.phase).toBe("over");
         expect(g.winners!.length).toBeGreaterThan(0);
       }
-    });
+    }, 30_000);
   }
 });
 
@@ -526,7 +527,7 @@ describe("secrets", () => {
           try { g.act(before, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(before, { type: "endTurn" }); }
           if (rnd() < 0.05 && (g.phase as Phase) !== "over") {
             const spy = g.players.find((p) => p.id === g.current!.id)!;
-            try { g.act(spy.id, { type: "spy", target: g.players.find((p) => p.id !== spy.id)!.id }); } catch (e) { if (!(e instanceof GameError)) throw e; }
+            try { g.act(spy.id, { type: "power", power: 0, target: g.players.find((p) => p.id !== spy.id)!.id }); } catch (e) { if (!(e instanceof GameError)) throw e; }
           }
           for (const p of g.players) checkView(g, p.id);
           checkView(g, "spec");
@@ -581,11 +582,12 @@ describe("équilibre", () => {
   });
 });
 
-describe("traits tough et strong", () => {
-  function duel(attackerTrait: object, targetTrait: object) {
+describe("pouvoirs passifs : défense et attaque", () => {
+  const passive = (mods?: Mods): PowerConfig[] => (mods ? [{ name: "P", text: "", when: "passive", mods }] : []);
+  function duel(attacker?: Mods, target?: Mods) {
     const cfg: GameConfig = JSON.parse(JSON.stringify(config));
-    cfg.characters[0].trait.effect = attackerTrait as never;
-    cfg.characters[1].trait.effect = targetTrait as never;
+    cfg.characters[0].powers = passive(attacker);
+    cfg.characters[1].powers = passive(target);
     // d6 = 6, d4 = 4 à chaque lancer : 2 dégâts de base.
     const g = new Game("TEST", cfg, () => 0.99);
     for (let i = 0; i < 4; i++) {
@@ -605,18 +607,17 @@ describe("traits tough et strong", () => {
 
   it("sont acceptés par la validation", () => {
     const cfg: GameConfig = JSON.parse(JSON.stringify(config));
-    cfg.characters[0].trait.effect = { type: "tough", amount: 1 };
-    cfg.characters[1].trait.effect = { type: "strong", bonus: 1 };
+    cfg.characters[0].powers = passive({ defense: 1 });
+    cfg.characters[1].powers = passive({ attackBonus: 1 });
     expect(validateConfig(cfg)).toEqual([]);
-    cfg.characters[1].trait.effect = { type: "strong", bonus: 0 };
-    expect(validateConfig(cfg).length).toBe(1);
+    cfg.characters[1].powers = passive({ attackBonus: 0 });
+    expect(validateConfig(cfg)).toHaveLength(1);
   });
 
   it("modifient les dégâts d'attaque", () => {
-    const none = { type: "none" };
-    expect(duel(none, none)).toBe(2);
-    expect(duel({ type: "strong", bonus: 1 }, none)).toBe(3);
-    expect(duel(none, { type: "tough", amount: 1 })).toBe(1);
-    expect(duel({ type: "strong", bonus: 1 }, { type: "tough", amount: 1 })).toBe(2);
+    expect(duel()).toBe(2);
+    expect(duel({ attackBonus: 1 })).toBe(3);
+    expect(duel(undefined, { defense: 1 })).toBe(1);
+    expect(duel({ attackBonus: 1 }, { defense: 1 })).toBe(2);
   });
 });

@@ -20,7 +20,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
   const campCfg = cfg.camps[camp];
   const name = c?.name ?? p?.name ?? "";
   const label = c && p ? `${c.name} (${p.name})` : name;
-  const awakeTrait = view.settings.revealMode && !ko && c && c.trait.effect.type !== "none" ? c.trait : null;
+  const awake = view.settings.revealMode && !ko ? (c?.powers ?? []) : [];
 
   return (
     <div className="overlay reveal-anim" onClick={onClose}>
@@ -60,7 +60,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
                 <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
                 <h3>{name}</h3>
                 {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
-                {c && <p className="small"><strong>{c.trait.name}</strong> : {c.trait.text}</p>}
+                {c?.powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
               </div>
               {ko && <span className="reveal-stamp">{t("ko")}</span>}
             </div>
@@ -70,9 +70,9 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
         <h2 className="reveal-title">
           {t(ko ? "logKo" : "logReveal", { name: label, camp: campCfg.name })}
         </h2>
-        {awakeTrait && (
-          <p className="reveal-trait">{t("logTraitAwake", { name: label, trait: awakeTrait.name })}</p>
-        )}
+        {awake.map((x, i) => (
+          <p key={i} className="reveal-trait">{t("logTraitAwake", { name: label, trait: x.name })}</p>
+        ))}
         {children}
       </div>
     </div>
