@@ -44,13 +44,13 @@ function botAction(g: Game, rnd: () => number): Action {
   const v = g.view(g.current!.id);
   const others = v.players.filter((p) => !p.ko && p.id !== v.you);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  if (v.decision) return { type: "choose", option: pick(v.decision.options).id };
   switch (v.phase) {
     case "move": return { type: "roll" };
     case "chooseRoom":
       return { type: "chooseRoom", room: pick(config.rooms.filter((r) => r.id !== v.players.find((p) => p.id === v.you)!.room)).id };
     case "room":
       return rnd() < 0.8 ? { type: "useRoom", mode: rnd() < 0.5 ? "hurt" : "heal", target: pick(others).id } : { type: "skipRoom" };
-    case "cardTarget": return { type: "cardTarget", target: pick(v.pendingCard!.targets) };
     case "attack": {
       if (rnd() < 0.15) return { type: "reveal" };
       if (rnd() < 0.1) return { type: "power", power: Math.floor(rnd() * 4), target: pick(others).id };
@@ -148,7 +148,7 @@ describe("thème", () => {
       const rnd = seeded(seed);
       for (let k = 0; k < 400 && g.phase !== "over"; k++) {
         try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
-        if (g.phase === "cardTarget" && g.pendingCard?.effect.type === "ragot") {
+        if (g.view(g.current!.id).decision?.card?.deck === "ragot") {
           const drawer = g.current!.id;
           const other = g.players.find((p) => p.id !== drawer)!.id;
           const ev = g.view(other).events.filter((e) => e.kind === "draw").at(-1)!;
@@ -171,7 +171,7 @@ describe("corrections de relecture", () => {
 
   it("refuse un effet sans valeur numérique", () => {
     const decks = structuredClone(config.decks);
-    delete (decks[0].cards[0].effect as { amount?: number }).amount;
+    delete (decks[0].cards[0].do![0] as { amount?: number }).amount;
     expect(validateConfig({ ...config, decks }).join()).toMatch(/amount/);
   });
 
@@ -285,7 +285,7 @@ describe("spectateurs", () => {
         expect(v.spectator).toBe(true);
         for (const p of v.players) if (!p.revealed) expect(p.camp).toBeNull();
         expect(v.log.some((l) => l.private)).toBe(false);
-        expect(v.pendingCard).toBeNull();
+        expect(v.decision).toBeNull();
         for (const e of v.events) if (e.kind === "draw" && e.deck === "ragot") expect(e.card).toBeNull();
         try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
       }
@@ -456,13 +456,13 @@ describe("temps par tour", () => {
       const rnd = seeded(seed);
       for (let k = 0; k < 400 && g.phase !== "over"; k++) {
         try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
-        if (g.phase === "cardTarget") {
+        if (g.view(g.current!.id).decision) {
           const cur = g.current!.id;
           t += 600_000;
           expect(g.tick()).toBe(true);
           expect(g.current!.id).not.toBe(cur);
           expect(g.phase).toBe("move");
-          expect(g.pendingCard).toBeNull();
+          expect(g.decision).toBeNull();
           return;
         }
       }
@@ -507,7 +507,7 @@ describe("secrets", () => {
       expect(v.stats).toBeNull();
       expect(v.winners).toBeNull();
     }
-    if (g.current?.id !== observer) expect(v.pendingCard).toBeNull();
+    if (g.current?.id !== observer) expect(v.decision).toBeNull();
     // Messages privés adressés à d'autres : jamais dans la vue.
     const log = (g as unknown as { log: { text: string; to?: string[] }[] }).log;
     const allowed = new Set(log.filter((l) => !l.to || l.to.includes(observer)).map((l) => l.text));

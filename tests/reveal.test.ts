@@ -113,7 +113,7 @@ describe("mode révélation", () => {
         try { g.act(cur.id, a as never); } catch { /* action impossible à ce moment */ }
         if (g.current!.id !== cur.id) break;
       }
-      if (g.current!.id === cur.id && g.pendingCard) g.act(cur.id, { type: "cardTarget", target: g.view(cur.id).pendingCard!.targets[0] });
+      if (g.current!.id === cur.id && g.decision) g.act(cur.id, { type: "choose", option: g.decision.options[0].id });
       if (g.current!.id === cur.id && g.phase === "attack") g.act(cur.id, { type: "endTurn" });
     }
     const names = g.players.filter((p) => !p.revealed).map((p) => config.characters.find((c) => c.id === p.characterId)!.name);

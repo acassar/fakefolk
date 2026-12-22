@@ -104,38 +104,24 @@
         {
           "id": "ration",
           "name": "Ration",
+          "tags": ["vivres"],
           "text": "test",
           "copies": 6,
-          "effect": {
-            "type": "healSelf",
-            "amount": 2
-          }
+          "do": [{"type": "heal", "who": "self", "amount": 2}]
         },
         {
           "id": "coque",
           "name": "Coque renforcée",
           "text": "test",
           "copies": 2,
-          "effect": {
-            "type": "item",
-            "mods": {
-              "maxHp": {
-                "4-5": 1,
-                "6+": 2
-              },
-              "defense": 1
-            }
-          }
+          "item": {"maxHp": {"4-5": 1, "6+": 2}, "defense": 1}
         },
         {
           "id": "court",
           "name": "Court-circuit",
           "text": "test",
           "copies": 3,
-          "effect": {
-            "type": "damageSelf",
-            "amount": 2
-          }
+          "do": [{"type": "damage", "who": "self", "amount": 2}]
         }
       ]
     },
@@ -148,11 +134,8 @@
           "name": "Parasite",
           "text": "test",
           "copies": 5,
-          "effect": {
-            "type": "damageTarget",
-            "amount": 1,
-            "range": "any"
-          }
+          "target": "other",
+          "do": [{"type": "damage", "who": "target", "amount": 1, "log": "{self} vise {name}."}]
         }
       ]
     }
@@ -368,6 +351,14 @@
       "hp": 11,
       "powers": [
         {
+          "name": "Colis piégé",
+          "text": "test",
+          "when": "turn",
+          "uses": 1,
+          "target": "other",
+          "do": [{"type": "dealCard", "who": "target", "deck": "caisses"}]
+        },
+        {
           "name": "Surcharge",
           "text": "Surcharge (test)",
           "when": "passive",
@@ -386,6 +377,16 @@
       "hp": 12,
       "powers": [
         {
+          "name": "Douane",
+          "text": "test",
+          "when": "draw",
+          "tag": "vivres",
+          "whose": "roomOthers",
+          "optional": true,
+          "uses": 2,
+          "do": [{"type": "giveCard", "who": "self"}]
+        },
+        {
           "name": "Dérive",
           "text": "Dérive (test)",
           "when": "passive",
@@ -401,6 +402,13 @@
       "name": "Kappa",
       "hp": 10,
       "powers": [
+        {
+          "name": "Tri du courrier",
+          "text": "test",
+          "when": "draw",
+          "deck": "ondes",
+          "do": [{"type": "drawExtra", "offer": true}]
+        },
         {
           "name": "Second essai",
           "text": "Second essai (test)",

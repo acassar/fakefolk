@@ -279,6 +279,8 @@ export function Board({ view, onError, onLeave }: Props) {
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
   // On ne joue pas par-dessus une annonce : les actions de son tour attendent qu'elle soit passée.
   const canAct = myTurn && !fx.pending;
+  // Un choix peut être demandé à quelqu'un d'autre que le joueur actif : il a alors la main sur le panneau.
+  const mine = myTurn || !!view.decision;
   const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
@@ -300,15 +302,17 @@ export function Board({ view, onError, onLeave }: Props) {
 
   // Ciblage en cours lancé depuis le panneau (espionnage, vol d'objet). Remis à zéro à chaque étape.
   // Le mode est rattaché à l'étape où il a été choisi : il disparaît dès qu'elle change, sans attendre un effet.
-  const stepKey = `${view.current}-${view.phase}`;
+  const stepKey = `${view.current}-${view.phase}-${view.deciding ?? ""}`;
   const [pickState, setPickState] = useState<{ step: string; mode: PickMode }>({ step: "", mode: null });
   const stale = !view.offers.some((o) => o.index === pickState.mode);
-  const pickMode: PickMode = pickState.step !== stepKey || view.phase === "cardTarget" || stale ? null : pickState.mode;
+  const pickMode: PickMode = pickState.step !== stepKey || stale ? null : pickState.mode;
   const setPickMode = (mode: PickMode) => setPickState({ step: stepKey, mode });
-  const pick = canAct ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
+  const pick = view.decision
+    ? (fx.pending ? null : decisionPick(view, label, act))
+    : canAct && !view.deciding ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
   const pickable = (p: PlayerView) => !!pick && pick.ids.includes(p.id);
   // Étape « Tu as fait 7 » : les pièces du plateau se cliquent directement.
-  const roomPickable = (rid: string) => canAct && view.phase === "chooseRoom" && rid !== me.room;
+  const roomPickable = (rid: string) => canAct && !view.deciding && view.phase === "chooseRoom" && rid !== me.room;
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
   // Panneau d'actions en bas de l'écran (téléphone) : repliable, et la page lui laisse la place qu'il occupe.
@@ -318,7 +322,7 @@ export function Board({ view, onError, onLeave }: Props) {
   useLayoutEffect(() => {
     const el = sheetRef.current;
     const root = document.documentElement;
-    if (!el || !myTurn) return void root.style.removeProperty("--sheet-h");
+    if (!el || !mine) return void root.style.removeProperty("--sheet-h");
     const update = () => {
       const fixed = getComputedStyle(el).position === "fixed";
       root.style.setProperty("--sheet-h", fixed ? `${Math.ceil(el.getBoundingClientRect().height) + 8}px` : "0px");
@@ -332,7 +336,7 @@ export function Board({ view, onError, onLeave }: Props) {
       window.removeEventListener("resize", update);
       root.style.removeProperty("--sheet-h");
     };
-  }, [myTurn, stepKey]);
+  }, [mine, stepKey]);
 
   /** Pièce où le pion s'affiche : l'ancienne tant que son déplacement n'a pas été montré. */
   const shownRoom = (p: PlayerView) => fx.held[p.id]?.room ?? p.room;
@@ -505,23 +509,30 @@ export function Board({ view, onError, onLeave }: Props) {
         </div>
 
         <aside className="side-col">
-          <section ref={sheetRef} className={`panel actions ${myTurn ? "actions--mine" : ""} ${myTurn && sheetFolded ? "actions--folded" : ""}`} key={`${view.current}-${view.phase}`}>
-            {myTurn && (
+          <section ref={sheetRef} className={`panel actions ${mine ? "actions--mine" : ""} ${mine && sheetFolded ? "actions--folded" : ""}`} key={stepKey}>
+            {mine && (
               // Sur téléphone, le panneau d'actions recouvre le bas de l'écran : on peut le replier pour voir le plateau.
               <button type="button" className="btn btn--ghost btn--small sheet-toggle" aria-expanded={!sheetFolded} onClick={() => setFold({ step: stepKey, folded: !sheetFolded })}>
                 {t(sheetFolded ? "sheetShow" : "sheetHide")}
               </button>
             )}
-            {myTurn ? (
+            {mine ? (
               <>
               <fieldset className="action-lock" disabled={fx.pending}>
-                <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
+                {view.decision ? (
+                  <DecisionPanel view={view} label={label} act={act} boardPick={!!pick} />
+                ) : view.deciding ? (
+                  <Waiting view={view} label={label} />
+                ) : (
+                  <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
+                )}
               </fieldset>
               {fx.pending && <span className="muted small">{t("waitReading")}</span>}
               </>
             ) : (
               <>
                 <span className="label">{view.phase === "over" ? view.winText : t("turnOf", { name: label(current) })}</span>
+                {view.deciding && <Waiting view={view} label={label} />}
                 {fx.dice && <Dice dice={fx.dice} />}
               </>
             )}
@@ -955,10 +966,6 @@ function playerPick(
   }
   const room = view.config.rooms.find((r) => r.id === me.room);
   switch (view.phase) {
-    case "cardTarget": {
-      const pc = view.pendingCard;
-      return pc ? mk(view.players.filter((p) => pc.targets.includes(p.id)), (p) => label(p), (p) => act({ type: "cardTarget", target: p.id })) : null;
-    }
     case "room": {
       const eff = room?.effect;
       if (eff?.type !== "hurtOrHeal") return null;
@@ -968,6 +975,53 @@ function playerPick(
       return mk(attackable, (p) => t("attack", { name: label(p) }), (p) => act({ type: "attack", target: p.id }), true);
   }
   return null;
+}
+
+/** Le choix en attente, pour cliquer directement les joueurs sur le plateau. */
+function decisionPick(view: GameView, label: (p?: PlayerView) => string, act: (a: Action) => void): Pick | null {
+  const ids = view.decision!.options.flatMap((o) => o.player ?? []);
+  return ids.length ? { ids, verb: label, run: (p) => act({ type: "choose", option: p.id }), danger: false } : null;
+}
+
+function Waiting({ view, label }: { view: GameView; label: (p?: PlayerView) => string }) {
+  const { t } = useTheme();
+  return <p className="muted small" style={{ margin: 0 }}>{t("waitingChoice", { name: label(view.players.find((p) => p.id === view.deciding)) })}</p>;
+}
+
+/** Cible d'une carte, pouvoir proposé, carte à donner ou détruire : ce que le serveur attend de moi. */
+function DecisionPanel({ view, label, act, boardPick }: {
+  view: GameView; label: (p?: PlayerView) => string; act: (a: Action) => void; boardPick: boolean;
+}) {
+  const { t } = useTheme();
+  const { card, power, options } = view.decision!;
+  const giving = options.some((o) => o.kind === "destroy");
+  const text = (o: (typeof options)[number]) => {
+    if (o.kind === "yes") return t("yes");
+    if (o.kind === "no") return t("no");
+    if (o.kind === "destroy") return t("destroyCard");
+    const name = label(view.players.find((p) => p.id === o.player));
+    return giving ? t("giveCardTo", { name }) : name;
+  };
+  return (
+    <>
+      {power && <span className="label">{t("useOptional", { power })}</span>}
+      {card && (
+        <CardFace
+          deck={card.deck}
+          deckName={view.config.decks.find((d) => d.id === card.deck)?.name ?? card.deck}
+          card={card}
+          style={{ width: "100%", height: "auto", boxShadow: "var(--piece-shadow)" }}
+        />
+      )}
+      {!power && !giving && <span className="label">{t("chooseTarget")}</span>}
+      <div className="targets">
+        {options.map((o) => (
+          <button key={o.id} className={`btn ${o.kind === "no" ? "btn--ghost" : ""}`} onClick={() => act({ type: "choose", option: o.id })}>{text(o)}</button>
+        ))}
+      </div>
+      {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
+    </>
+  );
 }
 
 /** Le pouvoir personnel à la position donnée (celui du joueur). */
@@ -1063,23 +1117,6 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
       );
       break;
     }
-    case "cardTarget": {
-      step = t("stepRoom");
-      const pc = view.pendingCard!;
-      main = (
-        <>
-          <CardFace
-            deck={pc.deck}
-            deckName={cfg.decks.find((d) => d.id === pc.deck)?.name ?? pc.deck}
-            card={pc}
-            style={{ width: "100%", height: "auto", boxShadow: "var(--piece-shadow)" }}
-          />
-          <span className="label">{t("chooseTarget")}</span>
-          {targets(view.players.filter((p) => pc.targets.includes(p.id)), (p) => act({ type: "cardTarget", target: p.id }), (p) => label(p))}
-        </>
-      );
-      break;
-    }
     case "attack":
       step = t("stepAttack");
       main = (
@@ -1087,6 +1124,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
           <p style={{ margin: 0 }}>
             {t("attackQuestion")}
             {view.attackFactor > 1 && <strong style={{ color: "var(--damage)" }}> {t("boosted", { factor: view.attackFactor })}</strong>}
+            {view.attackBonus > 0 && <strong style={{ color: "var(--damage)" }}> {t("boostedBy", { amount: view.attackBonus })}</strong>}
           </p>
           {targets(attackable, (p) => act({ type: "attack", target: p.id }), (p) => t("attack", { name: label(p) }), "btn--attack")}
           <button className="btn btn--ghost" onClick={() => act({ type: "endTurn" })}>{t("endTurn")}</button>

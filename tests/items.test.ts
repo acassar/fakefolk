@@ -19,7 +19,8 @@ describe("objets", () => {
     const power = powers.findIndex((p) => "do" in p && p.do[0].type === "stealItem");
     const camp = powers[power].camp!;
     Object.assign(thief, { camp, revealed: true, hp: thief.maxHp - 4 });
-    const charm = { deck: "test", id: "charm", name: "Porte-bonheur", text: "", effect: { type: "item" as const, mods: { maxHp: 3 } } };
+    const config_ = { id: "charm", name: "Porte-bonheur", text: "", item: { maxHp: 3 } };
+    const charm = { deck: "test", id: "charm", name: "Porte-bonheur", text: "", config: config_ };
     victim.items = [charm];
     victim.maxHp += 3;
     g.order = [thief.id, ...g.order.filter((id) => id !== thief.id)];

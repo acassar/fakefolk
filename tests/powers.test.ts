@@ -151,3 +151,108 @@ describe("briques de pouvoirs", () => {
       }
   }, 30_000);
 });
+
+/** Met une carte du thème sur le dessus de sa pioche. */
+function stack(g: Game, deck: string, id: string) {
+  const pile = (g as unknown as { decks: Record<string, { id: string }[]> }).decks[deck];
+  pile.push(pile.splice(pile.findIndex((c) => c.id === id), 1)[0]);
+}
+
+/** Le porteur du tour pioche la carte `id` dans la pièce qui mène à cette pioche. */
+function drawNow(g: Game, id: string, deck = "caisses") {
+  const me = g.current!;
+  me.room = orbit.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === deck)!.id;
+  g.phase = "room";
+  stack(g, deck, id);
+  g.act(me.id, { type: "useRoom" });
+}
+
+describe("briques de cartes", () => {
+  it("un voisin peut prendre pour lui une carte étiquetée, ou la laisser", () => {
+    for (const answer of ["yes", "no"]) {
+      const { g, me, other } = turnOf("iota");
+      // Ici, c'est le voisin qui pioche : le porteur du pouvoir est « me ».
+      g.currentIdx = g.order.indexOf(other.id);
+      me.hp = other.hp = 3;
+      me.room = orbit.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === "caisses")!.id;
+      drawNow(g, "ration");
+      expect(g.view(me.id).decision?.options.map((o) => o.id)).toEqual(["yes", "no"]);
+      expect(g.view(other.id).decision).toBeNull();
+      expect(g.view(other.id).deciding).toBe(me.id);
+      expect(() => g.act(other.id, { type: "endTurn" })).toThrow(/choix/);
+      g.act(me.id, { type: "choose", option: answer });
+      expect([me.hp, other.hp]).toEqual(answer === "yes" ? [5, 3] : [3, 5]);
+      expect(g.decision).toBeNull();
+    }
+  });
+
+  it("une carte sans l'étiquette ne propose rien", () => {
+    const { g, me, other } = turnOf("iota");
+    g.currentIdx = g.order.indexOf(other.id);
+    me.room = orbit.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === "caisses")!.id;
+    drawNow(g, "court");
+    expect(g.decision).toBeNull();
+  });
+
+  it("piocher une carte de plus, puis la donner ou la détruire", () => {
+    for (const give of [true, false]) {
+      const { g, me, other } = turnOf("kappa");
+      drawNow(g, "parasite", "ondes");
+      const d = g.view(me.id).decision!;
+      expect(d.options.at(-1)!.id).toBe("destroy");
+      const hp = me.hp;
+      g.act(me.id, { type: "choose", option: give ? other.id : "destroy" });
+      // La carte donnée agit chez l'autre : c'est lui qui choisit alors la cible.
+      if (give) {
+        expect(g.view(other.id).decision?.card?.id).toBe("parasite");
+        g.act(other.id, { type: "choose", option: me.id });
+        expect(me.hp).toBe(hp - 1);
+      }
+      // Puis la carte d'origine agit.
+      expect(g.view(me.id).decision?.card?.id).toBe("parasite");
+      const theirs = other.hp;
+      g.act(me.id, { type: "choose", option: other.id });
+      expect(other.hp).toBe(theirs - 1);
+      expect(g.decision).toBeNull();
+    }
+  });
+
+  it("un pouvoir peut faire piocher quelqu'un d'autre", () => {
+    const { g, me, other } = turnOf("theta");
+    other.hp = 5;
+    stack(g, "caisses", "ration");
+    g.act(me.id, { type: "power", power: 0, target: other.id });
+    expect(other.hp).toBe(7);
+  });
+
+  it("un choix abandonné au temps écoulé passe le tour sans perdre la carte", () => {
+    const { g, me } = turnOf("kappa");
+    const count = () => {
+      const { decks, discards } = g as unknown as Record<"decks" | "discards", Record<string, unknown[]>>;
+      return decks.ondes.length + discards.ondes.length;
+    };
+    const before = count();
+    drawNow(g, "parasite", "ondes");
+    me.bot = true;
+    expect(g.skipTurn(me.id)).toBe(true);
+    expect(g.current!.id).not.toBe(me.id);
+    expect(g.decision).toBeNull();
+    expect(count()).toBe(before);
+  });
+
+  it("refuse les cartes mal écrites", () => {
+    const card = (c: object) => validateConfig({ ...orbit, decks: [...orbit.decks, { id: "x", name: "X", cards: [{ id: "c", name: "C", text: "", ...c }] }] });
+    expect(card({ do: [{ type: "heal", who: "self", amount: 1 }] })).toEqual([]);
+    for (const bad of [
+      {},
+      { do: [{ type: "heal", who: "target", amount: 1 }] },
+      { do: [{ type: "discardCard" }] },
+      { item: { vol: 1 } },
+      { secret: true, do: [{ type: "heal", who: "self", amount: 1 }] },
+      { effect: { type: "healSelf", amount: 1 } },
+      { do: [{ type: "roll", on: [7], then: [{ type: "heal", who: "self", amount: 1 }] }] },
+      { do: [{ type: "dealCard", who: "self", deck: "nulle" }] },
+    ])
+      expect(card(bad), JSON.stringify(bad)).toHaveLength(1);
+  });
+});
