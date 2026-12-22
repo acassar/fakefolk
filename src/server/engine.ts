@@ -2,14 +2,15 @@ import type {
   Action, Award, AwardId, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
-import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { DEAL_MS, DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
 import {
   allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
-  type ResolvedMods, type TargetKind, type TriggeredPower, type When,
+  type CampCondition, type ResolvedMods, type TargetKind, type TriggeredPower, type When,
 } from "../shared/powers";
+import { campWins, meets, type CardFilter, type Counter } from "../shared/victory";
 import { Agenda } from "./agenda";
-import { applyEffect, type EffectContext, type EffectWorld, type Hit } from "./effects";
+import { applyEffect, matchesCamp, type EffectContext, type EffectWorld, type Hit } from "./effects";
 import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
 import { Screen } from "./screens";
 import { pawnsOf } from "../shared/pawns";
@@ -76,6 +77,8 @@ interface Player {
   room: string | null;
   ko: boolean;
   revealed: boolean;
+  /** Vrai s'il n'était pas révélé quand il est tombé. */
+  hidden?: boolean;
   camp: CampKind | null;
   objectiveId: string | null;
   items: Card[];
@@ -87,7 +90,10 @@ interface Player {
   lateShield: boolean;
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
   away: boolean;
-  koOnOwnTurn: boolean;
+  kosOnOwnTurn: number;
+  /** Cartes qu'il a subies ou gardées, et cartes qu'il a données, pour les objectifs. */
+  played: Card[];
+  given: Card[];
   /** Utilisations de chaque pouvoir personnel (même ordre que la liste du personnage). */
   uses: number[];
   /** Pouvoirs à bouton déjà utilisés pendant ce tour : une fois par tour chacun. */
@@ -137,6 +143,7 @@ export class Game {
   lastRoll: { d6: number; d4: number } | null = null;
   /** Le choix en attente : rien d'autre n'avance tant qu'il n'est pas fait. */
   decision: Pending | null = null;
+  private firstKo: string | null = null;
   private agenda = new Agenda();
   private attackBoost = 0;
   attackFactor = 1;
@@ -345,7 +352,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [],
-      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], usedThisTurn: [], roundUses: [], knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -547,14 +554,12 @@ export class Game {
     ];
     while (camps.length < n) camps.push("neutral");
     const dealt = this.shuffle(camps);
-    const objectives = this.shuffle(this.config.objectives);
-    let oi = 0;
     this.players.forEach((pl, i) => {
       const c = this.char(pl)!;
       pl.camp = dealt[i];
       pl.hp = pl.maxHp = c.hp;
       pl.stats = emptyStats();
-      if (pl.camp === "neutral") pl.objectiveId = objectives[oi++ % objectives.length].id;
+      if (pl.camp === "neutral") pl.objectiveId = c.objective ?? null;
     });
 
     const rooms = this.shuffle(this.config.rooms.map((r) => r.id));
@@ -890,6 +895,7 @@ export class Game {
   private playCard(holder: Player, card: Card, echo?: boolean) {
     const { config } = card;
     if (config.item) {
+      holder.played.push(card);
       this.giveItem(holder, card);
       this.say(this.t("logKeepItem", { name: this.label(holder), card: card.name }));
       return;
@@ -910,7 +916,10 @@ export class Game {
   private resolveCard(holder: Player, card: Card, target?: Player, echo?: boolean) {
     const { config } = card;
     this.discard(card);
+    // Celui qui subit la carte : le destinataire d'une carte secrète, sinon le piocheur.
+    ((config.secret && target) || holder).played.push(card);
     if (config.secret && target) {
+      holder.given.push(card);
       this.say(this.t("logSecretSent", { name: this.label(holder), deck: this.deckName(card.deck), target: this.label(target) }));
       this.say(this.t("logSecretReceived", { name: this.label(holder), card: card.name, text: card.text }), [target.id]);
     }
@@ -929,7 +938,11 @@ export class Game {
       player: owner.id, card: live.card, power: null,
       helps: !!item || !!effects?.every((e) => e.type === "heal"),
       options: [...others.map((id) => ({ id, kind: "player" as const, player: id })), { id: "destroy", kind: "destroy" }],
-      resolve: (id) => (id && id !== "destroy" ? this.receiveCard(this.p(id), live) : destroy()),
+      resolve: (id) => {
+        if (!id || id === "destroy") return destroy();
+        owner.given.push(live.card);
+        this.receiveCard(this.p(id), live);
+      },
     });
   }
 
@@ -1215,8 +1228,9 @@ export class Game {
         this.discard(live.card);
         this.sayDestroyed(live.card);
       },
-      giveCard: (live, to) => {
+      giveCard: (live, to, by) => {
         if (live.gone) return;
+        if (to !== by) by.given.push(live.card);
         live.gone = true;
         this.receiveCard(to, { card: live.card, gone: false, seen: live.seen, echo: live.echo });
       },
@@ -1317,12 +1331,15 @@ export class Game {
   private knockOut(pl: Player, by: Player | null) {
     pl.hp = 0;
     pl.ko = true;
+    this.firstKo ??= pl.id;
+    // « Jamais révélé » se juge avant que le KO ne montre tout.
+    pl.hidden = !pl.revealed;
     pl.revealed = true;
     this.emit({ kind: "ko", player: pl.id, camp: pl.camp! });
     this.say(this.t("logKo", { name: this.label(pl), camp: this.config.camps[pl.camp!].name }), undefined, false);
     if (by && by.id !== pl.id) by.stats.kos++;
     if (by && by.id !== pl.id && !by.ko) {
-      if (this.current?.id === by.id) by.koOnOwnTurn = true;
+      if (this.current?.id === by.id) by.kosOnOwnTurn++;
       const n = Math.min(this.mods(by).lootCount || 1, pl.items.length);
       for (let i = 0; i < n; i++) {
         const it = this.takeItem(pl, Math.floor(this.rng() * pl.items.length));
@@ -1333,34 +1350,17 @@ export class Game {
     this.checkWin();
   }
 
-  /** Nombre de KO hors méchants qui fait gagner les méchants, pour la partie en cours. */
-  get villainKoGoal(): number {
-    const n = String(this.players.length);
-    return this.config.villainKoGoal?.[n] ?? DEFAULT_VILLAIN_KO_GOAL[n] ?? 3;
-  }
-
   private checkWin() {
-    const all = (k: CampKind) => this.players.filter((x) => x.camp === k);
-    const heroes = all("hero");
-    const villains = all("villain");
-    const heroesDead = heroes.length > 0 && heroes.every((x) => x.ko);
-    const villainsDead = villains.length > 0 && villains.every((x) => x.ko);
-    // Les méchants gagnent aussi quand assez de personnages hors de leur camp sont KO.
-    const koCount = this.players.filter((x) => x.ko && x.camp !== "villain").length;
-    let camp: CampKind | null = null;
-    if (villainsDead) camp = "hero";
-    else if (heroesDead || koCount >= this.villainKoGoal) camp = "villain";
+    const n = this.players.length;
+    const isKo = (cond: CampCondition) => this.players.filter((x) => matchesCamp(x.camp!, cond)).map((x) => x.ko);
+    // Si les deux camps remplissent une condition en même temps, les héros l'emportent.
+    const camp = (["hero", "villain"] as const).find((k) => campWins(this.config.camps[k].win ?? [], isKo, n));
     if (!camp) return;
 
-    const winners = all(camp).map((x) => x.id);
-    for (const pl of all("neutral")) {
-      const obj = this.config.objectives.find((o) => o.id === pl.objectiveId);
-      if (!obj) continue;
-      const ok =
-        (obj.effect === "survive" && !pl.ko) ||
-        (obj.effect === "collect" && pl.items.length >= (obj.count ?? 4)) ||
-        (obj.effect === "koOnOwnTurn" && pl.koOnOwnTurn);
-      if (ok) winners.push(pl.id);
+    const winners = this.players.filter((x) => x.camp === camp).map((x) => x.id);
+    for (const pl of this.players.filter((x) => x.camp === "neutral")) {
+      const goal = this.config.objectives.find((o) => o.id === pl.objectiveId);
+      if (goal?.all.every((c) => meets(c, this.facts(pl), n))) winners.push(pl.id);
     }
     this.phase = "over";
     this.agenda.clear();
@@ -1371,6 +1371,26 @@ export class Game {
     this.winText = this.t("logWin", { camp: this.config.camps[camp].name });
     for (const pl of this.players) pl.revealed = true;
     this.say(`${this.winText} ${this.t("logWinners", { names: winners.map((id) => this.label(this.p(id))).join(", ") })}`);
+  }
+
+  /** Ce que les objectifs peuvent savoir d'un joueur. */
+  private facts(pl: Player) {
+    const cards = (list: Card[], { decks, tag }: CardFilter) =>
+      list.filter((c) => (!decks || decks.includes(c.deck)) && (!tag || c.config.tags?.includes(tag))).length;
+    const counts: Record<Counter, (filter: CardFilter) => number> = {
+      items: () => pl.items.length,
+      kos: () => pl.stats.kos,
+      kosOnOwnTurn: () => pl.kosOnOwnTurn,
+      cardsPlayed: (filter) => cards(pl.played, filter),
+      cardsGiven: (filter) => cards(pl.given, filter),
+    };
+    return {
+      alive: !pl.ko,
+      firstKo: this.firstKo === pl.id,
+      hidden: pl.ko ? !!pl.hidden : !pl.revealed,
+      hp: pl.hp,
+      count: (what: Counter, filter: CardFilter) => counts[what](filter),
+    };
   }
 
   private computeStats(): GameStats {
@@ -1474,7 +1494,6 @@ export class Game {
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,
       settings: this.settings,
-      villainKoGoal: this.villainKoGoal,
       turnRemainingMs: this.turnRemainingMs,
       dealRemainingMs: this.dealRemainingMs || null,
       skipped: [...this.skipped],

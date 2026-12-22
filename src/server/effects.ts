@@ -62,7 +62,7 @@ export interface EffectWorld<P, C> {
   dealCard(from: P, to: P, deck: string, echo?: boolean): void;
   drawExtra(ctx: EffectContext<P, C>, offer: boolean): void;
   discardCard(card: C): void;
-  giveCard(card: C, to: P): void;
+  giveCard(card: C, to: P, by: P): void;
 }
 
 type Handlers = {
@@ -73,7 +73,7 @@ type Handlers = {
 const sized = <P, C>(w: EffectWorld<P, C>, amount: Amount | "same", ctx: EffectContext<P, C>) =>
   amount === "same" ? (ctx.hit?.amount ?? 0) : amountFor(amount, w.players);
 
-const matches = (camp: CampKind, cond: CampCondition) => (cond.startsWith("not-") ? camp !== cond.slice(4) : camp === cond);
+export const matchesCamp = (camp: CampKind, cond: CampCondition) => (cond.startsWith("not-") ? camp !== cond.slice(4) : camp === cond);
 
 const HANDLERS: Handlers = {
   heal: (w, e, ctx) => {
@@ -145,7 +145,7 @@ const HANDLERS: Handlers = {
   },
   ifCamp: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) {
-      const next = matches(w.campOf(to), e.camp) ? e.then : e.else;
+      const next = matchesCamp(w.campOf(to), e.camp) ? e.then : e.else;
       if (next) w.queue(next, ctx);
       else w.say(e, ctx, "logNotConcerned", to);
     }
@@ -156,7 +156,7 @@ const HANDLERS: Handlers = {
   drawExtra: (w, e, ctx) => w.drawExtra(ctx, !!e.offer),
   discardCard: (w, _e, ctx) => w.discardCard(ctx.card!),
   giveCard: (w, e, ctx) => {
-    for (const to of w.recipients(e.who, ctx)) w.giveCard(ctx.card!, to);
+    for (const to of w.recipients(e.who, ctx)) w.giveCard(ctx.card!, to, ctx.self);
   },
 };
 

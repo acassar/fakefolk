@@ -815,7 +815,7 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
   const camp = me.camp ? view.config.camps[me.camp] : null;
   const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
   // But du camp (ex. nombre de KO visé par les méchants), quand le joueur n'a pas d'objectif personnel.
-  const goal = me.camp ? campGoal(view.config, me.camp, view.villainKoGoal) : "";
+  const goal = me.camp ? campGoal(view.config, me.camp, view.players.length) : "";
   return (
     <div
       className={`camp-card ${show ? "flip-in" : "camp-card--hidden"}`}

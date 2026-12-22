@@ -311,7 +311,8 @@ describe("mode révélation : le retardataire", () => {
 describe("but des camps", () => {
   it("le nombre de KO visé par les méchants remplace {kos}", async () => {
     const { campGoal } = await import("../src/shared/config");
-    expect(campGoal(config, "villain", 4)).toContain("4 personnages hors des Possédés");
+    expect(campGoal(config, "villain", 9)).toContain("4 personnages hors des Possédés");
+    expect(campGoal(config, "villain", 8)).toContain("3 personnages hors des Possédés");
     expect(campGoal(config, "hero", 3)).not.toContain("{kos}");
   });
 });

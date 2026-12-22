@@ -1,4 +1,5 @@
 import type { Effect, Mods, PowerConfig, PowerOffer, TargetKind } from "./powers";
+import type { CampWin, Condition } from "./victory";
 
 // ---------------------------------------------------------------------------
 // Fichier de configuration d'une partie (fourni à la création du salon).
@@ -10,17 +11,16 @@ export type CampKind = "hero" | "villain" | "neutral";
 export interface CampConfig {
   name: string;
   description?: string;
+  /** Façons de gagner du camp (héros et méchants) ; une suffit. */
+  win?: CampWin[];
 }
-
-export type ObjectiveEffect = "survive" | "collect" | "koOnOwnTurn";
 
 export interface ObjectiveConfig {
   id: string;
   name: string;
   text: string;
-  effect: ObjectiveEffect;
-  /** Pour "collect" : nombre d'objets à posséder à la fin. */
-  count?: number;
+  /** Toutes les conditions doivent être vraies à la fin de la partie. */
+  all: Condition[];
 }
 
 export type RoomEffect =
@@ -76,6 +76,8 @@ export interface CharacterConfig {
   /** Emoji ou URL d'image. */
   avatar?: string;
   color?: string;
+  /** L'objectif de ce personnage quand il est neutre (id d'un des `objectives`). */
+  objective?: string;
   /** Pouvoirs personnels, faits de briques (voir powers.ts). */
   powers: PowerConfig[];
 }
@@ -208,8 +210,6 @@ export interface GameConfig {
   distribution?: Record<string, [number, number, number]>;
   /** Secondes pour répondre à un choix hors de son tour (15 par défaut). */
   reactionSeconds?: number;
-  /** Nombre de personnages hors des méchants à mettre KO pour leur victoire, par nombre de joueurs. */
-  villainKoGoal?: Record<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -366,8 +366,6 @@ export interface GameView {
   winners: string[] | null;
   winText: string | null;
   settings: GameSettings;
-  /** KO hors méchants qui font gagner les méchants (dépend du nombre de joueurs). */
-  villainKoGoal: number;
   /** Mode révélation : temps restant de la distribution des cartes (ms), null une fois finie. */
   dealRemainingMs: number | null;
   /** Annonces que tous les joueurs concernés ont validées : les écrans passent à la suivante. */

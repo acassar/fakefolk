@@ -2,9 +2,11 @@
   "name": "Station orbitale (thème de test)",
   "camps": {
     "hero": {
+      "win": [{"type": "ko", "camp": "villain", "min": "all"}],
       "name": "Équipage"
     },
     "villain": {
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-8": 3, "9+": 4}}],
       "name": "Intrus"
     },
     "neutral": {
@@ -16,7 +18,7 @@
       "id": "rentrer",
       "name": "Rentrer",
       "text": "Être debout à la fin.",
-      "effect": "survive"
+      "all": [{"type": "alive"}]
     }
   ],
   "rooms": [
@@ -145,6 +147,7 @@
       "id": "alpha",
       "name": "Alpha",
       "hp": 11,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Blindage",
@@ -176,6 +179,7 @@
       "id": "beta",
       "name": "Beta",
       "hp": 10,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Décharge",
@@ -202,6 +206,7 @@
       "id": "gamma",
       "name": "Gamma",
       "hp": 12,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Retour de flamme",
@@ -230,6 +235,7 @@
       "id": "delta",
       "name": "Delta",
       "hp": 10,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Sonde",
@@ -255,6 +261,7 @@
       "id": "epsilon",
       "name": "Epsilon",
       "hp": 11,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Soute pleine",
@@ -272,6 +279,7 @@
       "id": "zeta",
       "name": "Zeta",
       "hp": 12,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Sabordage",
@@ -297,6 +305,7 @@
       "id": "eta",
       "name": "Eta",
       "hp": 10,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Entretien",
@@ -349,6 +358,7 @@
       "id": "theta",
       "name": "Theta",
       "hp": 11,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Colis piégé",
@@ -375,6 +385,7 @@
       "id": "iota",
       "name": "Iota",
       "hp": 12,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Douane",
@@ -401,6 +412,7 @@
       "id": "kappa",
       "name": "Kappa",
       "hp": 10,
+      "objective": "rentrer",
       "powers": [
         {
           "name": "Tri du courrier",
@@ -419,9 +431,9 @@
         }
       ]
     },
-    {"id": "lambda", "name": "Lambda", "hp": 10, "powers": [{"name": "Bouclier humain", "text": "test", "when": "beforeHurt", "whose": "roomOthers", "choice": "ask", "do": [{"type": "takeOver", "amount": 1}]}]},
-    {"id": "mu", "name": "Mu", "hp": 10, "powers": [{"name": "Increvable", "text": "test", "when": "beforeHurt", "lethal": true, "uses": 1, "do": [{"type": "endure", "hp": 1}]}, {"name": "Représailles", "text": "test", "when": "attacked", "uses": 1, "per": "round", "do": [{"type": "counterAttack"}]}]},
-    {"id": "nu", "name": "Nu", "hp": 10, "powers": [{"name": "Pas si vite", "text": "test", "when": "beforeHurt", "choice": "ask", "uses": 1, "do": [{"type": "rerollAttack"}]}, {"name": "Siphon", "text": "test", "when": "attackHit", "do": [{"type": "heal", "who": "self", "amount": "same"}]}]},
-    {"id": "xi", "name": "Xi", "hp": 10, "powers": [{"name": "Partage", "text": "test", "when": "hurt", "target": "room", "uses": 1, "per": "round", "do": [{"type": "damage", "who": "target", "amount": "same"}]}, {"name": "Empathie", "text": "test", "when": "hurt", "whose": "others", "do": [{"type": "damage", "who": "self", "amount": 1}]}]}
+    {"id": "lambda", "name": "Lambda", "hp": 10, "objective": "rentrer", "powers": [{"name": "Bouclier humain", "text": "test", "when": "beforeHurt", "whose": "roomOthers", "choice": "ask", "do": [{"type": "takeOver", "amount": 1}]}]},
+    {"id": "mu", "name": "Mu", "hp": 10, "objective": "rentrer", "powers": [{"name": "Increvable", "text": "test", "when": "beforeHurt", "lethal": true, "uses": 1, "do": [{"type": "endure", "hp": 1}]}, {"name": "Représailles", "text": "test", "when": "attacked", "uses": 1, "per": "round", "do": [{"type": "counterAttack"}]}]},
+    {"id": "nu", "name": "Nu", "hp": 10, "objective": "rentrer", "powers": [{"name": "Pas si vite", "text": "test", "when": "beforeHurt", "choice": "ask", "uses": 1, "do": [{"type": "rerollAttack"}]}, {"name": "Siphon", "text": "test", "when": "attackHit", "do": [{"type": "heal", "who": "self", "amount": "same"}]}]},
+    {"id": "xi", "name": "Xi", "hp": 10, "objective": "rentrer", "powers": [{"name": "Partage", "text": "test", "when": "hurt", "target": "room", "uses": 1, "per": "round", "do": [{"type": "damage", "who": "target", "amount": "same"}]}, {"name": "Empathie", "text": "test", "when": "hurt", "whose": "others", "do": [{"type": "damage", "who": "self", "amount": 1}]}]}
   ]
 }

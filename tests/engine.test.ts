@@ -554,15 +554,6 @@ describe("secrets", () => {
 });
 
 describe("équilibre", () => {
-  it("les méchants gagnent à 3 KO hors de leur camp, 4 à partir de 9 joueurs", () => {
-    expect(setup(8).villainKoGoal).toBe(3);
-    expect(setup(9).villainKoGoal).toBe(4);
-    expect(setup(10).view("player-0").villainKoGoal).toBe(4);
-    const custom = new Game("TEST", { ...config, villainKoGoal: { "5": 2 } }, seeded(1));
-    for (let i = 0; i < 5; i++) custom.join(`p${i}`, `J${i}`);
-    expect(custom.villainKoGoal).toBe(2);
-  });
-
   it("un soin de pouvoir rend le montant prévu, une seule fois", () => {
     const g = setup(4, 5);
     const hero = g.players.find((p) => p.camp === "hero")!;
@@ -577,7 +568,7 @@ describe("équilibre", () => {
     expect(() => g.act(hero.id, { type: "power", power })).toThrow(GameError);
   });
 
-  it("refuse un ancien pouvoir de camp, et un nombre de KO invalide", () => {
+  it("refuse un ancien pouvoir de camp, et l'ancien réglage des KO", () => {
     const old = { ...config, camps: { ...config.camps, hero: { ...config.camps.hero, power: { name: "X", text: "", effect: "heal" } } } };
     expect(validateConfig(old).join()).toMatch(/pouvoirs de camp/);
     expect(validateConfig({ ...config, villainKoGoal: { "6": 0 } }).join()).toMatch(/villainKoGoal/);

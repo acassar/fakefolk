@@ -197,14 +197,14 @@ export function combineMods(list: Mods[], players: number): ResolvedMods {
 
 const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 const nonZeroInt = (v: unknown) => Number.isInteger(v) && v !== 0;
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const quoted = (list: readonly string[]) => list.map((w) => `"${w}"`).join(", ");
+export const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+export const quoted = (list: readonly string[]) => list.map((w) => `"${w}"`).join(", ");
 
 /** Seuls les bonus au combat peuvent être des malus (objet maudit, défaut d'un personnage). */
 const SIGNED = new Set(["attackBonus", "defense"]);
 
 /** Un entier, ou un par tranche couvrant toutes les tailles de table. */
-function amountErrors(where: string, key: string, v: unknown): string[] {
+export function amountErrors(where: string, key: string, v: unknown): string[] {
   const [valid, kind] = SIGNED.has(key) ? [nonZeroInt, "non nul"] : [posInt, "positif"];
   if (valid(v)) return [];
   const bad = [`${where} : « ${key} » doit être un entier ${kind}, ou un par tranche ({ "4-5": 1, "6+": 2 }).`];

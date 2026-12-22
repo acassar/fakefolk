@@ -3,10 +3,12 @@
   "description": "Une tempête de neige vous coupe du monde. À minuit, certains d'entre vous ne sont plus tout à fait eux-mêmes.",
   "camps": {
     "hero": {
+      "win": [{"type": "ko", "camp": "villain", "min": "all"}],
       "name": "Les Fêtards",
       "description": "Gagnent quand tous les Possédés sont KO."
     },
     "villain": {
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-8": 3, "9+": 4}}],
       "name": "Les Possédés",
       "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO."
     },
@@ -20,20 +22,19 @@
       "id": "survive",
       "name": "Survivant",
       "text": "Être encore debout à la fin de la partie.",
-      "effect": "survive"
+      "all": [{"type": "alive"}]
     },
     {
       "id": "collect",
       "name": "Collectionneur",
       "text": "Posséder au moins 3 objets à la fin de la partie.",
-      "effect": "collect",
-      "count": 3
+      "all": [{"type": "count", "what": "items", "min": 3}]
     },
     {
       "id": "firstblood",
       "name": "Opportuniste",
       "text": "Mettre KO quelqu'un pendant ton propre tour.",
-      "effect": "koOnOwnTurn"
+      "all": [{"type": "count", "what": "kosOnOwnTurn", "min": 1}]
     }
   ],
   "wings": [
@@ -426,6 +427,7 @@
       "id": "retard",
       "name": "Le Retardataire",
       "hp": 12,
+      "objective": "survive",
       "quote": "J'arrive dans 5 minutes !",
       "powers": [
         {
@@ -462,6 +464,7 @@
       "id": "gourmand",
       "name": "Le Gourmand",
       "hp": 11,
+      "objective": "collect",
       "quote": "Tu finis pas ton assiette ?",
       "powers": [
         {
@@ -498,6 +501,7 @@
       "id": "debatteur",
       "name": "Le Débatteur",
       "hp": 11,
+      "objective": "firstblood",
       "quote": "Techniquement, j'ai raison.",
       "powers": [
         {
@@ -534,6 +538,7 @@
       "id": "dormeur",
       "name": "La Marmotte",
       "hp": 12,
+      "objective": "survive",
       "quote": "Je ferme juste les yeux deux minutes.",
       "powers": [
         {
@@ -571,6 +576,7 @@
       "id": "radin",
       "name": "Le Sans-portefeuille",
       "hp": 12,
+      "objective": "collect",
       "quote": "Tu me dépannes ? Je te rembourse demain.",
       "powers": [
         {
@@ -607,6 +613,7 @@
       "id": "perdu",
       "name": "La Boussole cassée",
       "hp": 12,
+      "objective": "firstblood",
       "quote": "C'est par là, j'en suis sûr(e).",
       "powers": [
         {
@@ -643,6 +650,7 @@
       "id": "rancunier",
       "name": "Le Rancunier",
       "hp": 11,
+      "objective": "survive",
       "quote": "Je m'en souviendrai.",
       "powers": [
         {
@@ -680,6 +688,7 @@
       "id": "paparazzi",
       "name": "Le Paparazzi",
       "hp": 12,
+      "objective": "collect",
       "quote": "Bouge pas, c'est pour la story !",
       "powers": [
         {
@@ -716,6 +725,7 @@
       "id": "bricoleur",
       "name": "Le Bricoleur",
       "hp": 8,
+      "objective": "firstblood",
       "quote": "Attends, je peux réparer ça.",
       "powers": [
         {
@@ -752,6 +762,7 @@
       "id": "dj",
       "name": "La DJ",
       "hp": 10,
+      "objective": "survive",
       "quote": "Allez, une dernière chanson !",
       "powers": [
         {

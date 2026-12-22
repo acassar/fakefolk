@@ -64,13 +64,34 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | --- | --- |
 | `name`, `description` | Titre et accroche de l'univers |
 | `camps.hero / villain / neutral` | Nom du camp et but (les camps n'ont pas de pouvoir : ils sont sur les personnages). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
-| `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
+| `objectives` | Objectifs des neutres (voir Victoires) ; chaque personnage en désigne un avec `objective` |
 | `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal`. `image` (facultatif) : illustration de la pièce sur le plateau, URL https ou `data:` (SVG en couleurs accepté) |
 | `wings` | Noms des 3 ailes, affichées l'une au-dessus de l'autre, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
 | `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
 | `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `powers` (voir ci-dessous) |
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
-| `villainKoGoal` | Facultatif : `{ "9": 4, … }`, nombre de personnages hors méchants à mettre KO pour que les méchants gagnent (par défaut 3, et 4 à partir de 9 joueurs) |
+
+### Victoires
+
+Les héros et les méchants ont une liste `win` de façons de gagner, une seule suffit : `{ "type": "ko", "camp": …,
+"min": … }` est vraie quand `min` joueurs (un nombre, par tranche au besoin, ou `"all"`) sont KO parmi ceux que
+désigne `camp` (`hero`, `villain`, `neutral` ou `not-…`). Si les deux camps gagnent au même instant, les héros
+l'emportent. Dans la `description` d'un camp, `{kos}` devient le nombre à atteindre.
+
+Un objectif a une liste `all` de conditions, toutes vraies à la fin de la partie :
+
+| `type` | Vraie si le joueur… |
+| --- | --- |
+| `alive`, `ko` | est debout, est KO |
+| `firstKo` | a été le premier KO |
+| `hidden` | ne s'est jamais révélé |
+| `hp` | a `max` PV ou moins |
+| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`. Les cartes se filtrent par `decks` ou `tag` |
+
+```json
+{ "id": "regime", "name": "Régime strict", "text": "Debout à la fin sans avoir mangé de viande.",
+  "all": [{ "type": "alive" }, { "type": "count", "what": "cardsPlayed", "tag": "animal", "max": 0 }] }
+```
 
 ### Cartes
 
