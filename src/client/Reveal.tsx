@@ -1,9 +1,7 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { CampKind, GameView } from "../shared/types";
 import { Avatar } from "./Lobby";
 import { Icon, useTheme } from "./theme";
-
-export { KO_REVEAL_MS, REVEAL_MS } from "../shared/pace";
 
 const SPARKS = 18;
 
@@ -12,8 +10,8 @@ const SPARKS = 18;
  * aux couleurs de son camp, avec des rayons et des étincelles. On découvre son personnage, son camp
  * et, en mode révélation, le trait qui s'active.
  */
-export function RevealAnimation({ view, player, camp, ko, onClose }: {
-  view: GameView; player: string; camp: CampKind; ko: boolean; onClose: () => void;
+export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
+  view: GameView; player: string; camp: CampKind; ko: boolean; onClose?: () => void; children?: ReactNode;
 }) {
   const { t, campColor, icon, pawn } = useTheme();
   const cfg = view.config;
@@ -75,6 +73,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose }: {
         {awakeTrait && (
           <p className="reveal-trait">{t("logTraitAwake", { name: label, trait: awakeTrait.name })}</p>
         )}
+        {children}
       </div>
     </div>
   );

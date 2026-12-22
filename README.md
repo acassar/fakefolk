@@ -29,8 +29,9 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
    fictifs par défaut (`examples/chalet-maudit.json`, portraits en SVG intégrés) ; sinon il dépose son propre fichier.
 2. Il partage le code à 4 lettres. Chacun rejoint ; le salon montre le paquet des personnages.
    Pas assez de monde ? L'hôte clique « + Ajouter un bot » pour compléter la table (ou jouer seul contre
-   des bots). Les bots ne voient que ce qu'un joueur verrait à leur place et jouent avec un petit délai
-   (`BOT_DELAY_MS`, 1600 par défaut) pour qu'on suive leurs actions.
+   des bots). Les bots ne voient que ce qu'un joueur verrait à leur place, attendent que les annonces soient lues
+   et jouent avec un petit délai (`BOT_DELAY_MS`, 2000 par défaut). Les annonces ont un bouton « OK » : quand tous
+   les humains qui la voient ont cliqué, on passe à la suite (durées dans `src/shared/pace.ts`).
 3. Au lancement, le paquet est mélangé et distribué : chacun découvre sa carte (personnage + camp secret :
    héros, méchants, neutres) pendant quelques secondes. Personnage et camp restent cachés jusqu'à ce que le
    joueur se révèle (on ne voit que les dégâts encaissés des autres), et les traits ne s'activent qu'une fois

@@ -144,7 +144,7 @@ export const TURN_SECONDS_OPTIONS = [0, 60, 90, 120, 180, 300];
  * Mode révélation : durées (ms) de l'animation de début de partie. Le paquet est mélangé, distribué,
  * puis chacun voit sa carte. Personne ne peut jouer avant la fin.
  */
-export const DEAL_STEPS = { shuffle: 2600, deal: 2400, reveal: 5500 };
+export const DEAL_STEPS = { shuffle: 2600, deal: 2400, reveal: 20000 };
 export const DEAL_MS = DEAL_STEPS.shuffle + DEAL_STEPS.deal + DEAL_STEPS.reveal;
 
 /** Erreurs de la liste de pions d'un thème (absente = pions par défaut). */

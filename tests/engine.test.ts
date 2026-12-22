@@ -13,7 +13,7 @@ class Game extends RevealGame {
   }
 }
 import { validateConfig } from "../src/shared/config";
-import { MAX_BACKLOG_MS, PACE, textPace } from "../src/shared/pace";
+import { PACE, textPace } from "../src/shared/pace";
 import { DEFAULT_TEXTS, makeT } from "../src/shared/texts";
 import type { Action, GameConfig, Phase } from "../src/shared/types";
 
@@ -417,6 +417,8 @@ describe("temps par tour", () => {
   it("passe le tour quand le temps est écoulé", () => {
     const { g, clock } = timed(60);
     const first = g.current!.id;
+    // Le chrono part une fois le bandeau « à toi de jouer » passé.
+    clock.advance(PACE.yourTurn);
     expect(g.view(first).turnRemainingMs).toBe(60_000);
     clock.advance(59_000);
     expect(g.tick()).toBe(false);
@@ -428,6 +430,16 @@ describe("temps par tour", () => {
     const timeout = [...g.view(first).log].reverse().find((l) => l.text.includes("Temps écoulé"))!.text;
     expect(g.view(first).turnRemainingMs).toBe(60_000 + textPace(timeout) + PACE.turn);
     expect(g.view(first).log.some((l) => l.text.includes("Temps écoulé"))).toBe(true);
+  });
+
+  it("le temps de lecture des annonces de son tour n'est pas pris sur le chrono", () => {
+    const { g, clock } = timed(60);
+    const cur = g.current!.id;
+    clock.advance(PACE.yourTurn);
+    g.act(cur, { type: "roll" });
+    expect(g.current!.id).toBe(cur);
+    // Le lancer de dés s'affiche d'abord : le chrono l'attend.
+    expect(g.view(cur).turnRemainingMs).toBeGreaterThanOrEqual(60_000 + PACE.roll);
   });
 
   it("un tour en attente de cible est aussi passé", () => {
@@ -445,7 +457,7 @@ describe("temps par tour", () => {
         try { g.act(g.current!.id, botAction(g, rnd)); } catch (e) { if (!(e instanceof GameError)) throw e; g.act(g.current!.id, { type: "endTurn" }); }
         if (g.phase === "cardTarget") {
           const cur = g.current!.id;
-          t += 60_000 + MAX_BACKLOG_MS;
+          t += 600_000;
           expect(g.tick()).toBe(true);
           expect(g.current!.id).not.toBe(cur);
           expect(g.phase).toBe("move");
@@ -460,7 +472,7 @@ describe("temps par tour", () => {
   it("le chrono est gelé pendant une pause, avec 10 s minimum à la reprise", () => {
     const { g, clock } = timed(60);
     const cur = g.current!.id;
-    clock.advance(55_000);
+    clock.advance(PACE.yourTurn + 55_000);
     const other = g.players.find((p) => p.id !== cur)!.id;
     g.setConnected(other, false);
     g.tick();

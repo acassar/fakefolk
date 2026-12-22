@@ -58,19 +58,22 @@ function broadcast(game: Game) {
  * Bots : quand c'est le tour d'un bot, il joue une action après un petit délai, pour que les humains
  * voient les dés rouler et suivent ce qui se passe. Une seule action en attente par salon.
  */
-const botTimers = new Map<string, NodeJS.Timeout>();
+const botTimers = new Map<string, { timer: NodeJS.Timeout; since: number }>();
 const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 2000);
 
 function scheduleBot(game: Game) {
-  // Toujours appelé, même hors tour d'un bot, pour tenir à jour le temps d'affichage des annonces.
-  const screenFree = Math.max(0, game.screenBusyUntil() - Date.now());
-  if (botTimers.has(game.code)) return;
+  // Recalculé à chaque changement : un « OK » de tous les joueurs raccourcit l'attente.
+  const pending = botTimers.get(game.code);
+  clearTimeout(pending?.timer);
   const cur = game.current;
-  if (!cur?.bot || game.waitingFor.length) return;
+  if (!cur?.bot || game.waitingFor.length) return void botTimers.delete(game.code);
   // Le bot attend que les annonces en cours (« A attaque B », dégâts, cartes…) aient été lues, puis
   // marque encore une petite pause. Mode révélation : on attend aussi la fin de la distribution des cartes.
-  const delay = Math.max(game.phase === "move" ? BOT_DELAY_MS * 0.8 : BOT_DELAY_MS, screenFree + BOT_DELAY_MS * 0.5) +
-    game.dealRemainingMs;
+  const now = Date.now();
+  const since = pending?.since ?? now;
+  const base = game.phase === "move" ? BOT_DELAY_MS * 0.8 : BOT_DELAY_MS;
+  const deal = game.dealRemainingMs;
+  const at = Math.max(since + base, game.screenBusyUntil() + BOT_DELAY_MS * 0.5, deal && now + deal + base);
   const timer = setTimeout(() => {
     botTimers.delete(game.code);
     // Salon fermé, ou partie mise en pause (déconnexion) pendant l'attente : rien à jouer.
@@ -82,9 +85,9 @@ function scheduleBot(game: Game) {
       console.error(err);
     }
     broadcast(game);
-  }, delay);
+  }, at - now);
   timer.unref();
-  botTimers.set(game.code, timer);
+  botTimers.set(game.code, { timer, since });
 }
 
 type Ack = (res: { ok: true; code?: string } | { ok: false; error: string }) => void;
@@ -228,6 +231,14 @@ io.on("connection", (socket) => {
     handle(socket, ack, () => {
       const g = gameOf(socket);
       g.act(me(), action);
+      return g;
+    }),
+  );
+
+  socket.on("ok", (seq: number, ack: Ack) =>
+    handle(socket, ack, () => {
+      const g = gameOf(socket);
+      g.acknowledge(me(), Number(seq));
       return g;
     }),
   );
