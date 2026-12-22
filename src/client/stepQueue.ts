@@ -1,4 +1,6 @@
-export interface Step {
+import type { Rank } from "../shared/pace";
+
+export interface Step extends Rank {
   seq: number;
   /** Durée maximale à l'écran ; 0 pour un effet qui n'occupe pas de temps. */
   ms: number;
@@ -14,20 +16,37 @@ export const MAX_WAITING_MS = 60_000;
 export class StepQueue {
   private waiting: Step[] = [];
   private current: Step | null = null;
+  /** Début de l'étape en cours, pour savoir ce qu'il lui reste si on l'interrompt. */
+  private since = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private skipped = new Set<number>();
 
   constructor(private onBusy: (busy: boolean) => void) {}
 
   push(steps: Step[]) {
-    this.waiting.push(...steps);
+    this.waiting.push(...steps.filter((s) => !s.urgent));
     // Écran resté en arrière (veille, coupure) : on revient vite au présent.
     let late = this.waiting.reduce((n, s) => n + s.ms, 0) - MAX_WAITING_MS;
     for (let i = 0; late > 0 && i < this.waiting.length; i++) {
       late -= this.waiting[i].ms;
       this.waiting[i] = { ...this.waiting[i], ms: 0 };
     }
+    for (const step of steps) if (step.urgent) this.cut(step);
     if (!this.current) this.next();
+  }
+
+  /** Même règle que `Screen.push` côté serveur. L'étape interrompue reste affichée dessous, en attente. */
+  private cut(step: Step) {
+    const head = this.current;
+    if (head && !head.full) {
+      clearTimeout(this.timer);
+      this.current = null;
+      // Elle a déjà démarré : à la reprise, on ne rejoue ni ses sons ni ses effets.
+      this.waiting.unshift({ ...head, ms: Math.max(0, head.ms - (Date.now() - this.since)), start: () => {} });
+    }
+    let i = 0;
+    while (this.waiting[i]?.urgent) i++;
+    this.waiting.splice(i, 0, step);
   }
 
   skip(seqs: number[]) {
@@ -54,6 +73,7 @@ export class StepQueue {
       step.start();
       if (step.ms && !this.skipped.has(step.seq)) {
         this.current = step;
+        this.since = Date.now();
         this.timer = setTimeout(() => this.finish(), step.ms);
         return this.onBusy(true);
       }
