@@ -762,7 +762,7 @@ export class Game {
         return this.designate(me, this.p(a.target));
       }
       case "power": return this.usePower(me, a.power, a.target);
-      case "roll": this.need("move"); return this.roll(me);
+      case "roll": this.need("move"); this.betFirst(me); return this.roll(me);
       case "chooseRoom": {
         this.need("chooseRoom");
         if (a.room === me.room || !this.config.rooms.some((r) => r.id === a.room))
@@ -1119,6 +1119,7 @@ export class Game {
     if (!offer) throw new GameError("Tu ne peux pas utiliser ce pouvoir maintenant.");
     if (offer.targets && !offer.targets.includes(targetId ?? "")) throw new GameError("Cible invalide.");
     const power = this.char(me)!.powers[index] as ActivePower;
+    if (power.when === "insteadOfMove" || allEffects(power.do).some((e) => e.type === "chooseRoom")) this.betFirst(me);
     me.usedThisTurn.push(index);
     // `pump` passe au joueur suivant si le pouvoir a mis son porteur KO.
     if (power.when !== "turn") this.agenda.last(() => me.ko || this.endTurn());
@@ -1212,7 +1213,7 @@ export class Game {
       setDamage: (to, damage, by, echo) => {
         const hp = Math.max(0, to.maxHp - damage);
         if (hp < to.hp) this.damage(to, to.hp - hp, to === by ? null : by, echo);
-        else this.heal(to, hp - to.hp);
+        else this.heal(to, hp - to.hp, false, true);
       },
       chooseRoom: (of) => {
         if (of === this.current) this.phase = "chooseRoom";
@@ -1221,7 +1222,8 @@ export class Game {
         of.reach = true;
       },
       extraTurn: (of) => {
-        of.extraTurns++;
+        // Un seul tour en réserve : plusieurs KO ne s'additionnent pas.
+        of.extraTurns = 1;
       },
       reveal: (of) => {
         if (!of.revealed) this.reveal(of);
@@ -1281,10 +1283,11 @@ export class Game {
 
   // --------------------------------------------------------------- HP & fin
 
-  private heal(pl: Player, amount: number, fromCard = false) {
+  /** `exact` : ni bonus ni malus, pour les effets qui visent un total précis. */
+  private heal(pl: Player, amount: number, fromCard = false, exact = false) {
     if (pl.ko) return;
     const mods = this.mods(pl);
-    if (amount > 0) amount += mods.healBonus + (fromCard ? mods.cardHealBonus : 0);
+    if (amount > 0 && !exact) amount += mods.healBonus + (fromCard ? mods.cardHealBonus : 0);
     const before = pl.hp;
     pl.hp = Math.min(pl.maxHp, pl.hp + amount);
     if (pl.hp > before) {
@@ -1428,6 +1431,11 @@ export class Game {
     this.say(this.t("logDesignated", { target: this.label(target) }), [by.id]);
   }
 
+  /** La mise se fait en début de partie : pas de déplacement tant qu'elle n'est pas faite. */
+  private betFirst(me: Player) {
+    if (this.designation(me)?.targets.length) throw new GameError(this.t("designateFirst"));
+  }
+
   /** La mise secrète de ce joueur : offerte à son tour tant que son objectif en attend une et qu'il n'en a pas. */
   private designation(me: Player): GameView["designation"] {
     const goal = this.config.objectives.find((o) => o.id === me.objectiveId);
@@ -1563,7 +1571,9 @@ export class Game {
         ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x)).map((x) => x.id)
         : [],
       designation: me ? this.designation(me) : null,
-      spent: me ? (this.char(me)?.powers ?? []).flatMap((p, i) => (this.spent(me, p, i) ? [i] : [])) : [],
+      spent: me ? (this.char(me)?.powers ?? []).flatMap((p, i) =>
+        // Un pouvoir à zéro utilisation à cette table n'a pas « déjà servi ».
+        (this.spent(me, p, i) && (me.uses[i] ?? 0) > 0 ? [i] : [])) : [],
       winners: this.winners,
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,

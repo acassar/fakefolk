@@ -95,7 +95,7 @@ export function validateConfig(raw: unknown): string[] {
     if (!ch.id || !ch.name) errors.push("Chaque personnage doit avoir un id et un nom.");
     if (ids.has(ch.id)) errors.push(`Personnage en double : ${ch.id}.`);
     ids.add(ch.id);
-    const hp = typeof ch.hp === "number" ? ch.hp : posInt(ch.hp?.die) ? ch.hp.base : 0;
+    const hp = typeof ch.hp === "number" ? ch.hp : posInt(ch.hp?.die) && posInt(ch.hp?.base) ? ch.hp.base : 0;
     if (!(hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
     if (!Array.isArray(ch.powers)) errors.push(`Personnage « ${ch.id} » : « powers » doit être une liste de pouvoirs.`);
     else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p, deckIds)));

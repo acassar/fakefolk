@@ -133,6 +133,24 @@ describe("dernières briques", () => {
     expect(g.winners).not.toContain(picked.id);
   });
 
+  it("la mise passe avant le premier déplacement", () => {
+    const { g, me, other } = turnOf("parieur", "neutral");
+    expect(() => g.act(me.id, { type: "roll" })).toThrow(/mise/);
+    g.act(me.id, { type: "designate", target: other.id });
+    g.act(me.id, { type: "roll" });
+  });
+
+  it("fixer les blessures ne profite d'aucun bonus de soin", () => {
+    // Même graine, donc même face du dé, avec et sans le bonus aux soins.
+    const wounds = ["radin", "altruiste"].map((character) => {
+      const { g, me, other } = turnOf("parieur", "villain");
+      Object.assign(other, { characterId: character, camp: "hero", revealed: true, hp: 1 });
+      g.act(me.id, { type: "power", power: power(g, me.id, "Tapis"), target: other.id });
+      return other.maxHp - other.hp;
+    });
+    expect(wounds[1]).toBe(wounds[0]);
+  });
+
   it("rejouer un tour après le KO d'un autre", () => {
     const { g, me, other } = turnOf("noctambule", "hero");
     other.hp = 1;

@@ -130,7 +130,7 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
                     <Avatar c={myChar} color={pawn(me.pawnId).color} size={52} />
                     <div className="col" style={{ gap: 0 }}>
                       <h4>{myChar.name}</h4>
-                      <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{hpRange(myChar.hp)} {t("hp")}</span>
+                      <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{me.maxHp ?? hpRange(myChar.hp)} {t("hp")}</span>
                     </div>
                   </div>
                   {powersOf(myChar, me.camp).map((x, i) => (

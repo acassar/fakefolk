@@ -76,7 +76,7 @@
       "id": "regime",
       "name": "Régime strict",
       "text": "Être debout à la fin sans avoir mangé de carte animale.",
-      "all": [{"type": "alive"}, {"type": "count", "what": "marks", "mark": "viande", "max": 0}]
+      "all": [{"type": "alive"}, {"type": "count", "what": "marks", "mark": "viande", "max": 0}, {"type": "count", "what": "cardsPlayed", "tag": "animal", "max": 0}]
     },
     {
       "id": "fuite",

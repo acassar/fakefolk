@@ -39,7 +39,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
       // Au pire : toutes les branches comptent.
-      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" && typeof e.amount !== "string" ? amountFor(e.amount, v.players.length) : 0), 0);
+      // Un dégât au dé coûte au pire sa plus haute face.
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type !== "damage" || e.who !== "self" ? 0
+        : e.amount === "roll" ? 6 : e.amount === "same" ? 0 : amountFor(e.amount, v.players.length)), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
@@ -53,7 +55,11 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       else if (self("reach")) wanted = v.phase === "attack" && !v.attackable.some((x) => hostileTarget(others.filter((p) => p.id === x)));
       else if (self("designate")) wanted = false;
       else if (power.when === "insteadOfAttack") wanted = !!targets?.some((p) => !ally(p)) && rnd() < 0.5;
-      else if (self("setDamage")) wanted = rnd() < 0.5;
+      else if (self("setDamage")) {
+        // Fixer les blessures d'un ennemi très blessé risquerait de le soigner.
+        targets = targets?.filter((p) => p.damage <= 3) ?? null;
+        wanted = !!targets?.length && rnd() < 0.5;
+      }
       else if (does("boostAttack", "self")) wanted = v.phase === "attack" && v.attackFactor === 1;
       else if (does("stealItem", "target")) wanted = v.phase === "attack";
       else if (does("damage", "target")) wanted = v.phase === "move" && rnd() < 0.5;
@@ -123,7 +129,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     }
     case "attack": {
       const t = hostileTarget(inWing);
-      if (!t) return { type: "endTurn" };
+      // Personne à portée : un pouvoir peut encore servir (allonger le bras, agir à la place de l'attaque).
+      if (!t) return usePower() ?? { type: "endTurn" };
       if (myCamp === "neutral") {
         // Les neutres attaquent surtout pour leur objectif.
         const obj = config.objectives.find((o) => o.id === me.objectiveId);

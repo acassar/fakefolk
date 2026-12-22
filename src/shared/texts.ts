@@ -184,6 +184,7 @@ export const DEFAULT_TEXTS = {
   logSetDamage: "{name} : ses blessures passent à {amount} ({power}).",
   logExtraTurn: "{name} rejouera un tour ({power}).",
   logDesignated: "Tu as misé sur {target}.",
+  designateFirst: "Fais d'abord ta mise.",
   designate: "Miser en secret sur…",
   designated: "Ta mise : {name}",
   logBoost: "{name} : sa prochaine attaque ce tour fera des dégâts ×{factor} ({power}).",
