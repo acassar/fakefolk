@@ -1503,6 +1503,9 @@ export class Game {
         if (live.gone) return;
         if (to !== by) by.given.push(live.card);
         live.gone = true;
+        // Personne ne l'a vue si sa pioche est gardable : son destinataire la subit, on dit ce que c'est.
+        const { deck, name, text } = live.card;
+        if (this.keepable(deck)) this.say(this.t("logDraw", { name: this.label(to), card: name, text }), undefined, false);
         this.receiveCard(to, { card: live.card, gone: false, seen: live.seen, echo: live.echo });
       },
     };
