@@ -24,6 +24,8 @@ export interface Scene {
   /** La face de dé qu'on suppose. */
   roll?: number;
   card?: CardConfig;
+  /** Les pioches déjà en cours d'évaluation : une carte peut en redistribuer, même de la sienne. */
+  dealt?: string[];
 }
 
 /** Ce que me coûte (négatif) ou me rapporte d'infliger `amount` dégâts à `p`. */
@@ -120,6 +122,8 @@ const VALUE: Valuers = {
     return Math.max(...values) - sum(values) / values.length;
   },
   reach: (m) => {
+    // Avant de se déplacer, l'aile d'où l'on attaquera n'est pas connue.
+    if (m.v.phase !== "attack") return 0;
     const near = m.others.filter((p) => m.v.attackable.includes(p.id));
     const far = m.others.filter((p) => m.me.room && p.room && Math.abs(wingOf(m, p.room) - wingOf(m, m.me.room)) === 1);
     return Math.max(0, bestAttack(m, far)?.value ?? 0) - Math.max(0, bestAttack(m, near)?.value ?? 0);
@@ -157,8 +161,10 @@ const VALUE: Valuers = {
     return m.odds[p.id][camp] * (list ? effectsValue(m, list, s) : 0);
   })) + (p.id === m.me.id ? 0 : 0.1 * doubt(m, p)))),
   dealCard: (m, e, s) => sum(who(m, e.who, s).map((p) => {
+    if (s.dealt?.includes(e.deck)) return 0;
     const deck = m.config.decks.find((d) => d.id === e.deck)!;
-    return sum(deck.cards.map((c) => cardValue(m, c, p) * (c.copies ?? 1))) / sum(deck.cards.map((c) => c.copies ?? 1));
+    const dealt = [...(s.dealt ?? []), e.deck];
+    return sum(deck.cards.map((c) => cardValue(m, c, p, dealt) * (c.copies ?? 1))) / sum(deck.cards.map((c) => c.copies ?? 1));
   })),
   drawExtra: (_m, _e, s) => (s.card ? 0.05 : 0.1),
   discardCard: (m, _e, s) => (s.card ? -cardValue(m, s.card) : 0),
@@ -180,22 +186,34 @@ export function bestTarget(m: Mind, effects: Effect[], among: PlayerView[], scen
 }
 
 /** Ce que vaut une carte quand c'est `holder` qui la reçoit (moi par défaut). */
-export function cardValue(m: Mind, card: CardConfig, holder: PlayerView = m.me): number {
-  return (holder.id === m.me.id ? goalDraw(m, card) : 0) + effectWorth(m, card, holder);
+export function cardValue(m: Mind, card: CardConfig, holder: PlayerView = m.me, dealt?: string[]): number {
+  return (holder.id === m.me.id ? goalDraw(m, card) : 0) + effectWorth(m, card, holder, dealt);
 }
 
-function effectWorth(m: Mind, card: CardConfig, holder: PlayerView): number {
+/** Les mêmes effets, ceux sur soi désignant la cible : pour juger une carte qui agit chez un autre. */
+function onHolder(effects: Effect[]): Effect[] {
+  return effects.flatMap((e): Effect[] => {
+    if (e.type === "roll" || e.type === "ifCamp") {
+      const branches = { then: onHolder(e.then), else: e.else && onHolder(e.else) };
+      if (e.type === "roll") return [{ ...e, ...branches }];
+      return e.who === "self" ? [{ ...e, ...branches, who: "target" }] : [];
+    }
+    return "who" in e && e.who === "self" ? [{ ...e, who: "target" }] : [];
+  });
+}
+
+function effectWorth(m: Mind, card: CardConfig, holder: PlayerView, dealt?: string[]): number {
   if (card.item !== undefined) {
     const worth = modsWorth(m, card.item);
     return holder.id === m.me.id ? worth : -(m.goal.ko[holder.id] ?? 0) * worth;
   }
   if (holder.id !== m.me.id) {
     // La carte agit chez un autre : seuls ses effets sur lui comptent.
-    const onSelf = card.do.filter((e) => "who" in e && e.who === "self").map((e) => ({ ...e, who: "target" }) as Effect);
-    return effectsValue(m, onSelf, { target: holder, card });
+    return effectsValue(m, onHolder(card.do), { target: holder, card, dealt });
   }
-  if (card.target) return Math.max(0, bestTarget(m, card.do, targetsOf(m, card.target), { card })?.value ?? 0);
-  return effectsValue(m, card.do, { card });
+  // Une carte à cible se joue même quand aucune cible ne plaît.
+  if (card.target) return bestTarget(m, card.do, targetsOf(m, card.target), { card, dealt })?.value ?? 0;
+  return effectsValue(m, card.do, { card, dealt });
 }
 
 /** Les compteurs de cartes de mon objectif : ce que piocher ici m'apporte ou me coûte. */

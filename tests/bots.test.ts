@@ -14,6 +14,8 @@ class Game extends RevealGame {
 }
 import { botAction, playBotStep } from "../src/server/bot";
 import { suspicions } from "../src/server/brain/beliefs";
+import { goalOf } from "../src/server/brain/goals";
+import { look } from "../src/server/brain/sight";
 import type { GameConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
@@ -198,6 +200,37 @@ describe("bots : choix", () => {
     deeds.push({ by: "p0", on: "p1", act: "probe", camps: ["villain"], to: ["p0"] });
     expect(g.view("p0").deeds).toEqual([{ by: "p0", on: "p1", act: "probe", camps: ["villain"] }]);
     expect(g.view("p2").deeds).toEqual([]);
-    expect(suspicions(g.view("p0"), config, 0.7).p1.villain).toBeGreaterThan(0.9);
+    expect(suspicions(g.view("p0"), config, 0.7).p1.villain).toBeGreaterThan(0.7);
+  });
+});
+
+describe("bots : cas limites des objectifs et des cartes", () => {
+  const theme: GameConfig = JSON.parse(readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"));
+
+  function neutral(objective: string) {
+    const g = new Game("BOTS", theme, seeded(5));
+    for (let i = 0; i < 5; i++) g.join(`p${i}`, `J${i}`);
+    for (let i = 0; i < 5; i++) g.pickCharacter(`p${i}`, theme.characters[i].id);
+    g.start("p0");
+    g.players[0].camp = "neutral";
+    g.players[0].objectiveId = objective;
+    return goalOf(look(g.view("p0"), theme, 0));
+  }
+
+  it("un neutre surveille une limite et cherche à tomber le premier dès le début", () => {
+    expect(neutral("regime").wanted.some((c) => c.type === "count" && c.max !== undefined)).toBe(true);
+    expect(neutral("martyr").self).toBeLessThan(0);
+  });
+
+  it("une pioche qui se redistribue elle-même ne fait pas tourner le bot en rond", () => {
+    const looping = structuredClone(theme);
+    for (const deck of looping.decks)
+      deck.cards = [{ id: `boucle-${deck.id}`, name: "Boucle", text: "", target: "other", do: [{ type: "dealCard", who: "target", deck: deck.id }] }];
+    const g = new Game("BOTS", looping, seeded(5));
+    for (let i = 0; i < 5; i++) g.join(`p${i}`, `J${i}`);
+    for (let i = 0; i < 5; i++) g.pickCharacter(`p${i}`, looping.characters[i].id);
+    g.start("p0");
+    g.phase = "chooseRoom";
+    expect(botAction(g, g.current!.id, seeded(1)).type).toBe("chooseRoom");
   });
 });

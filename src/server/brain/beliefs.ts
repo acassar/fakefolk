@@ -35,6 +35,10 @@ export function suspicions(v: GameView, config: GameConfig, deduce: number): Rec
     odds[p.id] = p.camp ? { hero: 0, villain: 0, neutral: 0, [p.camp]: 1 } : { ...prior };
   if (!deduce || !unknown.length) return odds;
 
+  // Si un personnage du thème peut mentir sur son camp, ce qu'une carte secrète a montré n'est pas sûr.
+  const liars = config.characters.some((c) => c.powers.some((p) => p.when === "passive" && p.mods.chooseCamp));
+  const doubt = liars ? 0.25 : 0.05;
+
   const seen = new Map<string, number>();
   const deeds = v.deeds.filter((d) => {
     const key = `${d.by}>${d.on}>${d.act}`;
@@ -44,7 +48,7 @@ export function suspicions(v: GameView, config: GameConfig, deduce: number): Rec
   });
   /** Ce que dit ce geste si `id` est du camp `c`. */
   const says = (d: Deed, id: string, c: CampKind): number => {
-    if (d.act === "probe") return d.on === id ? (d.camps.includes(c) ? 1 : 0.05) : 1;
+    if (d.act === "probe") return d.on === id ? (d.camps.includes(c) ? 1 : doubt) : 1;
     if (d.act === "claim") {
       if (d.on !== id) return 1;
       // On croit une annonce autant qu'on fait confiance à son auteur.
@@ -61,7 +65,7 @@ export function suspicions(v: GameView, config: GameConfig, deduce: number): Rec
       const w = { ...prior };
       for (const d of deeds) {
         if (d.by !== p.id && d.on !== p.id) continue;
-        for (const c of CAMPS) // Ce qu'il a vu d'une carte secrète est un fait, pas une interprétation : il compte en entier.
+        for (const c of CAMPS) // Ce qu'il a vu d'une carte secrète n'est pas une interprétation : il compte en entier.
         w[c] *= Math.pow(says(d, p.id, c), d.act === "probe" ? 1 : deduce);
         Object.assign(w, share(w));
       }

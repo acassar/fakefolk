@@ -2,7 +2,7 @@ import { Game, GameError } from "./engine";
 import { powersOf, type ActivePower, type PowerConfig } from "../shared/powers";
 import type { Action, CampKind, DecisionView, PlayerView } from "../shared/types";
 import { goalOf, progress } from "./brain/goals";
-import { cardConfig as configOfCard, character, hpOf, look, maxHpOf, targetsOf } from "./brain/sight";
+import { awake, cardConfig as configOfCard, character, hpOf, look, maxHpOf, targetsOf } from "./brain/sight";
 import {
   attackValue, bestAttack, bestTarget, cardValue, deckValue, effectsValue, heal, modsWorth, roomValue,
   type Mind, type Scene,
@@ -30,7 +30,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random, 
   const sight = look(v, g.config, profile.deduce);
   const { me, others, config } = sight;
   const goal = goalOf(sight);
-  const awakeNow = v.myPowers.filter((p) => (me.revealed || p.hidden) && (!p.camp || p.camp === me.camp));
+  const awakeNow = v.myPowers.filter((p) => awake(sight, me, p));
   const m: Mind = { ...sight, goal, drawPowers: awakeNow };
   const jitter = () => (rnd() - 0.5) * profile.noise;
   const best = <T,>(list: T[], score: (x: T) => number) =>
@@ -117,18 +117,18 @@ const sumRooms = (m: Mind) => m.config.rooms.reduce((n, r) => n + roomValue(m, r
 /** Se révéler vaut le coup quand ce que ça réveille rapporte plus que le secret perdu. */
 function wantsReveal(m: Mind, rnd: () => number): boolean {
   const { me, v } = m;
-  const dormant = powersOf(character(m, me), me.camp).filter((p) => !p.hidden);
+  const dormant = powersOf(character(m, me), me.camp).filter((p) => !awake(m, me, p));
   if (!dormant.length) return false;
   // Ce que vaudrait le bot une fois ses pouvoirs réveillés.
-  const awake: Mind = { ...m, drawPowers: [...m.drawPowers, ...dormant] };
+  const woken: Mind = { ...m, drawPowers: [...m.drawPowers, ...dormant] };
   const low = hpOf(m, me) <= maxHpOf(m, me) / 2;
   const gain = (p: PowerConfig): number => {
     if (p.when === "passive") return modsWorth(m, p.mods) + 0.04;
     if (p.when === "drawing") return 0.06;
     if (p.when === "turn" || p.when === "insteadOfAttack" || p.when === "insteadOfMove") {
       if (p.when === "insteadOfAttack" && v.phase !== "attack") return 0.05;
-      const targets = p.target ? targetsOf(awake, p.target) : null;
-      const value = targets ? (bestTarget(awake, p.do, targets)?.value ?? 0) : effectsValue(awake, p.do);
+      const targets = p.target ? targetsOf(woken, p.target) : null;
+      const value = targets ? (bestTarget(woken, p.do, targets)?.value ?? 0) : effectsValue(woken, p.do);
       return Math.max(0, value);
     }
     if (p.when === "beforeHurt" && p.lethal) return low ? 0.5 : 0.05;

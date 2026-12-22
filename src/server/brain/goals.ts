@@ -18,7 +18,7 @@ export interface Goal {
   maxHp: number;
   /** Je ne me révèle pas de moi-même. */
   secretive: boolean;
-  /** Les conditions de mon objectif qui ne sont pas (ou plus) vraies. */
+  /** Les conditions de mon objectif à surveiller : pas encore vraies, ou qu'on peut encore perdre. */
   wanted: Condition[];
 }
 
@@ -69,16 +69,18 @@ export function goalOf(s: Sight): Goal {
   }
 
   const all = config.objectives.find((o) => o.id === me.objectiveId)?.all ?? [];
-  const wanted = all.filter((_, i) => !s.v.goalMet?.[i]);
+  // Une limite (« max ») est vraie tant qu'on ne la dépasse pas, et un « ou » peut l'être par une seule
+  // branche : les deux restent à surveiller même quand elles sont vraies.
+  const wanted = all.filter((c, i) => !s.v.goalMet?.[i] || c.type === "any" || (c.type === "count" && c.max !== undefined));
   const conditions = allConditions(all);
   const open = allConditions(wanted);
   const picked = s.v.designation?.picked ?? null;
-  const firstKoOpen = open.some((c) => c.type === "firstKo") && !s.v.players.some((p) => p.ko);
+  const firstKoOpen = conditions.some((c) => c.type === "firstKo") && !s.v.players.some((p) => p.ko);
 
   // Sans autre envie, un neutre tape peu : il se ferait des ennemis pour rien.
   let base = 0.12;
   // Objectif rempli : il faut maintenant que la partie finisse, du côté le plus avancé.
-  const done = !wanted.length || (conditions.some((c) => c.type === "pickedWins") && !!picked);
+  const done = (!firstKoOpen && !!s.v.goalMet?.every(Boolean)) || (conditions.some((c) => c.type === "pickedWins") && !!picked);
   const leader = progress(s, "hero") >= progress(s, "villain") ? "hero" : "villain";
   const ending = sideValue(s, leader);
   if (open.some((c) => c.type === "count" && (c.what === "kos" || c.what === "kosOnOwnTurn") && c.min !== undefined)) base = 0.6;

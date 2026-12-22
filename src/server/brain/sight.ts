@@ -43,10 +43,14 @@ export function maxHpOf(s: Sight, p: PlayerView) {
 
 export const hpOf = (s: Sight, p: PlayerView) => p.hp ?? Math.max(1, maxHpOf(s, p) - p.damage);
 
+/** Ce pouvoir agit-il déjà ? Les conditions du moteur, vues par le joueur. */
+export const awake = (s: Pick<Sight, "v">, p: PlayerView, power: PowerConfig) =>
+  (!power.camp || power.camp === p.camp) && (p.revealed || !!power.hidden || (!s.v.settings.revealMode && !power.camp));
+
 /** Les pouvoirs que la table connaît à ce joueur : ceux d'un personnage caché restent inconnus. */
 export function knownPowers(s: Sight, p: PlayerView): PowerConfig[] {
-  if (p.id === s.me.id) return s.v.myPowers.filter((x) => (p.revealed || x.hidden) && (!x.camp || x.camp === p.camp));
-  return p.revealed ? powersOf(character(s, p), p.camp) : [];
+  const mine = p.id === s.me.id ? s.v.myPowers : powersOf(character(s, p), p.camp);
+  return mine.filter((x) => (p.id === s.me.id || !x.hidden || p.revealed) && awake(s, p, x));
 }
 
 export function modsOf(s: Sight, p: PlayerView): ResolvedMods {
