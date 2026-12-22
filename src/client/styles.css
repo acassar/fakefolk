@@ -444,7 +444,7 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .game-menu-button { font-size: 20px; }
 .game-menu-drop { position: absolute; top: 100%; right: 0; z-index: 36; padding-top: 6px; visibility: hidden; opacity: 0; transition: opacity .15s, visibility .15s; }
 @media (hover: hover) { .game-menu:hover .game-menu-drop { visibility: visible; opacity: 1; } }
-.game-menu:focus-within .game-menu-drop, .game-menu--open .game-menu-drop { visibility: visible; opacity: 1; }
+.game-menu:has(:focus-visible) .game-menu-drop, .game-menu--open .game-menu-drop { visibility: visible; opacity: 1; }
 .game-menu-box { width: max-content; max-width: calc(100vw - 24px); align-items: flex-start; box-shadow: var(--modal-shadow); }
 .game-menu-box .row { max-width: 300px; }
 .game-menu-title { font: 900 20px/1.2 var(--font-title); display: flex; gap: 10px; align-items: center; }
