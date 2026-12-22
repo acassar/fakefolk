@@ -131,6 +131,7 @@ export const DEFAULT_TEXTS = {
   winners: "Gagnants",
   ko: "KO",
   theme: "Thème",
+  settings: "Paramètres",
   paused: "Partie en pause",
   waitingFor: "On attend le retour de {names}.",
   continueWithout: "Continuer sans {name}",
