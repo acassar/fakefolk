@@ -3,7 +3,7 @@ import type {
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
-import { makeT } from "../shared/texts";
+import { makeT, type TextKey } from "../shared/texts";
 import {
   allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
   type CampCondition, type ResolvedMods, type TargetKind, type TriggeredPower, type When,
@@ -42,6 +42,9 @@ interface LiveCard {
 
 type Context = EffectContext<Player, LiveCard>;
 
+/** Une carte piochée en plus : à offrir ou non, avec les pouvoirs qui ont déjà réagi à la première. */
+type DrawExtra = { seen: Set<PowerConfig>; offer: boolean; echo?: boolean };
+
 /** Un choix attendu d'un joueur. `resolve(null)` : il renonce (temps écoulé, absent…). */
 interface Decision {
   player: string;
@@ -50,6 +53,8 @@ interface Decision {
   options: DecisionView["options"];
   helps: boolean;
   about?: string;
+  /** La question, quand ni la carte ni le pouvoir ne la disent. */
+  question?: TextKey;
   resolve(option: string | null): void;
 }
 
@@ -107,6 +112,10 @@ interface Player {
   /** Sa mise secrète. */
   picked: string | null;
   knownCamps: Set<string>;
+  /** Cartes gardées pour plus tard, pouvoirs copiés et mensonges sur son camp. */
+  kept: Card[];
+  copied: PowerConfig[];
+  lies: number;
   stats: PlayerStats;
 }
 
@@ -294,8 +303,14 @@ export class Game {
     return !power.camp || power.camp === pl.camp;
   }
 
+  /** Ceux de son personnage, puis les pouvoirs copiés : leur position sert à compter les utilisations. */
+  private allPowers(pl: Player): PowerConfig[] {
+    const own = this.char(pl)?.powers ?? [];
+    return pl.copied.length ? [...own, ...pl.copied] : own;
+  }
+
   private powers(pl: Player): PowerConfig[] {
-    return (this.char(pl)?.powers ?? []).filter((p) => this.awake(pl, p));
+    return this.allPowers(pl).filter((p) => this.awake(pl, p));
   }
 
   /** Mode révélation : le personnage reste secret tant que le joueur ne s'est pas révélé (ou n'est pas KO). */
@@ -358,7 +373,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [],
-      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], reach: false, extraTurns: 0, marks: {}, picked: null, knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], reach: false, extraTurns: 0, marks: {}, picked: null, knownCamps: new Set(), kept: [], copied: [], lies: 0,
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -762,6 +777,7 @@ export class Game {
         return this.designate(me, this.p(a.target));
       }
       case "power": return this.usePower(me, a.power, a.target);
+      case "drink": return this.drink(me, a.card);
       case "roll": this.need("move"); this.betFirst(me); return this.roll(me);
       case "chooseRoom": {
         this.need("chooseRoom");
@@ -868,10 +884,49 @@ export class Game {
   }
 
   /** `holder` pioche : la carte est montrée, puis les réactions et la carte elle-même. */
-  private draw(holder: Player, deckId: string, extra?: { seen: Set<PowerConfig>; offer: boolean; echo?: boolean }) {
-    const card = this.popCard(deckId);
-    const deck = this.deckName(deckId);
-    if (!card) return void this.say(this.t("logEmptyDeck", { deck }));
+  private draw(holder: Player, deckId: string, extra?: DrawExtra) {
+    const power = extra ? undefined : this.powers(holder).find((p) => p.when === "drawing" && (!p.deck || p.deck === deckId));
+    const look = power?.when === "drawing" ? amountFor(power.look, this.players.length) : 1;
+    const cards: Card[] = [];
+    // Les cartes mises de côté ne reviennent pas par la défausse pendant qu'on regarde.
+    while (cards.length < Math.max(1, look)) {
+      const card = this.popCard(deckId);
+      if (!card) break;
+      cards.push(card);
+    }
+    if (!cards.length) return void this.say(this.t("logEmptyDeck", { deck: this.deckName(deckId) }));
+    if (cards.length === 1 || power?.when !== "drawing") return this.deliver(holder, cards[0], extra);
+    this.say(this.t("logPicked", { name: this.label(holder), count: cards.length }));
+    this.chooseCard(holder, cards, "card", (card, rest) => {
+      const done = () => this.deliver(holder, card);
+      if (power.rest === "discard") {
+        rest.forEach((c) => this.discard(c));
+        return done();
+      }
+      // On replace du dessous vers le dessus : la dernière posée sera la prochaine piochée.
+      const back = (first: Card, others: Card[]) => {
+        this.decks[deckId].push(...others, first);
+        done();
+      };
+      if (rest.length < 2) return back(rest[0], []);
+      this.chooseCard(holder, rest, "top", back);
+    });
+  }
+
+  /** `holder` retient une des cartes ; sans réponse, la première. */
+  private chooseCard(holder: Player, cards: Card[], ask: "card" | "top", then: (card: Card, rest: Card[]) => void) {
+    this.ask({
+      player: holder.id, card: null, power: null, helps: false, question: ask === "card" ? "chooseCard" : "chooseTop",
+      options: cards.map((c, i) => ({ id: String(i), kind: "card", card: this.cardView(c) })),
+      resolve: (id) => {
+        const i = id ? Number(id) : 0;
+        then(cards[i], cards.filter((_, k) => k !== i));
+      },
+    });
+  }
+
+  private deliver(holder: Player, card: Card, extra?: DrawExtra) {
+    const deck = this.deckName(card.deck);
     holder.stats.cardsDrawn++;
     if (card.config.secret) {
       this.emit({ kind: "draw", player: holder.id, deck: card.deck, card: this.cardView(card) }, [holder.id]);
@@ -884,7 +939,32 @@ export class Game {
     }
     const live: LiveCard = { card, gone: false, seen: new Set(extra?.seen), echo: extra?.echo };
     if (extra?.offer) this.offerCard(holder, live);
+    else if (this.config.decks.find((d) => d.id === card.deck)?.keepable) this.offerKeep(holder, live);
     else this.receiveCard(holder, live);
+  }
+
+  private offerKeep(holder: Player, live: LiveCard) {
+    this.ask({
+      player: holder.id, card: live.card, power: null, helps: false, question: "chooseKeepCard",
+      options: [{ id: "use", kind: "use" }, { id: "keep", kind: "keep" }],
+      resolve: (id) => {
+        if (id !== "keep") return this.receiveCard(holder, live);
+        holder.kept.push(live.card);
+        this.say(this.t("logKept", { name: this.label(holder), deck: this.deckName(live.card.deck) }));
+      },
+    });
+  }
+
+  private canDrink(me: Player) {
+    return this.current?.id === me.id && !me.ko && !this.decision && me.kept.length > 0 &&
+      (this.phase === "move" || this.phase === "room" || this.phase === "attack");
+  }
+
+  private drink(me: Player, index: number) {
+    if (!this.canDrink(me) || !me.kept[index]) throw new GameError("Tu ne peux pas jouer cette carte maintenant.");
+    const [card] = me.kept.splice(index, 1);
+    this.say(this.t("logDrinkKept", { name: this.label(me), card: card.name }));
+    this.receiveCard(me, { card, gone: false, seen: new Set() });
   }
 
   /** La carte arrive chez `holder` : ses pouvoirs de pioche, ceux de ses voisins, puis son effet. */
@@ -933,7 +1013,25 @@ export class Game {
       this.say(this.t("logSecretSent", { name: this.label(holder), deck: this.deckName(card.deck), target: this.label(target) }));
       this.say(this.t("logSecretReceived", { name: this.label(holder), card: card.name, text: card.text }), [target.id]);
     }
-    this.run(config.do!, { self: holder, target, fromCard: true, secret: config.secret, source: card.name, echo });
+    const go = (claim?: CampKind) => this.run(config.do!, {
+      self: holder, target, fromCard: true, secret: config.secret, source: card.name, echo,
+      claim: claim && target ? { player: target, camp: claim } : undefined,
+    });
+    // Si quelqu'un à la table peut mentir, tout destinataire confirme : une hésitation ne trahit personne.
+    const judged = config.secret && target && allEffects(config.do).some((e) => e.type === "ifCamp");
+    if (!judged || !this.players.some((p) => this.allPowers(p).some((x) => x.when === "passive" && x.mods.chooseCamp))) return go();
+    const liar = this.mods(target).chooseCamp;
+    this.ask({
+      player: target.id, card, power: null, helps: false, question: liar ? "chooseCardCamp" : undefined,
+      options: liar
+        ? (["hero", "villain", "neutral"] as const).map((camp) => ({ id: camp, kind: "camp", camp }))
+        : [{ id: "ok", kind: "ok" }],
+      resolve: (id) => {
+        const claim = liar && id ? (id as CampKind) : target.camp!;
+        if (claim !== target.camp) target.lies++;
+        go(claim);
+      },
+    });
   }
 
   /** Une carte piochée en plus : la donner à quelqu'un, ou la détruire. */
@@ -981,6 +1079,7 @@ export class Game {
       room: (x) => !!me.room && x.room === me.room,
       roomAndSelf: (x) => x === me || (!!me.room && x.room === me.room),
       wing: (x) => !!me.room && this.wingOf(x.room) === this.wingOf(me.room),
+      revealed: (x) => x.revealed,
     };
     return this.alive().filter((x) => (x !== me || kind === "roomAndSelf") && ok[kind](x)).map((x) => x.id);
   }
@@ -1091,7 +1190,7 @@ export class Game {
   // ------------------------------------------------------- pouvoirs personnels
 
   private spent(pl: Player, p: PowerConfig, index: number) {
-    if (p.when === "passive" || p.uses === undefined) return false;
+    if (p.when === "passive" || p.when === "drawing" || p.uses === undefined) return false;
     const used = "per" in p && p.per === "round" ? pl.roundUses : pl.uses;
     return (used[index] ?? 0) >= amountFor(p.uses, this.players.length);
   }
@@ -1099,7 +1198,7 @@ export class Game {
   /** Les pouvoirs à bouton que le joueur actif peut utiliser maintenant, avec leurs cibles. */
   private offers(me: Player): PowerOffer[] {
     if (this.current?.id !== me.id || me.ko || this.decision) return [];
-    return (this.char(me)?.powers ?? []).flatMap((p, index) => {
+    return this.allPowers(me).flatMap((p, index) => {
       if (!this.awake(me, p)) return [];
       if (p.when !== "turn" && p.when !== "insteadOfMove" && p.when !== "insteadOfAttack") return [];
       if (p.when === "insteadOfMove" && this.phase !== "move") return [];
@@ -1118,7 +1217,7 @@ export class Game {
     const offer = this.offers(me).find((o) => o.index === index);
     if (!offer) throw new GameError("Tu ne peux pas utiliser ce pouvoir maintenant.");
     if (offer.targets && !offer.targets.includes(targetId ?? "")) throw new GameError("Cible invalide.");
-    const power = this.char(me)!.powers[index] as ActivePower;
+    const power = this.allPowers(me)[index] as ActivePower;
     if (power.when === "insteadOfMove" || allEffects(power.do).some((e) => e.type === "chooseRoom")) this.betFirst(me);
     me.usedThisTurn.push(index);
     // `pump` passe au joueur suivant si le pouvoir a mis son porteur KO.
@@ -1128,7 +1227,7 @@ export class Game {
 
   /** Le pouvoir agit : une utilisation de plus, sa phrase, ses effets. */
   private fire(owner: Player, power: ActivePower | TriggeredPower, roles: Partial<Context>, line?: "logPower") {
-    const index = this.char(owner)!.powers.indexOf(power);
+    const index = this.allPowers(owner).indexOf(power);
     owner.uses[index] = (owner.uses[index] ?? 0) + 1;
     owner.roundUses[index] = (owner.roundUses[index] ?? 0) + 1;
     const custom = this.powerLine(power, owner, roles.target ?? roles.attacker ?? roles.drawer ?? roles.victim);
@@ -1139,7 +1238,7 @@ export class Game {
 
   /** Un pouvoir de réaction : il agit seul, ou on demande à son porteur (et la cible s'il en faut une). */
   private trigger(owner: Player, power: TriggeredPower, roles: Partial<Context> & { power?: PowerConfig }) {
-    const index = this.char(owner)!.powers.indexOf(power);
+    const index = this.allPowers(owner).indexOf(power);
     const live = roles.card;
     if (owner.ko || this.spent(owner, power, index) || live?.gone || live?.seen.has(power)) return;
     if (roles.attacker?.ko && allEffects(power.do).some((e) => e.type === "counterAttack" || ("who" in e && e.who === "attacker"))) return;
@@ -1232,6 +1331,28 @@ export class Game {
         of.marks[name] = (of.marks[name] ?? 0) + 1;
       },
       designate: (by, target) => this.designate(by, target),
+      announceCamp: (by, of, lie) => {
+        // Le personnage est nommé même caché : on sait qui parle, pas s'il dit vrai.
+        const say = (camp: CampKind) => this.say(this.t("logAnnounce", {
+          name: `${this.char(by)!.name} (${by.name})`, target: this.label(of), camp: this.config.camps[camp].name,
+        }));
+        if (!lie) return say(of.camp!);
+        this.ask({
+          player: by.id, card: null, power: null, helps: false, question: "chooseClaim", about: of.id,
+          options: (["hero", "villain", "neutral"] as const).map((camp) => ({ id: camp, kind: "camp", camp })),
+          resolve: (id) => say((id as CampKind | null) ?? of.camp!),
+        });
+      },
+      copyPowers: (by, of) => {
+        // Ceux que la cible a dans son camp, sauf l'imitation elle-même.
+        const own = this.char(by)!.powers.length;
+        by.copied = powersOf(this.char(of), of.camp!)
+          .filter((p) => !("do" in p) || !allEffects(p.do).some((e) => e.type === "copyPowers"))
+          .map((p) => ({ ...p, camp: undefined, hidden: undefined }));
+        by.uses.length = Math.min(by.uses.length, own);
+        by.roundUses.length = Math.min(by.roundUses.length, own);
+        this.say(this.t("logCopied", { name: this.label(by), target: this.label(of) }));
+      },
       peekCamp: (by, of) => {
         by.knownCamps.add(of.id);
         this.say(this.t("logSpy", { name: this.label(by), target: this.label(of) }));
@@ -1455,6 +1576,8 @@ export class Game {
       cardsPlayed: (filter) => cards(pl.played, filter),
       cardsGiven: (filter) => cards(pl.given, filter),
       marks: ({ mark }) => pl.marks[mark ?? ""] ?? 0,
+      kept: (filter) => cards(pl.kept, filter),
+      lies: () => pl.lies,
     };
     const picked = this.players.find((x) => x.id === pl.picked);
     return {
@@ -1537,7 +1660,7 @@ export class Game {
     const players: PlayerView[] = this.players.map((pl) => ({
       id: pl.id, name: pl.name, characterId: hidden(pl) ? null : pl.characterId, pawnId: pl.pawnId, connected: pl.connected, bot: pl.bot,
       isHost: pl.id === this.hostId, hp: hidden(pl) ? null : pl.hp, maxHp: hidden(pl) ? null : pl.maxHp,
-      damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko,
+      damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko, kept: pl.kept.length,
       revealed: pl.revealed,
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,
@@ -1560,18 +1683,21 @@ export class Game {
       wings: this.wings,
       lastRoll: this.lastRoll,
       decision: d?.player === forId
-        ? { card: d.card ? this.cardView(d.card) : null, power: d.power, options: d.options, helps: d.helps, about: d.about }
+        ? { card: d.card ? this.cardView(d.card) : null, power: d.power, options: d.options, helps: d.helps, about: d.about, question: d.question }
         : null,
       deciding: d?.player ?? null,
       decisionRemainingMs: d?.clock ? Math.max(0, d.clock.deadline - this.now()) : null,
       attackFactor: this.attackFactor,
       attackBonus: this.attackBoost,
       offers: me ? this.offers(me) : [],
+      myPowers: me ? this.allPowers(me) : [],
+      kept: me ? me.kept.map((c) => this.cardView(c)) : [],
+      canDrink: !!me && this.canDrink(me),
       attackable: me && this.running
         ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x)).map((x) => x.id)
         : [],
       designation: me ? this.designation(me) : null,
-      spent: me ? (this.char(me)?.powers ?? []).flatMap((p, i) =>
+      spent: me ? this.allPowers(me).flatMap((p, i) =>
         // Un pouvoir à zéro utilisation à cette table n'a pas « déjà servi ».
         (this.spent(me, p, i) && (me.uses[i] ?? 0) > 0 ? [i] : [])) : [],
       winners: this.winners,

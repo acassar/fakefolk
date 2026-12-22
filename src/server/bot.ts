@@ -37,7 +37,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   /** Le premier bouton de pouvoir qui vaut le coup maintenant, d'après ce qu'il fait. */
   const usePower = (): Action | null => {
     for (const o of v.offers) {
-      const power = character!.powers[o.index] as ActivePower;
+      const power = v.myPowers[o.index] as ActivePower;
       // Au pire : toutes les branches comptent.
       // Un dégât au dé coûte au pire sa plus haute face.
       const cost = allEffects(power.do).reduce((n, e) => n + (e.type !== "damage" || e.who !== "self" ? 0
@@ -54,6 +54,10 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       else if (self("chooseRoom")) wanted = lowHp || rnd() < 0.2;
       else if (self("reach")) wanted = v.phase === "attack" && !v.attackable.some((x) => hostileTarget(others.filter((p) => p.id === x)));
       else if (self("designate")) wanted = false;
+      else if (self("copyPowers") || self("announceCamp")) {
+        aim = (list) => (list.length ? pick(list) : null);
+        wanted = self("copyPowers") || (v.phase === "move" && rnd() < 0.3);
+      }
       else if (power.when === "insteadOfAttack") wanted = !!targets?.some((p) => !ally(p)) && rnd() < 0.5;
       else if (self("setDamage")) {
         // Fixer les blessures d'un ennemi très blessé risquerait de le soigner.
@@ -79,8 +83,19 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     }
     return null;
   };
+  const objective = config.objectives.find((o) => o.id === me.objectiveId);
+  /** Mon objectif demande-t-il encore des cartes en réserve ? */
+  const hoarding = myCamp === "neutral" && !!objective?.all.some((c) => c.type === "count" && c.what === "kept" &&
+    me.kept < amountFor(c.min, v.players.length));
   if (v.decision) {
     const { options, helps } = v.decision;
+    // Devant une carte, un menteur dit vrai une fois sur deux ; une annonce se fait au hasard.
+    const camps = options.filter((o) => o.kind === "camp");
+    if (camps.length) {
+      const own = camps.find((o) => o.camp === myCamp);
+      return { type: "choose", option: (v.decision.question === "chooseCardCamp" && own && rnd() < 0.5 ? own : pick(camps)).id };
+    }
+    if (options.some((o) => o.kind === "keep")) return { type: "choose", option: hoarding ? "keep" : "use" };
     const players = others.filter((p) => options.some((o) => o.player === p.id));
     if (players.length) {
       const allies = players.filter(ally);
@@ -103,6 +118,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   }
   // Une mise se fait dès qu'elle est proposée, au hasard : le bot ne sait rien de plus.
   if (v.designation?.targets.length) return { type: "designate", target: pick(v.designation.targets) };
+  // Une carte gardée se joue quand elle ne sert plus l'objectif.
+  if (v.canDrink && !hoarding && !(myCamp === "neutral" && objective?.all.some((c) => c.type === "count" && c.what === "kept")) && rnd() < 0.2)
+    return { type: "drink", card: 0 };
   switch (v.phase) {
     case "move": {
       const use = usePower();

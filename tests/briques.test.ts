@@ -15,7 +15,7 @@ function seeded(seed: number) {
 
 /** Partie à personnages choisis, au tour du joueur p0 qui a le personnage `who`, dans le camp voulu. */
 function turnOf(who: string, camp: "hero" | "villain" | "neutral", players = 6, config = example) {
-  const others = config.characters.map((c) => c.id).filter((id) => id !== who && id !== "retard");
+  const others = config.characters.map((c) => c.id).filter((id) => id !== who);
   const g = new Game("TEST", config, seeded(5));
   for (let i = 0; i < players; i++) g.join(`p${i}`, `J${i}`);
   g.setRevealMode("p0", false);
@@ -142,7 +142,7 @@ describe("dernières briques", () => {
 
   it("fixer les blessures ne profite d'aucun bonus de soin", () => {
     // Même graine, donc même face du dé, avec et sans le bonus aux soins.
-    const wounds = ["radin", "altruiste"].map((character) => {
+    const wounds = ["bagarreur", "altruiste"].map((character) => {
       const { g, me, other } = turnOf("parieur", "villain");
       Object.assign(other, { characterId: character, camp: "hero", revealed: true, hp: 1 });
       g.act(me.id, { type: "power", power: power(g, me.id, "Tapis"), target: other.id });
@@ -213,6 +213,91 @@ describe("dernières briques", () => {
     g.phase = "attack";
     g.act(me.id, { type: "power", power: 0, target: other.id });
     expect(g.current!.id).not.toBe(me.id);
+  });
+
+  /** La pioche réduite à une carte, et le joueur dans la pièce qui la fait piocher. */
+  function drawing(who: string, camp: "hero" | "villain" | "neutral", deck: string, card?: string) {
+    const config = !card ? example : {
+      ...example,
+      decks: example.decks.map((d) => (d.id === deck ? { ...d, cards: d.cards.filter((c) => c.id === card) } : d)),
+    };
+    const t = turnOf(who, camp, 6, config);
+    t.me.room = config.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === deck)!.id;
+    t.g.phase = "room";
+    return t;
+  }
+
+  it("garder une carte, la compter, puis la jouer", () => {
+    const { g, me } = drawing("barman", "hero", "bouteille", "grandcru");
+    me.hp = 3;
+    g.act(me.id, { type: "useRoom" });
+    g.act(me.id, { type: "choose", option: "keep" });
+    expect([me.hp, me.kept.length]).toEqual([3, 1]);
+    expect(g.view("p1").players[0].kept).toBe(1);
+    expect(g.view("p1").kept).toEqual([]);
+    g.currentIdx = g.order.indexOf(me.id);
+    g.phase = "move";
+    g.act(me.id, { type: "drink", card: 0 });
+    expect([me.hp, me.kept.length]).toEqual([6, 0]);
+    expect(() => g.act(me.id, { type: "drink", card: 0 })).toThrow(GameError);
+  });
+
+  it("regarder plusieurs cartes et en garder une", () => {
+    const { g, me } = drawing("barman", "neutral", "bouteille");
+    g.act(me.id, { type: "useRoom" });
+    const first = g.view(me.id).decision!;
+    expect(first.options.map((o) => o.kind)).toEqual(["card", "card"]);
+    expect(g.view("p1").decision).toBeNull();
+    g.act(me.id, { type: "choose", option: "1" });
+    expect(g.view(me.id).decision!.options.map((o) => o.kind)).toEqual(["use", "keep"]);
+    expect(g.view(me.id).decision!.card!.id).toBe(first.options[1].card!.id);
+  });
+
+  it("devant un ragot, le menteur choisit son camp et tous les destinataires confirment", () => {
+    for (const [who, options] of [["mytho", 3], ["bagarreur", 1]] as const) {
+      const { g, me, other, config } = drawing("pipelette", "hero", "ragot", "r1");
+      // La Pipelette envoie le ragot à un joueur ; le Mytho est à la table.
+      other.characterId = who;
+      const liar = g.players[2];
+      liar.characterId = who === "mytho" ? "bagarreur" : "mytho";
+      me.revealed = false;
+      g.act(me.id, { type: "useRoom" });
+      g.act(me.id, { type: "choose", option: other.id });
+      expect(g.view(other.id).decision!.options).toHaveLength(options);
+      const villain = config.camps.villain.name;
+      expect(villain).toBeTruthy();
+      other.camp = "hero";
+      const hp = other.hp;
+      g.act(other.id, { type: "choose", option: options === 3 ? "villain" : "ok" });
+      expect(hp - other.hp).toBe(options === 3 ? 1 : 0);
+      expect(other.lies).toBe(options === 3 ? 1 : 0);
+    }
+  });
+
+  it("annoncer un camp, vrai ou faux, avec la même phrase", () => {
+    const lines = (["hero", "villain"] as const).map((camp) => {
+      const { g, me, rest } = turnOf("voyante", camp);
+      me.revealed = false;
+      const target = rest.find((p) => p.camp === "neutral")!;
+      g.act(me.id, { type: "power", power: power(g, me.id, "Vision") + (camp === "villain" ? 1 : 0), target: target.id });
+      if (camp === "villain") g.act(me.id, { type: "choose", option: "neutral" });
+      expect(me.revealed).toBe(false);
+      return g.view(target.id).log.slice(-2).map((l) => JSON.stringify(l).replace(/"(id|at|time)":\d+,?/g, ""));
+    });
+    expect(lines[0]).toEqual(lines[1]);
+  });
+
+  it("imiter un personnage révélé : ses pouvoirs deviennent jouables", () => {
+    const { g, me, other } = turnOf("mytho", "villain");
+    other.characterId = "parieur";
+    other.camp = "villain";
+    other.revealed = true;
+    g.act(me.id, { type: "power", power: power(g, me.id, "Imitateur"), target: other.id });
+    const copied = g.view(me.id).myPowers.map((p) => p.name);
+    expect(copied).toContain("Tapis");
+    const index = copied.indexOf("Tapis");
+    expect(g.view(me.id).offers.map((o) => o.index)).toContain(index);
+    g.act(me.id, { type: "power", power: index, target: other.id });
   });
 
   it("refuse les nouvelles briques mal écrites", () => {

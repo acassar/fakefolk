@@ -35,10 +35,12 @@ export interface Mods {
   untargetableBeforeFirstTurn?: boolean;
   /** Attaque avec le d4 seul : de 1 à 4, sans jamais rater. */
   d4Attack?: boolean;
+  /** Quand une carte secrète juge son camp, il choisit celui auquel elle a affaire : il peut mentir. */
+  chooseCamp?: boolean;
 }
 
 const NUMBER_MODS = ["attackBonus", "defense", "maxHp", "healBonus", "cardHealBonus", "lootCount"] as const;
-const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn", "d4Attack"] as const;
+const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn", "d4Attack", "chooseCamp"] as const;
 
 export type ResolvedMods = Record<(typeof NUMBER_MODS)[number], number> & Record<(typeof FLAG_MODS)[number], boolean>;
 
@@ -75,6 +77,10 @@ export type Effect = {
   | { type: "mark"; name: string }
   /** Le porteur mise (ou change sa mise) sur le joueur visé, en secret. */
   | { type: "designate"; who: Who }
+  /** Annonce à toute la table le camp d'un joueur ; avec `lie`, le porteur choisit ce qu'il annonce. */
+  | { type: "announceCamp"; who: Who; lie?: boolean }
+  /** Le porteur prend les pouvoirs qu'a ce joueur (à la place de ceux copiés avant). */
+  | { type: "copyPowers"; who: Who }
   /** Avant qu'un voisin encaisse : le porteur prend une partie des dégâts à sa place. */
   | { type: "takeOver"; amount: Amount | "same" }
   /** Avant des dégâts qui mettraient le porteur KO : il reste à `hp` PV. */
@@ -106,7 +112,7 @@ export type Effect = {
 );
 
 /** Qui le joueur peut choisir. */
-export const TARGETS = ["other", "otherWithItems", "room", "roomAndSelf", "wing"] as const;
+export const TARGETS = ["other", "otherWithItems", "room", "roomAndSelf", "wing", "revealed"] as const;
 export type TargetKind = (typeof TARGETS)[number];
 
 export type PowerConfig = {
@@ -120,6 +126,8 @@ export type PowerConfig = {
   hidden?: boolean;
 } & (
   | { when: "passive"; mods: Mods }
+  /** En piochant, il regarde `look` cartes et en garde une ; les autres retournent sur la pioche ou à la défausse. */
+  | { when: "drawing"; deck?: string; look: Amount; rest: "top" | "discard" }
   | {
       /**
        * Au plus une fois par tour. `turn` : bouton pendant son tour. `insteadOfMove`, `insteadOfAttack` :
@@ -157,7 +165,7 @@ export type PowerConfig = {
 );
 
 export type ActivePower = Extract<PowerConfig, { when: "turn" | "insteadOfMove" | "insteadOfAttack" }>;
-export type TriggeredPower = Exclude<PowerConfig, ActivePower | { when: "passive" }>;
+export type TriggeredPower = Exclude<PowerConfig, ActivePower | { when: "passive" | "drawing" }>;
 export type When = TriggeredPower["when"];
 
 /** Un bouton de pouvoir que le joueur peut utiliser maintenant. */
@@ -301,6 +309,8 @@ const EFFECTS: Record<Effect["type"], { who: boolean; amounts?: string[]; drawn?
   reveal: { who: false },
   mark: { who: false },
   designate: { who: true },
+  announceCamp: { who: true },
+  copyPowers: { who: true },
   pull: { who: true },
   roll: { who: false },
   ifCamp: { who: true },
@@ -352,7 +362,7 @@ export function effectListErrors(where: string, effects: unknown, scope: EffectS
   return effects.flatMap((e) => effectErrors(where, e, scope));
 }
 
-const WHEN = ["passive", "turn", "insteadOfMove", "insteadOfAttack", "ko", "attacked", "attackHit", "beforeHurt", "hurt", "draw"];
+const WHEN = ["passive", "drawing", "turn", "insteadOfMove", "insteadOfAttack", "ko", "attacked", "attackHit", "beforeHurt", "hurt", "draw"];
 const WHOSE: Record<string, string[]> = {
   beforeHurt: ["self", "roomOthers"],
   hurt: ["self", "roomOthers", "others"],
@@ -371,6 +381,12 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   if (raw.when === "passive") {
     const errors = modsErrors(at, raw.mods);
     if (isObject(raw.mods) && raw.mods.maxHp !== undefined) errors.push(`${at} : « maxHp » est réservé aux objets.`);
+    return errors;
+  }
+  if (raw.when === "drawing") {
+    const errors = amountErrors(at, "look", raw.look);
+    if (raw.rest !== "top" && raw.rest !== "discard") errors.push(`${at} : « rest » doit valoir "top" ou "discard".`);
+    if (raw.deck !== undefined && !decks.includes(String(raw.deck))) errors.push(`${at} : pioche « ${String(raw.deck)} » inconnue.`);
     return errors;
   }
   if (!WHEN.includes(String(raw.when))) return [`${at} : « when » doit valoir ${quoted(WHEN)}.`];

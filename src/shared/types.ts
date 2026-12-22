@@ -1,5 +1,6 @@
 import type { Effect, Mods, PowerConfig, PowerOffer, TargetKind } from "./powers";
 import type { CampWin, Condition } from "./victory";
+import type { TextKey } from "./texts";
 
 // ---------------------------------------------------------------------------
 // Fichier de configuration d'une partie (fourni à la création du salon).
@@ -64,6 +65,8 @@ export interface DeckConfig {
   name: string;
   /** Ce que représente la pioche, affiché au survol sur le plateau. */
   description?: string;
+  /** Une carte piochée ici se joue tout de suite ou se garde pour plus tard. */
+  keepable?: boolean;
   cards: CardConfig[];
 }
 
@@ -237,9 +240,18 @@ export interface DecisionView {
   /** Ce qu'on demande : la carte concernée ou le nom du pouvoir. */
   card: CardView | null;
   power: string | null;
-  options: { id: string; kind: "player" | "yes" | "no" | "destroy"; /** Le joueur visé. */ player?: string }[];
+  options: {
+    id: string;
+    kind: "player" | "yes" | "no" | "destroy" | "camp" | "card" | "ok" | "keep" | "use";
+    /** Le joueur visé. */
+    player?: string;
+    camp?: CampKind;
+    card?: CardView;
+  }[];
   /** Choisir ce joueur lui fait du bien (pour les bots). */
   helps: boolean;
+  /** La question posée (clé de texte), quand ni la carte ni le pouvoir ne la disent. */
+  question?: TextKey;
   /** Le joueur dont il est question (celui qui subit, pioche ou attaque), si ce n'est pas un simple choix. */
   about?: string;
 }
@@ -257,6 +269,8 @@ export interface PlayerView {
   /** null si le personnage est caché (mode révélation) : ses PV le trahiraient. */
   hp: number | null;
   maxHp: number | null;
+  /** Nombre de cartes gardées. */
+  kept: number;
   /** Dégâts encaissés (toujours visibles). */
   damage: number;
   room: string | null;
@@ -355,6 +369,11 @@ export interface GameView {
   decision: DecisionView | null;
   /** Le joueur dont on attend un choix (tout le monde le sait). */
   deciding: string | null;
+  /** Les pouvoirs de ton personnage, puis ceux que tu as copiés : les positions de `offers` et `spent`. */
+  myPowers: PowerConfig[];
+  /** Les cartes que tu gardes, et si tu peux en jouer une maintenant. */
+  kept: CardView[];
+  canDrink: boolean;
   /** Les joueurs que tu peux attaquer maintenant. */
   attackable: string[];
   /** Ta mise secrète : sur qui tu peux la poser, et sur qui elle est. */
@@ -393,6 +412,8 @@ export type Action =
   | { type: "choose"; option: string }
   /** Miser en secret sur un joueur (objectifs qui le demandent). */
   | { type: "designate"; target: string }
+  /** Jouer une carte gardée (position dans ta réserve). */
+  | { type: "drink"; card: number }
   | { type: "attack"; target: string }
   | { type: "endTurn" }
   | { type: "reveal" }

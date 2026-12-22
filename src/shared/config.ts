@@ -84,6 +84,8 @@ export function validateConfig(raw: unknown): string[] {
   const deckIds = (Array.isArray(c.decks) ? c.decks : []).map((d) => d.id);
   if (!Array.isArray(c.decks) || c.decks.length === 0) errors.push("Il faut au moins une pioche.");
   for (const deck of c.decks ?? []) {
+    if (deck.keepable !== undefined && typeof deck.keepable !== "boolean") errors.push(`Pioche « ${deck.name} » : « keepable » doit valoir true ou false.`);
+    if (deck.keepable && deck.cards?.some((card) => card.secret)) errors.push(`Pioche « ${deck.name} » : une carte secrète ne se garde pas.`);
     if (!deck.cards?.length) errors.push(`La pioche « ${deck.id} » est vide.`);
     for (const card of deck.cards ?? []) errors.push(...cardErrors(card, deckIds));
   }

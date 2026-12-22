@@ -86,7 +86,7 @@ Un objectif a une liste `all` de conditions, toutes vraies à la fin de la parti
 | `firstKo` | a été le premier KO |
 | `hidden` | ne s'est jamais révélé |
 | `hp` | a `max` PV ou moins |
-| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`, `marks` (avec `mark`). Les cartes se filtrent par `decks` ou `tag` |
+| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`, `marks` (avec `mark`), `kept` (cartes gardées), `lies` (camps mentis). Les cartes se filtrent par `decks` ou `tag` |
 | `pickedWins`, `pickedKo` | a misé en secret sur un joueur qui gagne avec son camp (`instead: true` : il prend sa place), ou qui est KO |
 | `any` | remplit au moins une des conditions de `of` |
 
@@ -118,6 +118,7 @@ l'attaquant ou le piocheur).
 | `passive` | En permanence | `mods` |
 | `turn` | Bouton pendant son tour, une fois par tour | `do`, `uses`, `target` |
 | `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
+| `drawing` | En piochant : il regarde `look` cartes et en garde une (`rest` : `"top"` ou `"discard"` pour les autres, `deck` pour une seule pioche) | `look`, `rest`, `deck` |
 | `insteadOfAttack` | Bouton à la place de l'attaque, le tour se termine | `do`, `uses`, `target` |
 | `ko` | Quand un joueur tombe KO | idem, plus `whose` (`others` par défaut, ou `roomOthers`) et `first` (le premier KO seulement) |
 | `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do`, `uses`, `per`, `target`, `choice` |
@@ -127,7 +128,8 @@ l'attaquant ou le piocheur).
 | `draw` | Quand une carte est piochée, avant qu'elle agisse | idem, plus `deck`, `tag`, `whose` (`self` ou `roomOthers`) |
 
 - `mods` : `attackBonus`, `defense`, `healBonus`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
-  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn`, `d4Attack` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
+  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn`, `d4Attack`, `chooseCamp` (`true` : devant une carte secrète qui juge son camp, il choisit
+  celui qu'il montre ; tous les destinataires confirment alors, pour que rien ne le trahisse). Les objets utilisent les mêmes, plus `maxHp`.
 - `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
   Chacun ne voit que la version qui le concerne.
 - `choice` : `"auto"` (par défaut), la réaction part toute seule ; `"ask"`, le joueur décide. Hors de son tour, il a
@@ -135,7 +137,8 @@ l'attaquant ou le piocheur).
 - `per: "round"` : `uses` se recharge au début de chacun de ses tours.
 - `lethal: true` : la réaction `beforeHurt` ne part que si les dégâts mettraient KO.
 - Les dégâts causés par une réaction à des dégâts n'en déclenchent pas d'autres.
-- `target` : `other`, `otherWithItems`, `room`, `roomAndSelf` ou `wing`.
+- `target` : `other`, `otherWithItems`, `room`, `roomAndSelf`, `wing` ou `revealed`.
+- Une pioche `"keepable": true` laisse garder la carte piochée pour la jouer plus tard, à son tour.
 - `hidden: true` : le pouvoir agit même si son porteur ne s'est pas révélé.
 - `hp` d'un personnage : un nombre, ou `{ "base": 8, "die": 4 }` (tiré au lancement).
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
@@ -152,6 +155,8 @@ l'attaquant ou le piocheur).
 | `reveal` | Le porteur est révélé de force |
 | `mark` | Note `name` sur le porteur, qu'un objectif compte avec `what: "marks"` |
 | `designate` | Change le joueur sur qui le porteur a misé |
+| `announceCamp` | Annonce à tous le camp d'un joueur ; avec `lie: true`, le porteur choisit ce qu'il annonce |
+| `copyPowers` | Le porteur prend les pouvoirs qu'a le joueur visé |
 | `takeOver` | Prend `amount` dégâts à la place d'un voisin (`beforeHurt`, `whose: "roomOthers"`) |
 | `endure` | Reste à `hp` PV (`beforeHurt` sur soi) |
 | `rerollAttack` | L'attaquant relance ses dés (`beforeHurt` sur soi) |
