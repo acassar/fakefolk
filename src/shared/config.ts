@@ -1,3 +1,4 @@
+import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
 import type { CampKind, CardEffect, GameConfig, PawnConfig, RoomEffect, TraitEffect } from "./types";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
@@ -132,6 +133,7 @@ export function validateConfig(raw: unknown): string[] {
   for (const [k, v] of Object.entries(c.theme?.texts ?? {}))
     if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
   errors.push(...pawnErrors(c.theme?.pawns));
+  errors.push(...boardErrors(c.theme?.board));
   return errors;
 }
 
@@ -158,6 +160,30 @@ export function pawnErrors(pawns: unknown): string[] {
     else if (ids.has(p.id)) errors.push(`Pion « ${p.id} » en double.`);
     else ids.add(p.id);
   });
+  return errors;
+}
+
+/** Adresses d'image que le navigateur acceptera d'afficher. */
+export const IMAGE_URL = /^(https:|data:image\/)/;
+
+/** Erreurs du décor de plateau d'un thème (absent = décor sobre). */
+export function boardErrors(board: unknown): string[] {
+  if (board === undefined) return [];
+  if (!board || typeof board !== "object" || Array.isArray(board)) return ["« theme.board » doit être un objet."];
+  const b = board as Record<string, unknown>;
+  const errors: string[] = [];
+  const oneOf = (where: string, v: unknown, allowed: readonly string[]) => {
+    if (v !== undefined && !allowed.includes(v as string))
+      errors.push(`« theme.board.${where} » doit valoir ${allowed.map((x) => `"${x}"`).join(", ")}.`);
+  };
+  oneOf("top", b.top, BOARD_TOPS);
+  oneOf("floor", b.floor, BOARD_FLOORS);
+  oneOf("links", b.links, BOARD_LINKS);
+  if (b.topImage !== undefined && !(typeof b.topImage === "string" && IMAGE_URL.test(b.topImage)))
+    errors.push("« theme.board.topImage » doit être une URL https ou data:image/.");
+  if (b.walls !== undefined && (!Array.isArray(b.walls) || b.walls.length !== 3))
+    errors.push("« theme.board.walls » doit contenir 3 motifs (un par aile).");
+  else (b.walls as unknown[] | undefined)?.forEach((w, i) => oneOf(`walls[${i}]`, w ?? null, BOARD_WALLS));
   return errors;
 }
 

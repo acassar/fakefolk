@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import type { Action, CampKind, CardView, GameEvent, GameStats, GameView, PlayerStats, PlayerView } from "../shared/types";
+import type { Action, BoardDecor, CampKind, CardView, GameEvent, GameStats, GameView, PlayerStats, PlayerView } from "../shared/types";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
@@ -8,6 +8,7 @@ import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
 import { DeckPiles } from "./DeckPiles";
+import { BoardTop, WingLink } from "./BoardDecor";
 import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
 import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 import { campGoal } from "../shared/config";
@@ -213,6 +214,7 @@ function useEffects(view: GameView) {
 export function Board({ view, onError, onLeave }: Props) {
   const { t, pawn: pawnOf, campColor, deckColor, icon } = useTheme();
   const cfg = view.config;
+  const decor: BoardDecor = cfg.theme?.board ?? {};
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
@@ -345,19 +347,13 @@ export function Board({ view, onError, onLeave }: Props) {
 
       <div className="layout">
         <div className="main-col">
-          <div className="board">
+          <div className={`board ${decor.top === "snowyRoof" ? "board--snow" : ""}`}>
             <div className="board-top">
               <div className="house">
-                <div className="roof">
-                  <svg className="roof-shape" aria-hidden="true" viewBox="0 0 860 70" preserveAspectRatio="none">
-                    <path d="M0 70 L120 8 H740 L860 70 Z" className="roof-body" />
-                    <path d="M120 8 H740 L752 14 Q700 20 640 13 Q560 22 480 14 Q400 21 330 13 Q250 22 180 14 Q140 18 108 14 Z" className="roof-snow" />
-                  </svg>
-                  <span className="roof-sign"><b>7</b>{t("sevenAnywhere")}</span>
-                </div>
-                <div className="floors" ref={floorsRef}>
+                <BoardTop decor={decor} />
+                <div className={`floors ${decor.floor === "planks" ? "floors--planks" : ""}`} ref={floorsRef}>
                   {view.wings.map((wing, wi) => (
-                    <div key={wi} className={`floor floor--${wi % 3} ${wingIdx(me.room) === wi && !me.ko ? "floor--mine" : ""}`}>
+                    <div key={wi} className={`floor floor--${decor.walls?.[wi] ?? "plain"} ${wingIdx(me.room) === wi && !me.ko ? "floor--mine" : ""}`}>
                       <div className="floor-name"><span>{cfg.wings?.[wi] ?? `${wi + 1}`}</span></div>
                       {wing.map((rid) => {
                         const r = roomOf(rid)!;
@@ -399,7 +395,7 @@ export function Board({ view, onError, onLeave }: Props) {
                           </div>
                         );
                       })}
-                      <Stairs wing={wi} />
+                      <WingLink wing={wi} kind={decor.links} />
                     </div>
                   ))}
                   {fx.walks.map((w) => (
@@ -589,24 +585,9 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
   );
 }
 
-/** Escalier d'un étage : les pions l'empruntent pour changer d'étage. */
-function Stairs({ wing }: { wing: number }) {
-  return (
-    <div className="stairs" data-stairs={wing} aria-hidden="true">
-      <svg viewBox="0 0 44 100" preserveAspectRatio="none">
-        {Array.from({ length: 6 }, (_, i) => (
-          <rect key={i} className={i % 2 ? "step step--b" : "step"} x={4 + i * 6} y={100 - (i + 1) * 12} width={40 - i * 6} height={12} />
-        ))}
-        <path className="rail" d="M6 92 L40 16" />
-        <path className="rail rail--posts" d="M6 92v-14M17 68v-14M29 44v-14M40 16v-12" />
-      </svg>
-    </div>
-  );
-}
-
 interface Walk { key: number; player: string; from: string; to: string; speed: number }
 
-/** Un pion qui marche d'une pièce à l'autre, en passant par les escaliers s'il change d'étage. */
+/** Un pion qui marche d'une pièce à l'autre, en passant par les escaliers ou échelles du thème s'il change d'aile. */
 function Walker({ walk, area, wingOf, pawnId, onDone }: {
   walk: Walk; area: React.RefObject<HTMLDivElement | null>; wingOf: (room: string | null) => number; pawnId: string; onDone: (w: Walk) => void;
 }) {
@@ -626,9 +607,9 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
     const end = mid(to.getBoundingClientRect());
     const pts = [start];
     const [wa, wb] = [wingOf(walk.from), wingOf(walk.to)];
-    const sa = box.querySelector(`[data-stairs="${wa}"]`);
-    const sb = box.querySelector(`[data-stairs="${wb}"]`);
-    // Escaliers masqués (petit écran) : le pion va tout droit.
+    const sa = box.querySelector(`[data-link="${wa}"]`);
+    const sb = box.querySelector(`[data-link="${wb}"]`);
+    // Sans escalier ni échelle (choix du thème, ou petit écran) : le pion va tout droit.
     const visible = (x: Element | null): x is Element => !!x && x.getBoundingClientRect().width > 0;
     if (wa !== wb && visible(sa) && visible(sb)) {
       pts.push({ x: mid(sa.getBoundingClientRect()).x, y: start.y }, { x: mid(sb.getBoundingClientRect()).x, y: end.y });

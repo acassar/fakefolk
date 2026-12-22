@@ -166,6 +166,29 @@ export interface PawnConfig {
   icon: ImageRef;
 }
 
+/** Haut du plateau : bandeau droit, toit, ou toit enneigé. */
+export const BOARD_TOPS = ["flat", "roof", "snowyRoof"] as const;
+/** Motif des murs d'une aile. */
+export const BOARD_WALLS = ["plain", "planks", "stripes", "stone"] as const;
+/** Sol des pièces, là où se tiennent les pions. */
+export const BOARD_FLOORS = ["plain", "planks"] as const;
+/** Ce que les pions empruntent pour changer d'aile (« none » : ils vont tout droit). */
+export const BOARD_LINKS = ["none", "stairs", "ladder"] as const;
+
+/** Décor du plateau. Tout est facultatif : sans réglage, le plateau est sobre et convient à n'importe quel univers. */
+export interface BoardDecor {
+  /** Par défaut "flat". */
+  top?: (typeof BOARD_TOPS)[number];
+  /** Illustration à la place du dessin du haut (étirée sur toute la largeur) : image https ou data:. */
+  topImage?: ImageRef;
+  /** Un motif par aile, du haut vers le bas. Par défaut "plain". */
+  walls?: (typeof BOARD_WALLS)[number][];
+  /** Par défaut "plain". */
+  floor?: (typeof BOARD_FLOORS)[number];
+  /** Par défaut "none". */
+  links?: (typeof BOARD_LINKS)[number];
+}
+
 export interface ThemeConfig {
   fonts?: {
     /** Feuille de style à charger (ex. Google Fonts), en https. */
@@ -180,6 +203,8 @@ export interface ThemeConfig {
   /** Pions à choisir dans le salon (au moins 10). Sans cette liste, le jeu fournit les siens. */
   pawns?: PawnConfig[];
   backgroundImage?: string;
+  /** Décor du plateau (toit, murs, sol, escaliers). */
+  board?: BoardDecor;
   icons?: {
     camps?: Partial<Record<CampKind, ImageRef>>;
     decks?: Record<string, ImageRef>;
