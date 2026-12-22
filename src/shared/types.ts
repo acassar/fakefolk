@@ -286,6 +286,16 @@ export interface PlayerView {
   notArrived: boolean;
 }
 
+/**
+ * Un geste d'un joueur envers un autre, tel que la table a pu le voir : c'est de là que les bots déduisent
+ * les camps. `probe` n'est connu que de l'auteur d'une carte secrète : les camps compatibles avec ce qu'il a vu.
+ */
+export type Deed = { by: string; on: string } & (
+  | { act: "hurt" | "help" }
+  | { act: "claim"; camp: CampKind }
+  | { act: "probe"; camps: CampKind[] }
+);
+
 export interface LogEntry {
   t: number;
   text: string;
@@ -401,6 +411,10 @@ export interface GameView {
   /** Joueurs déconnectés qu'on attend : la partie est en pause tant que la liste n'est pas vide. */
   waitingFor: string[];
   log: LogEntry[];
+  /** Les gestes dont tu as connaissance, dans l'ordre (pour les bots). */
+  deeds: Deed[];
+  /** Pour chaque condition de ton objectif : est-elle vraie en ce moment ? (null sans objectif) */
+  goalMet: boolean[] | null;
   deckCounts: Record<string, number>;
 }
 

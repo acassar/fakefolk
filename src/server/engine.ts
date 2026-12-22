@@ -1,5 +1,5 @@
 import type {
-  Action, Award, AwardId, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
+  Action, Award, AwardId, Deed, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
@@ -174,6 +174,7 @@ export class Game {
   private now: () => number;
   private stats: GameStats | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
+  private deeds: (Deed & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
   /** File d'affichage de chaque écran humain, plus celui des spectateurs ("*"). */
   private screens = new Map<string, Screen>();
@@ -268,6 +269,19 @@ export class Game {
   /** Instant à partir duquel le joueur actif peut agir : cartes distribuées et annonces lues. */
   private turnStartsAt() {
     return Math.max(this.now(), this.dealUntil, this.screenBusyUntil(this.current?.id));
+  }
+
+  private deed(deed: Deed, to?: string[]) {
+    this.deeds.push({ ...deed, to });
+    if (this.deeds.length > 400) this.deeds.shift();
+  }
+
+  /** Le porteur a choisi `target` : ce que les effets lui font dit ce qu'il pense de lui. */
+  private intent(by: Player, target: Player | undefined, effects: Effect[]) {
+    if (!target || target === by) return;
+    const types = allEffects(effects).filter((e) => "who" in e && e.who === "target").map((e) => e.type);
+    if (types.some((t) => t === "damage" || t === "setDamage" || t === "stealItem")) this.deed({ by: by.id, on: target.id, act: "hurt" });
+    else if (types.includes("heal")) this.deed({ by: by.id, on: target.id, act: "help" });
   }
 
   private sees(id: string, e: { to?: string[]; except?: string[] }) {
@@ -853,6 +867,7 @@ export class Game {
         if (t.ko) throw new GameError("Cible invalide.");
         this.say(this.t("logRoomHurt", { name: this.label(me), target: this.label(t), room: room.name, amount: eff.damage }));
         this.phase = "attack";
+        if (t !== me) this.deed({ by: me.id, on: t.id, act: "hurt" });
         this.damage(t, eff.damage, me);
         return;
       }
@@ -1015,6 +1030,8 @@ export class Game {
       this.say(this.t("logSecretSent", { name: this.label(holder), deck: this.deckName(card.deck), target: this.label(target) }));
       this.say(this.t("logSecretReceived", { name: this.label(holder), card: card.name, text: card.text }), [target.id]);
     }
+    // Une carte secrète ne montre que son destinataire : ses effets ne sont pas devinables par la table.
+    if (!config.secret) this.intent(holder, target, config.do!);
     const go = (claim?: CampKind) => this.run(config.do!, {
       self: holder, target, fromCard: true, secret: config.secret, source: card.name, echo,
       claim: claim && target ? { player: target, camp: claim } : undefined,
@@ -1168,6 +1185,8 @@ export class Game {
   private strike(me: Player, t: Player, bonus = 0, factor = 1, echo = false) {
     const quote = this.hiddenCharacter(me) ? undefined : this.char(me)?.quote;
     me.stats.attacks++;
+    // Une contre-attaque n'est pas un choix : elle ne dit rien de ce que pense son auteur.
+    if (!echo) this.deed({ by: me.id, on: t.id, act: "hurt" });
     const amount = this.rollAttack(me, t, bonus, factor, quote);
     if (amount === null) {
       me.stats.misses++;
@@ -1237,6 +1256,7 @@ export class Game {
     const index = this.allPowers(owner).indexOf(power);
     owner.uses[index] = (owner.uses[index] ?? 0) + 1;
     owner.roundUses[index] = (owner.roundUses[index] ?? 0) + 1;
+    this.intent(owner, roles.target, power.do);
     const custom = this.powerLine(power, owner, roles.target ?? roles.attacker ?? roles.drawer ?? roles.victim);
     const text = custom ?? (line ? this.t(line, { name: this.label(owner), power: power.name }) : null);
     if (text) this.say(text);
@@ -1288,6 +1308,7 @@ export class Game {
       players: this.players.length,
       die: () => this.d(6),
       campOf: (pl) => pl.camp!,
+      probed: (by, on, camps) => this.deed({ by: by.id, on: on.id, act: "probe", camps }, [by.id]),
       recipients: (who, ctx) => {
         const here = () => this.alive().filter((x) => ctx.self.room && x.room === ctx.self.room);
         const list =
@@ -1340,9 +1361,12 @@ export class Game {
       designate: (by, target) => this.designate(by, target),
       announceCamp: (by, of, lie) => {
         // Le personnage est nommé même caché : on sait qui parle, pas s'il dit vrai.
-        const say = (camp: CampKind) => this.say(this.t("logAnnounce", {
-          name: `${this.char(by)!.name} (${by.name})`, target: this.label(of), camp: this.config.camps[camp].name,
-        }));
+        const say = (camp: CampKind) => {
+          this.deed({ by: by.id, on: of.id, act: "claim", camp });
+          this.say(this.t("logAnnounce", {
+            name: `${this.char(by)!.name} (${by.name})`, target: this.label(of), camp: this.config.camps[camp].name,
+          }));
+        };
         // Vraie ou fausse, l'annonce se confirme : une attente ne dit pas si l'on peut mentir.
         this.ask({
           player: by.id, card: null, power: null, helps: false, question: lie ? "chooseClaim" : "confirmClaim", about: of.id,
@@ -1599,6 +1623,13 @@ export class Game {
     };
   }
 
+  private goalMet(pl: Player): boolean[] | null {
+    const goal = this.config.objectives.find((o) => o.id === pl.objectiveId);
+    if (!goal || this.phase === "lobby") return null;
+    const facts = this.facts(pl, []);
+    return goal.all.map((c) => meets(c, facts, this.players.length));
+  }
+
   private computeStats(): GameStats {
     const players = Object.fromEntries(this.players.map((pl) => [pl.id, { ...pl.stats }]));
     const awards: Award[] = [];
@@ -1724,6 +1755,8 @@ export class Game {
         .slice(-80)
         .map(({ t, text, to }) => ({ t, text, private: !!to })),
       waitingFor: this.waitingFor,
+      deeds: this.deeds.filter((d) => !d.to || d.to.includes(forId)).map(({ to, ...d }) => d as Deed),
+      goalMet: me ? this.goalMet(me) : null,
       deckCounts: Object.fromEntries(Object.entries(this.decks).map(([k, v]) => [k, v.length])),
     };
   }
