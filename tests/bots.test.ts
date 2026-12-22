@@ -97,7 +97,8 @@ describe("bots", () => {
         expect(g.waitingFor).toEqual([]);
       }
     }
-  });
+    // Plus d'une centaine de parties entières : la CI dépasse parfois les 5 s par défaut.
+  }, 30000);
 
   it("un bot ne connaît pas les camps cachés des autres", () => {
     const g = soloWithBots(4);
