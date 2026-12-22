@@ -296,7 +296,7 @@ describe("dernières briques", () => {
       expect(g.view(target.id).deciding).toBe(me.id);
       g.act(me.id, { type: "choose", option: camp === "villain" ? "neutral" : "ok" });
       expect(me.revealed).toBe(false);
-      return g.view(target.id).log.slice(-2).map((l) => JSON.stringify(l).replace(/"(id|at|time)":\d+,?/g, ""));
+      return g.view(target.id).log.slice(-2).map((l) => l.text);
     });
     expect(lines[0]).toEqual(lines[1]);
   });

@@ -185,7 +185,7 @@ export const DEFAULT_TEXTS = {
   logExtraTurn: "{name} rejouera un tour ({power}).",
   logDesignated: "Tu as misé sur {target}.",
   designateFirst: "Fais d'abord ta mise.",
-  logAnnounce: "{name} l'affirme : {target} est des {camp}.",
+  logAnnounce: "{name} l'affirme : {target} est dans le camp « {camp} ».",
   logCopied: "{name} imite {target}.",
   logKept: "{name} garde une carte pour plus tard ({deck}).",
   logDrinkKept: "{name} sort une carte gardée : {card}.",
