@@ -65,7 +65,7 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`heal` + `amount`, `healFull`, `doubleAttack`, `stealItem`). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
 | `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
 | `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal`. `image` (facultatif) : illustration de la pièce sur le plateau, URL https ou `data:` (SVG en couleurs accepté) |
-| `wings` | Noms des 3 ailes, affichées comme les étages d'une maison, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
+| `wings` | Noms des 3 ailes, affichées l'une au-dessus de l'autre, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
 | `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
 | `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `trait` |
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
@@ -101,6 +101,7 @@ Tout l'habillage vient aussi du fichier de configuration ; sans `theme`, un thè
 | `sounds` | `roll`, `move`, `draw`, `attack`, `damage`, `heal`, `reveal`, `ko`, `turn`, `win`, `click` : URL https ou `data:audio`. Sans fichier, un son synthétique est joué ; `""` coupe un son |
 | `texts` | Remplace n'importe quel texte de l'interface ou du journal (clés dans [`src/shared/texts.ts`](src/shared/texts.ts)) |
 | `logo`, `backgroundImage` | Images en https |
+| `board` | Décor du plateau, sobre par défaut : `top` (`flat`, `roof`, `snowyRoof`) ou `topImage` (illustration https ou `data:image/`), `walls` (3 motifs, un par aile : `plain`, `planks`, `stripes`, `stone`), `floor` (`plain`, `planks`), `links` entre les ailes (`none`, `stairs`, `ladder`) |
 
 Les animations (dés 3D, pioche, coups, révélation, victoire) suivent les couleurs du thème et se coupent
 quand le système demande de réduire les animations. Les dés sont toujours tirés par le serveur.
