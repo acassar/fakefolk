@@ -68,7 +68,7 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal`. `image` (facultatif) : illustration de la pièce sur le plateau, URL https ou `data:` (SVG en couleurs accepté) |
 | `wings` | Noms des 3 ailes, affichées l'une au-dessus de l'autre, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
 | `decks` | Pioches et cartes (voir effets ci-dessous), `copies` pour les doublons |
-| `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `trait` |
+| `characters` | Au moins 4 : `name`, `nickname`, `hp`, `quote`, `avatar` (emoji ou URL d'image), `color`, `powers` (voir ci-dessous) |
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
 | `villainKoGoal` | Facultatif : `{ "9": 4, … }`, nombre de personnages hors méchants à mettre KO pour que les méchants gagnent (par défaut 3, et 4 à partir de 9 joueurs) |
 
@@ -77,9 +77,34 @@ Effets de cartes : `healSelf`, `damageSelf`, `healRoom`, `healTargetAndSelf`, `d
 `item` (`mods`: `attackBonus`, `defense`, `maxHp`, `missToOne`) et `ragot` (carte donnée en secret :
 `condition` = `hero`, `villain`, `neutral` ou `not-…` ; `action` = `damage`, `heal`, `giveItemOrDamage`).
 
-Traits de personnage : `none`, `lateStarter`, `bigEater`, `rerollMiss`, `nap`, `looter`, `lostOn7`,
-`vengeful`, `spy`, `tough` + `amount` (encaisse moins à chaque attaque), `strong` + `bonus` (frappe plus fort). Le texte affiché est libre ; l'effet est choisi dans cette liste.
-Un nouvel effet = quelques lignes dans `src/server/engine.ts`.
+### Pouvoirs des personnages
+
+Un personnage a une liste `powers`, faite de briques à combiner. Chaque pouvoir a un `name`, un `text` (affiché
+au joueur), un `when` et, au besoin, une phrase de journal `log` (`{name}` : le porteur, `{target}` : la cible
+ou l'attaquant).
+
+| `when` | Quand il agit | Champs |
+| --- | --- | --- |
+| `passive` | En permanence | `mods` |
+| `turn` | Bouton pendant son tour | `do`, `uses`, `target` |
+| `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
+| `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do` |
+
+- `mods` : `attackBonus`, `defense`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
+  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
+- `do` : liste d'effets `heal` + `amount`, `damage` + `amount`, `peekCamp`. Chacun a un `who` : `self`,
+  `target` (si `"target": "other"`) ou `attacker` (avec `attacked`).
+- Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
+
+```json
+{ "name": "Décharge", "text": "Deux fois : 1 dégât à qui tu veux, et tu te soignes de 1.",
+  "when": "turn", "uses": 2, "target": "other",
+  "do": [{ "type": "damage", "who": "target", "amount": 1 }, { "type": "heal", "who": "self", "amount": 1 }] }
+```
+
+Une mécanique qui n'existe pas encore s'ajoute comme une brique générale (`src/shared/powers.ts` et
+`src/server/effects.ts`), jamais pour un personnage en particulier. Un second thème de test
+([`tests/fixtures/theme-orbite.json`](tests/fixtures/theme-orbite.json)) vérifie que le moteur reste neutre.
 
 Le fichier est vérifié au chargement : en cas d'erreur, la liste des problèmes s'affiche.
 

@@ -435,13 +435,14 @@
       "name": "Le Retardataire",
       "hp": 12,
       "quote": "J'arrive dans 5 minutes !",
-      "trait": {
-        "name": "À la bourre",
-        "text": "Joue en dernier, mais ne peut pas être attaqué avant son premier tour.",
-        "effect": {
-          "type": "lateStarter"
+      "powers": [
+        {
+          "name": "À la bourre",
+          "text": "Joue en dernier, mais ne peut pas être attaqué avant son premier tour.",
+          "when": "passive",
+          "mods": {"playsLast": true, "untargetableBeforeFirstTurn": true}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q2-16 20-17q18 1 20 17q-6-8-10-6q-4-6-10-3q-6-4-11 1q-5-1-9 8z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M50 26q3 5 0 7q-3-2 0-7z%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2252%22 cy=%2214%22 r=%228%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M52 9v5l3 2%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -449,14 +450,14 @@
       "name": "Le Gourmand",
       "hp": 11,
       "quote": "Tu finis pas ton assiette ?",
-      "trait": {
-        "name": "Estomac sur pattes",
-        "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
-        "effect": {
-          "type": "bigEater",
-          "bonus": 1
+      "powers": [
+        {
+          "name": "Estomac sur pattes",
+          "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
+          "when": "passive",
+          "mods": {"cardHealBonus": 1}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M18 22q-4-12 8-10q2-6 6-6t6 6q12-2 8 10z%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23C68642%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 37q4-4 8 0M35 37q4-4 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cellipse cx=%2234%22 cy=%2248%22 rx=%223.2%22 ry=%222.6%22 fill=%22%23F07C8C%22/%3E%3Cpath d=%22M54 30v22M51 30v6q0 3 3 3t3-3v-6%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -464,13 +465,14 @@
       "name": "Le Débatteur",
       "hp": 11,
       "quote": "Techniquement, j'ai raison.",
-      "trait": {
-        "name": "Mauvaise foi",
-        "text": "Si son attaque rate, il relance automatiquement une fois.",
-        "effect": {
-          "type": "rerollMiss"
+      "powers": [
+        {
+          "name": "Mauvaise foi",
+          "text": "Si son attaque rate, il relance automatiquement une fois.",
+          "when": "passive",
+          "mods": {"rerollMiss": true}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 34q0-22 21-22t21 22q-3-9-9-11q-12 4-24 0q-6 3-9 11z%22 fill=%22%232B2B2B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F1C27D%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 1M35 27l9-3%22 stroke=%22%232B2118%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 46q6 2 12-3%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Crect x=%2218.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2232.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3C/svg%3E"
     },
     {
@@ -478,14 +480,15 @@
       "name": "La Marmotte",
       "hp": 12,
       "quote": "Je ferme juste les yeux deux minutes.",
-      "trait": {
-        "name": "Sieste",
-        "text": "Au lieu de se déplacer, peut passer son tour pour se soigner de 2 PV.",
-        "effect": {
-          "type": "nap",
-          "amount": 2
+      "powers": [
+        {
+          "name": "Sieste",
+          "text": "Au lieu de se déplacer, peut passer son tour pour se soigner de 2 PV.",
+          "when": "insteadOfMove",
+          "log": "{name} fait la sieste.",
+          "do": [{ "type": "heal", "who": "self", "amount": 2 }]
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q2-22 24-20q14 2 19 -6q4 10-3 16q3 4 2 10z%22 fill=%22%234E7BD9%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2255%22 cy=%227%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23FFDBAC%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 36q4 3 8 0M35 36q4 3 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M47 50h6l-6 6h6M54 42h4l-4 4h4%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 fill=%22none%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -493,14 +496,14 @@
       "name": "Le Sans-portefeuille",
       "hp": 12,
       "quote": "Tu me dépannes ? Je te rembourse demain.",
-      "trait": {
-        "name": "Tu me dépannes ?",
-        "text": "Quand il met quelqu'un KO, récupère 2 objets au lieu d'un.",
-        "effect": {
-          "type": "looter",
-          "count": 2
+      "powers": [
+        {
+          "name": "Tu me dépannes ?",
+          "text": "Quand il met quelqu'un KO, récupère 2 objets au lieu d'un.",
+          "when": "passive",
+          "mods": {"lootCount": 2}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M10 28q4-14 22-14t22 14q-10-4-22-4t-22 4z%22 fill=%22%238A8F6A%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 29q5-4 9-1M35 28q4-3 9 1%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M25 45q3 3 7 0q4 3 7 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2253%22 cy=%2252%22 r=%227%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M53 48v8%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M51 50h4M51 54h4%22 stroke=%22%232B2118%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M48 46l10 12%22 stroke=%22%23D9534F%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -508,13 +511,14 @@
       "name": "La Boussole cassée",
       "hp": 12,
       "quote": "C'est par là, j'en suis sûr(e).",
-      "trait": {
-        "name": "Perdu(e) sans GPS",
-        "text": "Sur un 7, va dans une pièce au hasard au lieu de choisir.",
-        "effect": {
-          "type": "lostOn7"
+      "powers": [
+        {
+          "name": "Perdu(e) sans GPS",
+          "text": "Sur un 7, va dans une pièce au hasard au lieu de choisir.",
+          "when": "passive",
+          "mods": {"randomOnSeven": true}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q0-18 20-18t20 18q-4-6-8-6l-3-5-4 5-5-6-4 6-4-4-3 5q-6 0-9 5z%22 fill=%22%23D9822B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E0AC69%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M25 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5M39 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 fill=%22none%22/%3E%3Cpath d=%22M25 46q2-2 4 0t4 0t4 0t3 0%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ctext x=%2249%22 y=%2218%22 font-family=%22Georgia,serif%22 font-weight=%22700%22 font-size=%2218%22 fill=%22%232B2118%22%3E%3F%3C/text%3E%3Ccircle cx=%2210%22 cy=%2252%22 r=%227%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M7 56l3-8 3 8-3-2z%22 fill=%22%23D9534F%22 stroke=%22%232B2118%22 stroke-width=%221%22/%3E%3C/svg%3E"
     },
     {
@@ -522,14 +526,15 @@
       "name": "Le Rancunier",
       "hp": 11,
       "quote": "Je m'en souviendrai.",
-      "trait": {
-        "name": "Rancune tenace",
-        "text": "Quand il survit à une attaque, l'attaquant perd 1 PV.",
-        "effect": {
-          "type": "vengeful",
-          "amount": 1
+      "powers": [
+        {
+          "name": "Rancune tenace",
+          "text": "Quand il survit à une attaque, l'attaquant perd 1 PV.",
+          "when": "attacked",
+          "log": "{name} a la rancune tenace !",
+          "do": [{ "type": "damage", "who": "attacker", "amount": 1 }]
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M13 30q1-16 19-16t19 16q-6-6-19-6t-19 6z%22 fill=%22%233A2A1E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23A86B45%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 4M44 28l-9 4%22 stroke=%22%232B2118%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 48q6-5 12 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M42 12a5 5 0 0 1 8-3a5 5 0 0 1 9 3a4 4 0 0 1-1 8h-15a4 4 0 0 1-1-8z%22 fill=%22%238E97A8%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M50 20l-2 5h3l-2 5%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 fill=%22none%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -537,13 +542,14 @@
       "name": "Le Paparazzi",
       "hp": 12,
       "quote": "Bouge pas, c'est pour la story !",
-      "trait": {
-        "name": "Toujours le téléphone",
-        "text": "Une fois par partie, découvre en secret le camp d'un joueur.",
-        "effect": {
-          "type": "spy"
+      "powers": [
+        {
+          "name": "Toujours le téléphone",
+          "text": "Une fois par partie, découvre en secret le camp d'un joueur.",
+          "when": "turn", "uses": 1, "target": "other",
+          "do": [{ "type": "peekCamp", "who": "target" }]
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q1-18 21-18t21 18q-6-6-21-6t-21 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 24q2-4 8-4l2 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F2C9A0%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%2234%22 height=%2215%22 rx=%223%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2219%22 y=%2224%22 width=%228%22 height=%224%22 rx=%221%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2234.5%22 r=%225.5%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2234%22 cy=%2232.5%22 r=%221.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M51 22l3-3M53 27h4M51 32l3 3%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -551,14 +557,14 @@
       "name": "Le Bricoleur",
       "hp": 8,
       "quote": "Attends, je peux réparer ça.",
-      "trait": {
-        "name": "Bleu de travail",
-        "text": "Encaisse 1 dégât de moins à chaque attaque.",
-        "effect": {
-          "type": "tough",
-          "amount": 1
+      "powers": [
+        {
+          "name": "Bleu de travail",
+          "text": "Encaisse 1 dégât de moins à chaque attaque.",
+          "when": "passive",
+          "mods": {"defense": 1}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 28q0-18 20-18t20 18z%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Crect x=%228%22 y=%2226%22 width=%2248%22 height=%225%22 rx=%222.5%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M32 10v16%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M25 44q7 6 14 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 43q5-4 10 0q5-4 10 0q-5 3-10 0q-5 3-10 0z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
     },
     {
@@ -566,14 +572,14 @@
       "name": "La DJ",
       "hp": 10,
       "quote": "Allez, une dernière chanson !",
-      "trait": {
-        "name": "Basses à fond",
-        "text": "Quand son attaque touche, elle inflige 1 dégât de plus.",
-        "effect": {
-          "type": "strong",
-          "bonus": 1
+      "powers": [
+        {
+          "name": "Basses à fond",
+          "text": "Quand son attaque touche, elle inflige 1 dégât de plus.",
+          "when": "passive",
+          "mods": {"attackBonus": 1}
         }
-      },
+      ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%224.5%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%23B062D9%22 stroke-width=%222%22/%3E%3Cpath d=%22M15 26q0-12 17-12t17 12q-8-5-17-5t-17 5z%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%226%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2249%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M18 32h28v3q0 5-6 5t-7-5h-2q-1 5-7 5t-6-5z%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M21 34l3-1M37 34l3-1%22 stroke=%22%23fff%22 stroke-width=%221.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     }
   ],
@@ -709,9 +715,7 @@
       "links": "stairs"
     },
     "texts": {
-      "logNap": "{name} fait la sieste et récupère {amount} {hp}.",
       "logRerollMiss": "{name} rate… et conteste avec mauvaise foi. Relance !",
-      "logVengeful": "{target} est rancunier(ère) : {name} perd {amount} {hp}.",
       "logSevenLost": "{name} fait 7 mais se perd en route…",
       "logRagotDamage": "{name} perd {amount} {hp}. Tiens donc…",
       "logGambleKo": "Dé : {roll}. Fallait pas."

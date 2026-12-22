@@ -30,8 +30,9 @@ describe("neutralité", () => {
   it("les phrases propres au chalet viennent de son fichier, pas des textes par défaut", () => {
     const own = makeT(config.theme?.texts);
     const base = makeT();
-    for (const k of ["logNap", "logRerollMiss", "logVengeful", "logSevenLost"] as const)
-      expect(own(k)).not.toBe(base(k));
+    for (const k of ["logRerollMiss", "logSevenLost"] as const) expect(own(k)).not.toBe(base(k));
+    const lines = config.characters.flatMap((c) => c.powers.flatMap((p) => p.log ?? []));
+    expect(lines).toEqual(["{name} fait la sieste.", "{name} a la rancune tenace !"]);
   });
 
   it("le moteur et le code partagé ne citent aucun nom ni identifiant de l'exemple", () => {

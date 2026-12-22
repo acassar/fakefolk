@@ -1,3 +1,5 @@
+import type { Mods, PowerConfig, PowerOffer } from "./powers";
+
 // ---------------------------------------------------------------------------
 // Fichier de configuration d'une partie (fourni à la création du salon).
 // Le moteur est générique : tout ce qui est propre à un univers vient d'ici.
@@ -41,17 +43,6 @@ export interface RoomConfig {
   image?: ImageRef;
 }
 
-export interface ItemMods {
-  /** Dégâts en plus par attaque. */
-  attackBonus?: number;
-  /** Dégâts en moins par attaque subie. */
-  defense?: number;
-  /** PV max en plus (et soin immédiat du même montant). */
-  maxHp?: number;
-  /** Une attaque à 0 inflige quand même 1. */
-  missToOne?: boolean;
-}
-
 export type CampCondition = CampKind | `not-${CampKind}`;
 
 export type CardEffect =
@@ -65,7 +56,7 @@ export type CardEffect =
   | { type: "gamble"; heal: number; damage: number }
   | { type: "stealItem" }
   | { type: "pullToMyRoom" }
-  | { type: "item"; mods: ItemMods }
+  | { type: "item"; mods: Mods }
   | {
       type: "ragot";
       condition: CampCondition;
@@ -89,21 +80,6 @@ export interface DeckConfig {
   cards: CardConfig[];
 }
 
-export type TraitEffect =
-  | { type: "none" }
-  | { type: "lateStarter" }
-  | { type: "bigEater"; bonus: number }
-  | { type: "rerollMiss" }
-  | { type: "nap"; amount: number }
-  | { type: "looter"; count: number }
-  | { type: "lostOn7" }
-  | { type: "vengeful"; amount: number }
-  | { type: "spy" }
-  /** Subit `amount` dégât(s) de moins à chaque attaque. */
-  | { type: "tough"; amount: number }
-  /** Inflige `bonus` dégât(s) de plus quand son attaque touche. */
-  | { type: "strong"; bonus: number };
-
 export interface CharacterConfig {
   id: string;
   name: string;
@@ -113,7 +89,8 @@ export interface CharacterConfig {
   /** Emoji ou URL d'image. */
   avatar?: string;
   color?: string;
-  trait: { name: string; text: string; effect: TraitEffect };
+  /** Pouvoirs personnels, faits de briques (voir powers.ts). */
+  powers: PowerConfig[];
 }
 
 /** Une image : URL https, data:, ou balisage SVG en ligne (affiché comme masque, à la couleur du texte). */
@@ -376,7 +353,8 @@ export interface GameView {
   lastRoll: { d6: number; d4: number } | null;
   pendingCard: (CardView & { targets: string[] }) | null;
   doubleAttack: boolean;
-  spyUsed: boolean;
+  /** Tes pouvoirs utilisables maintenant (boutons). */
+  offers: PowerOffer[];
   winners: string[] | null;
   winText: string | null;
   settings: GameSettings;
@@ -398,7 +376,6 @@ export interface GameView {
 
 export type Action =
   | { type: "roll" }
-  | { type: "nap" }
   | { type: "chooseRoom"; room: string }
   | { type: "useRoom"; mode?: "hurt" | "heal"; target?: string }
   | { type: "skipRoom" }
@@ -407,4 +384,5 @@ export type Action =
   | { type: "endTurn" }
   | { type: "reveal" }
   | { type: "campPower"; target?: string }
-  | { type: "spy"; target: string };
+  /** Utiliser un pouvoir personnel (position dans la liste du personnage). */
+  | { type: "power"; power: number; target?: string };

@@ -1,9 +1,11 @@
 import type {
   Action, Award, AwardId, CampCondition, GameEvent, CampKind, CardConfig, CardView, CharacterConfig, GameConfig,
-  GameSettings, GameStats, GameView, ItemMods, LogEntry, Phase, PlayerStats, PlayerView, TraitEffect,
+  GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
+import { amountFor, combineMods, type ActivePower, type PowerConfig, type PowerOffer, type ResolvedMods } from "../shared/powers";
+import { runEffects, type EffectWorld, type Roles } from "./effects";
 import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
 import { Screen } from "./screens";
 import { pawnsOf } from "../shared/pawns";
@@ -49,7 +51,8 @@ interface Player {
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
   away: boolean;
   koOnOwnTurn: boolean;
-  spyUsed: boolean;
+  /** Utilisations de chaque pouvoir personnel (même ordre que la liste du personnage). */
+  uses: number[];
   knownCamps: Set<string>;
   stats: PlayerStats;
 }
@@ -227,10 +230,10 @@ export class Game {
     return this.config.characters.find((c) => c.id === pl.characterId);
   }
 
-  /** Trait actif du joueur. En mode révélation, il dort tant que le joueur ne s'est pas révélé. */
-  private trait(pl: Player): TraitEffect {
-    if (this.settings.revealMode && !pl.revealed) return { type: "none" };
-    return this.char(pl)?.trait.effect ?? { type: "none" };
+  /** Pouvoirs actifs du joueur. En mode révélation, ils dorment tant qu'il ne s'est pas révélé. */
+  private powers(pl: Player): PowerConfig[] {
+    if (this.settings.revealMode && !pl.revealed) return [];
+    return this.char(pl)?.powers ?? [];
   }
 
   /** Mode révélation : le personnage reste secret tant que le joueur ne s'est pas révélé (ou n'est pas KO). */
@@ -240,12 +243,12 @@ export class Game {
 
   /** Retardataire pas encore arrivé : il ne peut pas être attaqué. */
   private notArrived(pl: Player) {
-    return this.trait(pl).type === "lateStarter" && (!pl.hasPlayed || pl.lateShield);
+    return this.mods(pl).untargetableBeforeFirstTurn && (!pl.hasPlayed || pl.lateShield);
   }
 
-  /** Les retardataires (trait actif) jouent en fin de tour de table ; l'ordre des autres ne bouge pas. */
+  /** Ceux qui jouent en dernier passent en fin de tour de table ; l'ordre des autres ne bouge pas. */
   private lateLast(ids: string[]) {
-    const late = ids.filter((id) => this.trait(this.p(id)).type === "lateStarter");
+    const late = ids.filter((id) => this.mods(this.p(id)).playsLast);
     return [...ids.filter((id) => !late.includes(id)), ...late];
   }
 
@@ -272,20 +275,11 @@ export class Game {
     return this.players.filter((x) => !x.ko);
   }
 
-  private mods(pl: Player): Required<ItemMods> {
-    const m = { attackBonus: 0, defense: 0, maxHp: 0, missToOne: false };
-    for (const it of pl.items) {
-      if (it.effect.type !== "item") continue;
-      const im = it.effect.mods;
-      m.attackBonus += im.attackBonus ?? 0;
-      m.defense += im.defense ?? 0;
-      m.maxHp += im.maxHp ?? 0;
-      m.missToOne ||= !!im.missToOne;
-    }
-    const t = this.trait(pl);
-    if (t.type === "tough") m.defense += t.amount;
-    if (t.type === "strong") m.attackBonus += t.bonus;
-    return m;
+  /** Ce qui change les règles pour ce joueur : ses objets et ses pouvoirs passifs actifs. */
+  private mods(pl: Player): ResolvedMods {
+    const passive = this.powers(pl).flatMap((p) => (p.when === "passive" ? [p.mods] : []));
+    const items = pl.items.flatMap((it) => (it.effect.type === "item" ? [it.effect.mods] : []));
+    return combineMods([...items, ...passive], this.players.length);
   }
 
   // ------------------------------------------------------------------- lobby
@@ -302,7 +296,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
-      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, spyUsed: false, knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -657,16 +651,8 @@ export class Game {
     switch (a.type) {
       case "reveal": return this.reveal(me);
       case "campPower": this.notWhileTargeting(); return this.campPower(me, a.target);
-      case "spy": this.notWhileTargeting(); return this.spy(me, a.target);
+      case "power": this.notWhileTargeting(); return this.usePower(me, a.power, a.target);
       case "roll": this.need("move"); return this.roll(me);
-      case "nap": {
-        this.need("move");
-        const t = this.trait(me);
-        if (t.type !== "nap") throw new GameError("Tu n'as pas ce trait.");
-        this.heal(me, t.amount);
-        this.say(this.t("logNap", { name: this.label(me), amount: t.amount }));
-        return this.endTurn();
-      }
       case "chooseRoom": {
         this.need("chooseRoom");
         if (a.room === me.room || !this.config.rooms.some((r) => r.id === a.room))
@@ -704,7 +690,7 @@ export class Game {
     this.emit({ kind: "roll", player: me.id, d6, d4 });
     if (sum === 7) {
       me.stats.sevens++;
-      if (this.trait(me).type === "lostOn7") {
+      if (this.mods(me).randomOnSeven) {
         const options = this.config.rooms.filter((r) => r.id !== me.room);
         const r = options[Math.floor(this.rng() * options.length)];
         this.say(this.t("logSevenLost", { name: this.label(me) }));
@@ -904,16 +890,20 @@ export class Game {
     to.items.push(it);
     to.stats.itemsGained++;
     // Les PV montent avec les PV max : la piste affiche « PV max − PV », recevoir un objet ne blesse pas.
-    if (it.effect.type === "item" && it.effect.mods.maxHp) {
-      to.maxHp += it.effect.mods.maxHp;
-      to.hp += it.effect.mods.maxHp;
-    }
+    const bonus = this.itemMaxHp(it);
+    to.maxHp += bonus;
+    to.hp += bonus;
+  }
+
+  private itemMaxHp(it: Card) {
+    return it.effect.type === "item" ? amountFor(it.effect.mods.maxHp, this.players.length) : 0;
   }
 
   private takeItem(from: Player, idx: number) {
     const it = from.items.splice(idx, 1)[0];
-    if (it.effect.type === "item" && it.effect.mods.maxHp) {
-      from.maxHp -= it.effect.mods.maxHp;
+    const bonus = this.itemMaxHp(it);
+    if (bonus) {
+      from.maxHp -= bonus;
       from.hp = Math.min(from.hp, from.maxHp);
     }
     return it;
@@ -936,7 +926,7 @@ export class Game {
 
     let d6 = this.d(6), d4 = this.d(4);
     let base = attackBase(d6, d4);
-    if (base === 0 && this.trait(me).type === "rerollMiss") {
+    if (base === 0 && this.mods(me).rerollMiss) {
       this.say(this.t("logRerollMiss", { name: this.label(me) }));
       d6 = this.d(6); d4 = this.d(4); base = attackBase(d6, d4);
     }
@@ -960,11 +950,7 @@ export class Game {
     this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
     this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
     this.damage(t, dmg, me);
-    const v = this.trait(t);
-    if (!t.ko && dmg > 0 && v.type === "vengeful" && !me.ko && this.phase !== "over") {
-      this.say(this.t("logVengeful", { target: this.label(t), name: this.label(me), amount: v.amount }));
-      this.damage(me, v.amount, t);
-    }
+    this.retaliate(t, me, dmg);
     if (this.phase !== "over") this.endTurn();
   }
 
@@ -973,12 +959,12 @@ export class Game {
     me.revealed = true;
     this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
     this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }), undefined, false);
-    const trait = this.char(me)?.trait;
-    if (this.settings.revealMode && trait && trait.effect.type !== "none") {
-      this.say(this.t("logTraitAwake", { name: this.label(me), trait: trait.name }));
-      // Le retardataire passe en fin de tour de table (au prochain tour de table) et est protégé jusque-là.
-      if (trait.effect.type === "lateStarter") me.lateShield = true;
-    }
+    if (!this.settings.revealMode) return;
+    for (const power of this.char(me)?.powers ?? [])
+      this.say(this.t("logTraitAwake", { name: this.label(me), trait: power.name }));
+    // Celui qui devient intouchable en se révélant le reste jusqu'à son prochain tour ; s'il joue en
+    // dernier, il passe en fin de tour de table au tour de table suivant.
+    if (this.mods(me).untargetableBeforeFirstTurn) me.lateShield = true;
   }
 
   private campPower(me: Player, target?: string) {
@@ -1004,23 +990,75 @@ export class Game {
     }
   }
 
-  private spy(me: Player, target: string) {
-    if (this.trait(me).type !== "spy") throw new GameError("Tu n'as pas ce trait.");
-    if (me.spyUsed) throw new GameError("Déjà utilisé.");
-    const t = this.p(target);
-    if (t.id === me.id) throw new GameError("Cible invalide.");
-    me.spyUsed = true;
-    me.knownCamps.add(t.id);
-    this.say(this.t("logSpy", { name: this.label(me), target: this.label(t) }));
-    this.say(this.t("logSpyResult", { target: this.label(t), camp: this.config.camps[t.camp!].name }), [me.id]);
+  // ------------------------------------------------------- pouvoirs personnels
+
+  /** Les pouvoirs à bouton que le joueur actif peut utiliser maintenant, avec leurs cibles. */
+  private offers(me: Player): PowerOffer[] {
+    if (this.current?.id !== me.id || me.ko || this.phase === "cardTarget") return [];
+    return this.powers(me).flatMap((p, index) => {
+      if (p.when !== "turn" && p.when !== "insteadOfMove") return [];
+      if (p.when === "insteadOfMove" && this.phase !== "move") return [];
+      if (p.uses !== undefined && (me.uses[index] ?? 0) >= amountFor(p.uses, this.players.length)) return [];
+      const targets = p.target ? this.alive().filter((x) => x.id !== me.id).map((x) => x.id) : null;
+      return [{ index, targets }];
+    });
+  }
+
+  private usePower(me: Player, index: number, targetId?: string) {
+    const offer = this.offers(me).find((o) => o.index === index);
+    if (!offer) throw new GameError("Tu ne peux pas utiliser ce pouvoir maintenant.");
+    if (offer.targets && !offer.targets.includes(targetId ?? "")) throw new GameError("Cible invalide.");
+    const power = this.powers(me)[index] as ActivePower;
+    me.uses[index] = (me.uses[index] ?? 0) + 1;
+    const target = offer.targets ? this.p(targetId!) : undefined;
+    this.say(this.powerLine(power, me, target) ?? this.t("logPower", { name: this.label(me), power: power.name }));
+    runEffects(this.world(power), power.do, { self: me, target });
+    // `act` passe déjà au joueur suivant si le pouvoir a mis son porteur KO.
+    if (power.when === "insteadOfMove" && !me.ko) this.endTurn();
+  }
+
+  /** Pouvoirs qui répondent à une attaque encaissée. */
+  private retaliate(victim: Player, attacker: Player, dmg: number) {
+    for (const power of this.powers(victim)) {
+      if (power.when !== "attacked" || victim.ko || attacker.ko || dmg <= 0 || this.phase === "over") continue;
+      const line = this.powerLine(power, victim, attacker);
+      if (line) this.say(line);
+      runEffects(this.world(power), power.do, { self: victim, attacker } satisfies Roles<Player>);
+    }
+  }
+
+  /** La phrase du thème pour ce pouvoir, s'il en a une. */
+  private powerLine(power: PowerConfig, self: Player, other?: Player) {
+    return power.log?.replaceAll("{name}", this.label(self)).replaceAll("{target}", other ? this.label(other) : "");
+  }
+
+  private world(power: PowerConfig): EffectWorld<Player> {
+    const words = (pl: Player, amount: number) => ({ name: this.label(pl), amount, power: power.name });
+    return {
+      players: this.players.length,
+      heal: (to, amount) => {
+        if (to.ko) return;
+        this.heal(to, amount);
+        this.say(this.t("logPowerGain", words(to, amount)));
+      },
+      damage: (to, amount, by) => {
+        if (to.ko) return;
+        this.say(this.t("logPowerLoss", words(to, amount)));
+        this.damage(to, amount, by);
+      },
+      peekCamp: (by, of) => {
+        by.knownCamps.add(of.id);
+        this.say(this.t("logSpy", { name: this.label(by), target: this.label(of) }));
+        this.say(this.t("logSpyResult", { target: this.label(of), camp: this.config.camps[of.camp!].name }), [by.id]);
+      },
+    };
   }
 
   // --------------------------------------------------------------- HP & fin
 
   private heal(pl: Player, amount: number, fromCard = false) {
     if (pl.ko) return;
-    const t = this.trait(pl);
-    if (fromCard && t.type === "bigEater") amount += t.bonus;
+    if (fromCard) amount += this.mods(pl).cardHealBonus;
     const before = pl.hp;
     pl.hp = Math.min(pl.maxHp, pl.hp + amount);
     if (pl.hp > before) {
@@ -1048,8 +1086,7 @@ export class Game {
     if (by && by.id !== pl.id) by.stats.kos++;
     if (by && by.id !== pl.id && !by.ko) {
       if (this.current?.id === by.id) by.koOnOwnTurn = true;
-      const t = this.trait(by);
-      const n = Math.min(t.type === "looter" ? t.count : 1, pl.items.length);
+      const n = Math.min(this.mods(by).lootCount || 1, pl.items.length);
       for (let i = 0; i < n; i++) {
         const it = this.takeItem(pl, Math.floor(this.rng() * pl.items.length));
         this.giveItem(by, it);
@@ -1187,7 +1224,7 @@ export class Game {
         ? { deck: pc.deck, id: pc.id, name: pc.name, text: pc.text, targets: this.targetsFor(cur, pc) }
         : null,
       doubleAttack: this.doubleAttack,
-      spyUsed: me?.spyUsed ?? false,
+      offers: me ? this.offers(me) : [],
       winners: this.winners,
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,

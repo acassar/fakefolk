@@ -1,0 +1,385 @@
+{
+  "name": "Station orbitale (thème de test)",
+  "camps": {
+    "hero": {
+      "name": "Équipage",
+      "power": {
+        "name": "Équipage (pouvoir)",
+        "text": "test",
+        "effect": "heal",
+        "amount": 2
+      }
+    },
+    "villain": {
+      "name": "Intrus",
+      "power": {
+        "name": "Intrus (pouvoir)",
+        "text": "test",
+        "effect": "doubleAttack"
+      }
+    },
+    "neutral": {
+      "name": "Passagers",
+      "power": {
+        "name": "Passagers (pouvoir)",
+        "text": "test",
+        "effect": "stealItem"
+      }
+    }
+  },
+  "objectives": [
+    {
+      "id": "rentrer",
+      "name": "Rentrer",
+      "text": "Être debout à la fin.",
+      "effect": "survive"
+    }
+  ],
+  "rooms": [
+    {
+      "id": "sas",
+      "name": "Module sas",
+      "text": "test",
+      "dice": [
+        2,
+        3
+      ],
+      "effect": {
+        "type": "heal",
+        "amount": 1
+      }
+    },
+    {
+      "id": "soute",
+      "name": "Module soute",
+      "text": "test",
+      "dice": [
+        4,
+        5
+      ],
+      "effect": {
+        "type": "draw",
+        "deck": "caisses"
+      }
+    },
+    {
+      "id": "serre",
+      "name": "Module serre",
+      "text": "test",
+      "dice": [
+        6
+      ],
+      "effect": {
+        "type": "hurtOrHeal",
+        "damage": 2,
+        "heal": 1
+      }
+    },
+    {
+      "id": "pont",
+      "name": "Module pont",
+      "text": "test",
+      "dice": [
+        8
+      ],
+      "effect": {
+        "type": "draw",
+        "deck": "ondes"
+      }
+    },
+    {
+      "id": "labo",
+      "name": "Module labo",
+      "text": "test",
+      "dice": [
+        9
+      ],
+      "effect": {
+        "type": "draw",
+        "deck": "caisses"
+      }
+    },
+    {
+      "id": "hublot",
+      "name": "Module hublot",
+      "text": "test",
+      "dice": [
+        10
+      ],
+      "effect": {
+        "type": "draw",
+        "deck": "ondes"
+      }
+    }
+  ],
+  "decks": [
+    {
+      "id": "caisses",
+      "name": "Caisses",
+      "cards": [
+        {
+          "id": "ration",
+          "name": "Ration",
+          "text": "test",
+          "copies": 6,
+          "effect": {
+            "type": "healSelf",
+            "amount": 2
+          }
+        },
+        {
+          "id": "coque",
+          "name": "Coque renforcée",
+          "text": "test",
+          "copies": 2,
+          "effect": {
+            "type": "item",
+            "mods": {
+              "maxHp": {
+                "4-5": 1,
+                "6+": 2
+              },
+              "defense": 1
+            }
+          }
+        },
+        {
+          "id": "court",
+          "name": "Court-circuit",
+          "text": "test",
+          "copies": 3,
+          "effect": {
+            "type": "damageSelf",
+            "amount": 2
+          }
+        }
+      ]
+    },
+    {
+      "id": "ondes",
+      "name": "Ondes",
+      "cards": [
+        {
+          "id": "parasite",
+          "name": "Parasite",
+          "text": "test",
+          "copies": 5,
+          "effect": {
+            "type": "damageTarget",
+            "amount": 1,
+            "range": "any"
+          }
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "alpha",
+      "name": "Alpha",
+      "hp": 11,
+      "powers": [
+        {
+          "name": "Blindage",
+          "text": "Blindage (test)",
+          "when": "passive",
+          "mods": {
+            "defense": 1
+          }
+        },
+        {
+          "name": "Réparation",
+          "text": "Réparation (test)",
+          "when": "insteadOfMove",
+          "uses": {
+            "4-5": 1,
+            "6+": 2
+          },
+          "do": [
+            {
+              "type": "heal",
+              "who": "self",
+              "amount": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "beta",
+      "name": "Beta",
+      "hp": 10,
+      "powers": [
+        {
+          "name": "Décharge",
+          "text": "Décharge (test)",
+          "when": "turn",
+          "uses": 2,
+          "target": "other",
+          "do": [
+            {
+              "type": "damage",
+              "who": "target",
+              "amount": 1
+            },
+            {
+              "type": "heal",
+              "who": "self",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gamma",
+      "name": "Gamma",
+      "hp": 12,
+      "powers": [
+        {
+          "name": "Retour de flamme",
+          "text": "Retour de flamme (test)",
+          "when": "attacked",
+          "log": "{name} renvoie tout sur {target} !",
+          "do": [
+            {
+              "type": "damage",
+              "who": "attacker",
+              "amount": {
+                "4-5": 1,
+                "6+": 2
+              }
+            },
+            {
+              "type": "heal",
+              "who": "self",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "delta",
+      "name": "Delta",
+      "hp": 10,
+      "powers": [
+        {
+          "name": "Sonde",
+          "text": "Sonde (test)",
+          "when": "turn",
+          "uses": 1,
+          "target": "other",
+          "do": [
+            {
+              "type": "peekCamp",
+              "who": "target"
+            },
+            {
+              "type": "damage",
+              "who": "self",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "epsilon",
+      "name": "Epsilon",
+      "hp": 11,
+      "powers": [
+        {
+          "name": "Soute pleine",
+          "text": "Soute pleine (test)",
+          "when": "passive",
+          "mods": {
+            "lootCount": 3,
+            "cardHealBonus": 2,
+            "missToOne": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "zeta",
+      "name": "Zeta",
+      "hp": 12,
+      "powers": [
+        {
+          "name": "Sabordage",
+          "text": "Sabordage (test)",
+          "when": "insteadOfMove",
+          "target": "other",
+          "do": [
+            {
+              "type": "damage",
+              "who": "self",
+              "amount": 2
+            },
+            {
+              "type": "damage",
+              "who": "target",
+              "amount": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "eta",
+      "name": "Eta",
+      "hp": 10,
+      "powers": []
+    },
+    {
+      "id": "theta",
+      "name": "Theta",
+      "hp": 11,
+      "powers": [
+        {
+          "name": "Surcharge",
+          "text": "Surcharge (test)",
+          "when": "passive",
+          "mods": {
+            "attackBonus": {
+              "4-5": 1,
+              "6+": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "iota",
+      "name": "Iota",
+      "hp": 12,
+      "powers": [
+        {
+          "name": "Dérive",
+          "text": "Dérive (test)",
+          "when": "passive",
+          "mods": {
+            "randomOnSeven": true,
+            "playsLast": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "kappa",
+      "name": "Kappa",
+      "hp": 10,
+      "powers": [
+        {
+          "name": "Second essai",
+          "text": "Second essai (test)",
+          "when": "passive",
+          "mods": {
+            "rerollMiss": true
+          }
+        }
+      ]
+    }
+  ]
+}

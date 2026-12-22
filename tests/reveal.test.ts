@@ -158,23 +158,27 @@ describe("mode révélation", () => {
     // Tout le monde a la sieste : facile à tester quel que soit le tirage.
     const napping: GameConfig = {
       ...config,
-      characters: config.characters.map((c) => ({ ...c, trait: { name: "Sieste", text: "", effect: { type: "nap", amount: 2 } } })),
+      characters: config.characters.map((c) => ({
+        ...c, powers: [{ name: "Sieste", text: "", when: "insteadOfMove", do: [{ type: "heal", who: "self", amount: 2 }] }],
+      })),
     };
     const { g, clock } = lobby(4, 0, 3, napping);
     g.start("p0");
     clock.now += DEAL_MS;
     const cur = g.current!.id;
-    expect(() => g.act(cur, { type: "nap" })).toThrow(/trait/);
+    expect(g.view(cur).offers).toEqual([]);
+    expect(() => g.act(cur, { type: "power", power: 0 })).toThrow(/pouvoir/);
     g.act(cur, { type: "reveal" });
     expect(g.view(cur).log.some((l) => l.text.includes("s'active"))).toBe(true);
-    g.act(cur, { type: "nap" });
+    expect(g.view(cur).offers).toEqual([{ index: 0, targets: null }]);
+    g.act(cur, { type: "power", power: 0 });
     expect(g.current!.id).not.toBe(cur);
   });
 
   it("les traits de combat aussi : « costaud » ne protège qu'une fois révélé", () => {
     const tough: GameConfig = {
       ...config,
-      characters: config.characters.map((c) => ({ ...c, hp: 40, trait: { name: "Costaud", text: "", effect: { type: "tough", amount: 30 } } })),
+      characters: config.characters.map((c) => ({ ...c, hp: 40, powers: [{ name: "Costaud", text: "", when: "passive", mods: { defense: 30 } }] })),
     };
     const { g, clock } = lobby(4, 0, 4, tough);
     g.start("p0");
