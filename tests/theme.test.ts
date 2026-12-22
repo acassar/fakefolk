@@ -44,7 +44,7 @@ describe("neutralité", () => {
     ];
     const code = ["../src/server/", "../src/shared/"].flatMap((d) => {
       const dir = new URL(d, import.meta.url);
-      return readdirSync(dir).map((f) => readFileSync(new URL(f, dir), "utf8"));
+      return readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts")).map((f) => readFileSync(new URL(f, dir), "utf8"));
     }).join("\n").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
     // Une alternative par type de guillemet : une apostrophe dans "l'hôte" ne décale pas la lecture.
     const literal = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g;

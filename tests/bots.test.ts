@@ -12,7 +12,8 @@ class Game extends RevealGame {
     this.settings = { ...this.settings, revealMode: false };
   }
 }
-import { playBotStep } from "../src/server/bot";
+import { botAction, playBotStep } from "../src/server/bot";
+import { suspicions } from "../src/server/brain/beliefs";
 import type { GameConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
@@ -141,5 +142,62 @@ describe("bots et pouvoirs de personnage", () => {
     expect(g.skipTurn(id)).toBe(true);
     expect(g.current!.id).not.toBe(id);
     expect(g.skipTurn("me")).toBe(false);
+  });
+});
+
+describe("bots : choix", () => {
+  /** Une table de cinq sans hasard de camp : on fixe les camps et la pièce de chacun. */
+  function table(camps: ("hero" | "villain" | "neutral")[], cfg = config) {
+    const g = new Game("BOTS", cfg, seeded(3));
+    g.join("p0", "J0");
+    for (let i = 1; i < camps.length; i++) g.join(`p${i}`, `J${i}`);
+    camps.forEach((_, i) => g.pickCharacter(`p${i}`, cfg.characters[i].id));
+    g.start("p0");
+    g.players.forEach((p, i) => {
+      p.camp = camps[i];
+      p.objectiveId = camps[i] === "neutral" ? cfg.characters[i].objective! : null;
+      p.room = g.wings[0][0];
+    });
+    g.order = g.players.map((p) => p.id);
+    g.currentIdx = 0;
+    g.phase = "attack";
+    return g;
+  }
+  const calm = { noise: 0, deduce: 1, bluff: 0 };
+
+  it("un héros ne s'acharne pas sur un neutre révélé, qui ne le fait pas gagner", () => {
+    const g = table(["hero", "neutral", "villain", "hero", "villain"]);
+    g.players[1].revealed = true;
+    g.players[2].revealed = true;
+    const action = botAction(g, "p0", seeded(1), calm);
+    expect(action).toEqual({ type: "attack", target: "p2" });
+  });
+
+  it("entre deux ennemis, il vise celui qu'il peut achever", () => {
+    const g = table(["hero", "villain", "villain", "hero", "neutral"]);
+    for (const p of g.players) p.revealed = true;
+    g.players[2].hp = 1;
+    expect(botAction(g, "p0", seeded(1), calm)).toEqual({ type: "attack", target: "p2" });
+  });
+
+  it("il déduit les camps des gestes qu'il a vus, sans les connaître", () => {
+    const g = table(["hero", "villain", "villain", "hero", "neutral"]);
+    const before = suspicions(g.view("p0"), config, 1);
+    // p1 s'en prend deux fois à p0 : un héros se méfie de lui.
+    const deeds = (g as unknown as { deeds: object[] }).deeds;
+    deeds.push({ by: "p1", on: "p0", act: "hurt" }, { by: "p1", on: "p0", act: "hurt" });
+    const after = suspicions(g.view("p0"), config, 1);
+    expect(after.p1.villain).toBeGreaterThan(before.p1.villain);
+    expect(after.p1.hero).toBeLessThan(before.p1.hero);
+    expect(suspicions(g.view("p0"), config, 0).p1).toEqual(before.p1);
+  });
+
+  it("ce qu'une carte secrète apprend n'est su que de son auteur", () => {
+    const g = table(["hero", "villain", "villain", "hero", "neutral"]);
+    const deeds = (g as unknown as { deeds: object[] }).deeds;
+    deeds.push({ by: "p0", on: "p1", act: "probe", camps: ["villain"], to: ["p0"] });
+    expect(g.view("p0").deeds).toEqual([{ by: "p0", on: "p1", act: "probe", camps: ["villain"] }]);
+    expect(g.view("p2").deeds).toEqual([]);
+    expect(suspicions(g.view("p0"), config, 0.7).p1.villain).toBeGreaterThan(0.9);
   });
 });
