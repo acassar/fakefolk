@@ -9,6 +9,9 @@ export interface Step extends Rank {
   end?: () => void;
 }
 
+/** Durée du plus long effet déclenché par une étape (la marche d'un pion). */
+const EFFECTS_MS = 2400;
+
 /** Joue les annonces l'une après l'autre ; celles que tout le monde a validées finissent tout de suite. */
 /** Retard au-delà duquel les plus vieilles annonces ne sont plus affichées (elles restent au journal). */
 export const MAX_WAITING_MS = 60_000;
@@ -41,8 +44,11 @@ export class StepQueue {
     if (head && !head.full) {
       clearTimeout(this.timer);
       this.current = null;
-      // Elle a déjà démarré : à la reprise, on ne rejoue ni ses sons ni ses effets.
-      this.waiting.unshift({ ...head, ms: Math.max(0, head.ms - (Date.now() - this.since)), start: () => {} });
+      const shown = Date.now() - this.since;
+      // Coupée pendant ses effets (un coup, une marche…), elle les rejoue à la reprise ; sinon rien à revoir.
+      // Inutile de les rejouer pour une annonce que tout le monde a validée entre-temps.
+      const start = () => void (shown < EFFECTS_MS && !this.skipped.has(head.seq) && head.start());
+      this.waiting.unshift({ ...head, ms: Math.max(0, head.ms - shown), start });
     }
     let i = 0;
     while (this.waiting[i]?.urgent) i++;

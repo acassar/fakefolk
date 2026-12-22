@@ -56,6 +56,38 @@ describe("se révéler à tout moment", () => {
     expect(g.view(cur).turnRemainingMs).toBe(turn);
   });
 
+  it("choix d'un autre, chrono intact que tout le monde valide la révélation ou non", () => {
+    for (const ok of [true, false]) {
+      const { g, clock, cur, other } = setup(60);
+      const third = g.players.find((p) => p.id !== cur && p.id !== other)!.id;
+      g["ask"]({ player: other, card: null, power: null, helps: false, options: [{ id: "yes", kind: "yes" }], resolve: () => {} });
+      clock.t += 5_000;
+      const left = g.view(cur).turnRemainingMs!;
+      g.act(third, { type: "reveal" });
+      expect(g.view(cur).turnRemainingMs).toBe(left);
+      if (ok) {
+        const seq = g.view(cur).events.find((e) => e.kind === "reveal")!.seq;
+        for (const p of g.players) g.acknowledge(p.id, seq);
+        expect(g.view(cur).turnRemainingMs).toBe(left);
+      }
+      clock.t += 20_000;
+      g.act(other, { type: "choose", option: "yes" });
+      // Tout le temps de l'autre est rendu, lecture comprise : reste le chrono d'avant sa question.
+      expect(g.view(cur).turnRemainingMs).toBe(left);
+    }
+  });
+
+  it("retardataire : hors de son tour, la protection attend son prochain tour", () => {
+    const { g, other, cur } = setup();
+    const late = config.characters.find((c) => c.powers.some((p) => p.when === "passive" && p.mods.untargetableBeforeFirstTurn))!;
+    const player = g.players.find((p) => p.id === other)!;
+    player.characterId = late.id;
+    g.act(other, { type: "reveal" });
+    expect(g.view(cur).players.find((p) => p.id === other)!.notArrived).toBe(false);
+    while (g.current!.id !== other) g["endTurn"]();
+    expect(g.view(cur).players.find((p) => p.id === other)!.notArrived).toBe(true);
+  });
+
   it("la lecture de la révélation n'est pas prise sur le chrono du joueur actif", () => {
     const { g, cur, other } = setup(60);
     const left = g.view(cur).turnRemainingMs!;
@@ -106,6 +138,15 @@ describe("file d'affichage interrompue", () => {
     q.push([reveal(4)]);
     vi.advanceTimersByTime(9000 * 3);
     expect(seen).toEqual(["+1", "-1", "+3", "-3", "+4", "-4", "+2"]);
+  });
+
+  it("coupée pendant ses effets, une annonce les rejoue à la reprise", () => {
+    const { q, seen, step, reveal } = queue();
+    q.push([step(1, 8000)]);
+    vi.advanceTimersByTime(500);
+    q.push([reveal(2)]);
+    vi.advanceTimersByTime(9000);
+    expect(seen).toEqual(["+1", "+2", "-2", "+1"]);
   });
 
   it("une annonce validée par tous pendant la révélation ne revient pas", () => {

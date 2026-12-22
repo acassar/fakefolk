@@ -270,7 +270,7 @@ function useEffects(view: GameView) {
   const standing = new Set(view.events.flatMap((e) => (e.kind === "ko" && e.seq > koShown ? [e.player] : [])));
   // Dès l'arrivée d'un événement, avant même sa mise en file.
   const pending = busy || (last.current !== null && (view.events.at(-1)?.seq ?? 0) > last.current);
-  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null), dismiss: (seq: number) => queue.skip([seq]) };
+  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, dismiss: (seq: number) => queue.skip([seq]) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -398,11 +398,12 @@ export function Board({ view, onError, onLeave }: Props) {
 
   // Échap ferme la révélation.
   useEffect(() => {
-    if (!fx.reveal || !view.spectator) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.closeReveal();
+    const key = fx.reveal?.key;
+    if (key === undefined || !view.spectator) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.dismiss(key);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fx.reveal, fx.closeReveal, view.spectator]);
+  }, [fx.reveal, fx.dismiss, view.spectator]);
 
   // Les autres joueurs, autour de la table, dans l'ordre du tour (tout le monde pour un spectateur).
   const seats = view.order.map((id) => shownPlayers.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
@@ -560,7 +561,7 @@ export function Board({ view, onError, onLeave }: Props) {
         {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} onOk={() => fx.dismiss(fx.drawn!.key)} />}
       </DrawnCard>}
       {fx.reveal && (
-        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? fx.closeReveal : undefined}>
+        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? () => fx.dismiss(fx.reveal!.key) : undefined}>
           {!view.spectator && <OkButton seq={fx.reveal.key} />}
         </RevealAnimation>
       )}
