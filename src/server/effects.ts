@@ -4,6 +4,8 @@ import { amountFor, type Effect, type Who } from "../shared/powers";
 export interface EffectWorld<P> {
   /** Nombre de joueurs à la table, pour les nombres par tranche. */
   players: number;
+  /** La partie vient-elle d'être gagnée ? Les effets suivants sont alors sans objet. */
+  over(): boolean;
   heal(to: P, amount: number): void;
   damage(to: P, amount: number, by: P | null): void;
   peekCamp(by: P, of: P): void;
@@ -24,6 +26,7 @@ const HANDLERS: Handlers = {
 
 export function runEffects<P>(world: EffectWorld<P>, effects: Effect[], roles: Roles<P>) {
   for (const e of effects) {
+    if (world.over()) return;
     const to = roles[e.who];
     if (to !== undefined) (HANDLERS[e.type] as (w: EffectWorld<P>, e: Effect, to: P, self: P) => void)(world, e, to, roles.self);
   }

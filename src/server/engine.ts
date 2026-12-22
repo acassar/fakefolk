@@ -53,6 +53,8 @@ interface Player {
   koOnOwnTurn: boolean;
   /** Utilisations de chaque pouvoir personnel (même ordre que la liste du personnage). */
   uses: number[];
+  /** Pouvoirs à bouton déjà utilisés pendant ce tour : une fois par tour chacun. */
+  usedThisTurn: number[];
   knownCamps: Set<string>;
   stats: PlayerStats;
 }
@@ -296,7 +298,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
-      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], knownCamps: new Set(),
+      hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], usedThisTurn: [], knownCamps: new Set(),
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -998,6 +1000,7 @@ export class Game {
     return this.powers(me).flatMap((p, index) => {
       if (p.when !== "turn" && p.when !== "insteadOfMove") return [];
       if (p.when === "insteadOfMove" && this.phase !== "move") return [];
+      if (me.usedThisTurn.includes(index)) return [];
       if (p.uses !== undefined && (me.uses[index] ?? 0) >= amountFor(p.uses, this.players.length)) return [];
       const targets = p.target ? this.alive().filter((x) => x.id !== me.id).map((x) => x.id) : null;
       return [{ index, targets }];
@@ -1010,6 +1013,7 @@ export class Game {
     if (offer.targets && !offer.targets.includes(targetId ?? "")) throw new GameError("Cible invalide.");
     const power = this.powers(me)[index] as ActivePower;
     me.uses[index] = (me.uses[index] ?? 0) + 1;
+    me.usedThisTurn.push(index);
     const target = offer.targets ? this.p(targetId!) : undefined;
     this.say(this.powerLine(power, me, target) ?? this.t("logPower", { name: this.label(me), power: power.name }));
     runEffects(this.world(power), power.do, { self: me, target });
@@ -1029,13 +1033,15 @@ export class Game {
 
   /** La phrase du thème pour ce pouvoir, s'il en a une. */
   private powerLine(power: PowerConfig, self: Player, other?: Player) {
-    return power.log?.replaceAll("{name}", this.label(self)).replaceAll("{target}", other ? this.label(other) : "");
+    // Un seul passage, avec une fonction : un pseudo contenant « $& » ou « {target} » reste tel quel.
+    return power.log?.replace(/\{(name|target)\}/g, (_, key) => (key === "name" ? this.label(self) : other ? this.label(other) : ""));
   }
 
   private world(power: PowerConfig): EffectWorld<Player> {
     const words = (pl: Player, amount: number) => ({ name: this.label(pl), amount, power: power.name });
     return {
       players: this.players.length,
+      over: () => this.phase === "over",
       heal: (to, amount) => {
         if (to.ko) return;
         this.heal(to, amount);
@@ -1155,6 +1161,7 @@ export class Game {
     if (this.phase === "over") return;
     const me = this.current!;
     me.hasPlayed = true;
+    me.usedThisTurn = [];
     this.doubleAttack = false;
     this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
     this.pendingCard = null;

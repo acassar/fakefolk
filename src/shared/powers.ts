@@ -53,7 +53,7 @@ export type PowerConfig = {
 } & (
   | { when: "passive"; mods: Mods }
   | {
-      /** `turn` : bouton pendant son tour. `insteadOfMove` : à la place du déplacement, et le tour se termine. */
+      /** Au plus une fois par tour. `turn` : bouton pendant son tour. `insteadOfMove` : à la place du déplacement, et le tour se termine. */
       when: "turn" | "insteadOfMove";
       /** Nombre d'utilisations par partie ; sans limite si absent. */
       uses?: Amount;
@@ -107,11 +107,17 @@ export function combineMods(list: Mods[], players: number): ResolvedMods {
 const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Un entier positif, ou un par tranche couvrant toutes les tailles de table. */
+const nonZeroInt = (v: unknown) => Number.isInteger(v) && v !== 0;
+
+/** Seuls les bonus au combat peuvent être des malus (objet maudit, défaut d'un personnage). */
+const SIGNED = new Set(["attackBonus", "defense"]);
+
+/** Un entier, ou un par tranche couvrant toutes les tailles de table. */
 function amountErrors(where: string, key: string, v: unknown): string[] {
-  if (posInt(v)) return [];
-  const bad = [`${where} : « ${key} » doit être un entier positif, ou un par tranche ({ "4-5": 1, "6+": 2 }).`];
-  if (!isObject(v) || !Object.entries(v).every(([range, n]) => RANGE.test(range) && posInt(n))) return bad;
+  const [valid, kind] = SIGNED.has(key) ? [nonZeroInt, "non nul"] : [posInt, "positif"];
+  if (valid(v)) return [];
+  const bad = [`${where} : « ${key} » doit être un entier ${kind}, ou un par tranche ({ "4-5": 1, "6+": 2 }).`];
+  if (!isObject(v) || !Object.entries(v).every(([range, n]) => RANGE.test(range) && valid(n))) return bad;
   for (let players = 4; players <= 10; players++)
     if (!amountFor(v as Record<string, number>, players)) return [`${where} : « ${key} » ne dit rien pour ${players} joueurs.`];
   return [];

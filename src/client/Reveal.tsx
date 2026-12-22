@@ -60,7 +60,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
                 <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
                 <h3>{name}</h3>
                 {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
-                {c?.powers.map((x) => <p key={x.name} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
+                {c?.powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
               </div>
               {ko && <span className="reveal-stamp">{t("ko")}</span>}
             </div>
@@ -70,8 +70,8 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
         <h2 className="reveal-title">
           {t(ko ? "logKo" : "logReveal", { name: label, camp: campCfg.name })}
         </h2>
-        {awake.map((x) => (
-          <p key={x.name} className="reveal-trait">{t("logTraitAwake", { name: label, trait: x.name })}</p>
+        {awake.map((x, i) => (
+          <p key={i} className="reveal-trait">{t("logTraitAwake", { name: label, trait: x.name })}</p>
         ))}
         {children}
       </div>

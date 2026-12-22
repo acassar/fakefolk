@@ -173,7 +173,7 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
                     <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{c.hp} {t("hp")}</span>
                   </div>
                 </div>
-                {c.powers.map((x) => <div key={x.name} className="small"><strong>{x.name}</strong> : {x.text}</div>)}
+                {c.powers.map((x, i) => <div key={i} className="small"><strong>{x.name}</strong> : {x.text}</div>)}
                 {c.quote && <div className="quote">« {c.quote} »</div>}
               </div>
             ))}

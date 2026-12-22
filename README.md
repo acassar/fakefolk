@@ -86,7 +86,7 @@ ou l'attaquant).
 | `when` | Quand il agit | Champs |
 | --- | --- | --- |
 | `passive` | En permanence | `mods` |
-| `turn` | Bouton pendant son tour | `do`, `uses`, `target` |
+| `turn` | Bouton pendant son tour, une fois par tour | `do`, `uses`, `target` |
 | `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
 | `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do` |
 

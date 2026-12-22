@@ -586,7 +586,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
       {c ? <Avatar c={c} color={pawnOf(p.pawnId).color} size={42} /> : <Pawn id={p.pawnId} size={42} />}
       <span className="seat-info">
         {c ? (
-          pick ? <span className="seat-role">{label(p)}</span> : (
+          pick || !c.powers.length ? <span className="seat-role">{label(p)}</span> : (
             <Tip className="seat-role" tip={<><PowerTexts c={c} />{!awake && <em className="muted"><br />{t("traitAsleep")}</em>}</>}>
               {label(p)}
             </Tip>
@@ -622,7 +622,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
 }
 
 const PowerTexts = ({ c }: { c: CharacterConfig }) => (
-  <>{c.powers.map((x, i) => <Fragment key={x.name}>{i > 0 && <br />}<strong>{x.name}</strong><br />{x.text}</Fragment>)}</>
+  <>{c.powers.map((x, i) => <Fragment key={i}>{i > 0 && <br />}<strong>{x.name}</strong><br />{x.text}</Fragment>)}</>
 );
 
 /** Ma carte joueur, en bas du plateau : portrait, PV, pouvoir personnel, camp secret et objets. */
@@ -984,7 +984,9 @@ function myPower(view: GameView, me: PlayerView, index: number) {
 
 function targetVerb(view: GameView, me: PlayerView, index: number, name: string, t: ReturnType<typeof useTheme>["t"]) {
   const power = myPower(view, me, index);
-  return power.do.some((e) => e.type === "peekCamp") ? t("spyOn", { name }) : t("powerOn", { power: power.name, name });
+  // Le libellé parlant seulement si le pouvoir ne fait que ça : sinon le bouton cacherait le reste.
+  const spyOnly = power.do.length === 1 && power.do[0].type === "peekCamp";
+  return spyOnly ? t("spyOn", { name }) : t("powerOn", { power: power.name, name });
 }
 
 function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode, setPickMode, boardPick }: ActionProps) {
@@ -999,8 +1001,8 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
     o.targets ? setPickMode(pickMode === o.index ? null : o.index) : act({ type: "power", power: o.index });
   const picked = offers.find((o) => o.index === pickMode);
   const endsTurnLabel = (power: ActivePower) => {
-    const heal = power.do.find((e) => e.type === "heal" && e.who === "self");
-    return heal && heal.type === "heal"
+    const [heal] = power.do;
+    return power.do.length === 1 && heal.type === "heal" && heal.who === "self"
       ? t("napButton", { trait: power.name, amount: amountFor(heal.amount, view.players.length) })
       : t("powerEndsTurn", { trait: power.name });
   };

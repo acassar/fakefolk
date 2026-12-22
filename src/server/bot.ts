@@ -1,6 +1,6 @@
 import { Game, GameError } from "./engine";
 import type { Action } from "../shared/types";
-import type { ActivePower } from "../shared/powers";
+import { amountFor, type ActivePower } from "../shared/powers";
 
 /**
  * Cerveau des bots. Un bot ne voit que ce qu'un joueur humain verrait à sa place (`game.view`) :
@@ -41,6 +41,18 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       if (spy && rnd() < 0.3) {
         const unknown = others.filter((p) => p.camp === null && spy.targets?.includes(p.id));
         if (unknown.length) return { type: "power", power: spy.index, target: pick(unknown).id };
+      }
+      // Les autres pouvoirs à bouton, d'après leurs effets : se soigner quand ça presse, blesser un ennemi.
+      for (const o of v.offers) {
+        const effects = (myPowers[o.index] as ActivePower).do;
+        const cost = effects.reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+        if (cost >= hpOf(me)) continue;
+        const heals = effects.some((e) => e.type === "heal" && e.who === "self");
+        const hurts = effects.some((e) => e.type === "damage" && e.who === "target");
+        if (!(heals && lowHp) && !(hurts && rnd() < 0.5)) continue;
+        if (!o.targets) return { type: "power", power: o.index };
+        const t = hostileTarget(others.filter((p) => o.targets!.includes(p.id)));
+        if (t) return { type: "power", power: o.index, target: t.id };
       }
       if ((power === "heal" || power === "healFull") && lowHp && !me.campPowerUsed)
         return me.revealed ? { type: "campPower" } : { type: "reveal" };

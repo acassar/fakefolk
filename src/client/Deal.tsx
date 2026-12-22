@@ -132,8 +132,8 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
                       <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{myChar.hp} {t("hp")}</span>
                     </div>
                   </div>
-                  {myChar.powers.map((x) => (
-                    <p key={x.name}><strong>{x.name}</strong> : {x.text}<br />
+                  {myChar.powers.map((x, i) => (
+                    <p key={i}><strong>{x.name}</strong> : {x.text}<br />
                       <em className="muted">({t("traitAsleep")})</em></p>
                   ))}
                   {obj && <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>}

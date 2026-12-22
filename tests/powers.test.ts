@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { Game, GameError } from "../src/server/engine";
 import { playBotStep } from "../src/server/bot";
 import { DEAL_MS, validateConfig } from "../src/shared/config";
-import { amountFor, powerErrors } from "../src/shared/powers";
+import { amountFor, modsErrors, powerErrors } from "../src/shared/powers";
 import type { GameConfig } from "../src/shared/types";
 
 /** Un second univers, sans rien du premier : la preuve que le moteur est neutre. */
@@ -57,7 +57,12 @@ describe("briques de pouvoirs", () => {
     const { g, me, other } = turnOf("beta");
     me.hp -= 2;
     const [mine, theirs] = [me.hp, other.hp];
-    for (let k = 0; k < 2; k++) g.act(me.id, { type: "power", power: 0, target: other.id });
+    for (let k = 0; k < 2; k++) {
+      g.act(me.id, { type: "power", power: 0, target: other.id });
+      // Une seule fois par tour, même s'il reste des utilisations.
+      expect(g.view(me.id).offers).toEqual([]);
+      me.usedThisTurn = [];
+    }
     expect([me.hp, other.hp]).toEqual([mine + 2, theirs - 2]);
     expect(g.view(me.id).offers).toEqual([]);
     expect(() => g.act(me.id, { type: "power", power: 0, target: other.id })).toThrow(GameError);
@@ -78,6 +83,7 @@ describe("briques de pouvoirs", () => {
         g.act(me.id, { type: "power", power: 1 });
         expect(g.current!.id).not.toBe(me.id);
         used++;
+        me.usedThisTurn = [];
         g.currentIdx = g.order.indexOf(me.id);
         g.phase = "move";
       }
@@ -100,6 +106,25 @@ describe("briques de pouvoirs", () => {
     }
     expect(mine - me.hp).toBe(2);
     expect(g.view(me.id).log.some((l) => l.text.includes("renvoie tout sur"))).toBe(true);
+  });
+
+  it("la victoire arrête les effets qui suivent", () => {
+    const { g, me } = turnOf("beta");
+    me.camp = "hero";
+    for (const p of g.players.filter((p) => p !== me)) p.camp = "villain";
+    const [last, ...rest] = g.players.filter((p) => p !== me);
+    for (const p of rest) p.ko = true;
+    last.hp = 1;
+    me.hp = 5;
+    g.act(me.id, { type: "power", power: 0, target: last.id });
+    expect(g.phase).toBe("over");
+    expect(me.hp).toBe(5);
+  });
+
+  it("un objet peut être un malus au combat, pas un malus de PV max", () => {
+    expect(modsErrors("X", { attackBonus: 2, defense: -1 })).toEqual([]);
+    expect(modsErrors("X", { maxHp: -1 })).toHaveLength(1);
+    expect(modsErrors("X", { defense: 0 })).toHaveLength(1);
   });
 
   it("un pouvoir qui met son porteur KO passe la main", () => {
