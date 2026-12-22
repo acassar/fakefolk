@@ -19,24 +19,6 @@
   },
   "objectives": [
     {
-      "id": "survive",
-      "name": "Survivant",
-      "text": "Être encore debout à la fin de la partie.",
-      "all": [{"type": "alive"}]
-    },
-    {
-      "id": "collect",
-      "name": "Collectionneur",
-      "text": "Posséder au moins 3 objets à la fin de la partie.",
-      "all": [{"type": "count", "what": "items", "min": 3}]
-    },
-    {
-      "id": "firstblood",
-      "name": "Opportuniste",
-      "text": "Mettre KO quelqu'un pendant ton propre tour.",
-      "all": [{"type": "count", "what": "kosOnOwnTurn", "min": 1}]
-    },
-    {
       "id": "gueuleton",
       "name": "Gueuleton",
       "text": "Avoir consommé au moins 4 cartes Apéro ou Bouteille à la fin de la partie.",
@@ -83,6 +65,24 @@
       "name": "Fuite organisée",
       "text": "Avoir donné au moins 3 Ragots (4 à partir de 6 joueurs).",
       "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 3, "6+": 4}}]
+    },
+    {
+      "id": "reserve",
+      "name": "Réserve perso",
+      "text": "Avoir 3 Bouteilles fermées devant toi à la fin de la partie.",
+      "all": [{"type": "count", "what": "kept", "decks": ["bouteille"], "min": 3}]
+    },
+    {
+      "id": "bobard",
+      "name": "Personne n'y a vu que du feu",
+      "text": "Être debout à la fin sans t'être révélé, après avoir menti au moins 2 fois.",
+      "all": [{"type": "alive"}, {"type": "hidden"}, {"type": "count", "what": "lies", "min": 2}]
+    },
+    {
+      "id": "prediction",
+      "name": "Prédiction",
+      "text": "Miser en secret sur un joueur : il doit tomber KO, et toi rester debout.",
+      "all": [{"type": "pickedKo"}, {"type": "alive"}]
     }
   ],
   "wings": [
@@ -315,7 +315,7 @@
       ]
     },
     {
-      "id": "bouteille",
+      "id": "bouteille", "keepable": true,
       "name": "Bouteille",
       "description": "La loterie de la cave : un bon cru, une piquette ou un vol d'objet. Ça peut tourner dans les deux sens.",
       "cards": [
@@ -485,80 +485,6 @@
     }
   ],
   "characters": [
-    {
-      "id": "retard",
-      "name": "Le Retardataire",
-      "hp": 12,
-      "objective": "survive",
-      "quote": "J'arrive dans 5 minutes !",
-      "powers": [
-        {
-          "name": "À la bourre",
-          "text": "Joue en dernier, mais ne peut pas être attaqué avant son premier tour.",
-          "when": "passive",
-          "mods": {"playsLast": true, "untargetableBeforeFirstTurn": true}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
-          "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
-        },
-        {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
-          "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
-        },
-        {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
-          "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
-        }
-      ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q2-16 20-17q18 1 20 17q-6-8-10-6q-4-6-10-3q-6-4-11 1q-5-1-9 8z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M50 26q3 5 0 7q-3-2 0-7z%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2252%22 cy=%2214%22 r=%228%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M52 9v5l3 2%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
-    },
-    {
-      "id": "radin",
-      "name": "Le Sans-portefeuille",
-      "hp": 12,
-      "objective": "collect",
-      "quote": "Tu me dépannes ? Je te rembourse demain.",
-      "powers": [
-        {
-          "name": "Tu me dépannes ?",
-          "text": "Quand il met quelqu'un KO, récupère 2 objets au lieu d'un.",
-          "when": "passive",
-          "mods": {"lootCount": 2}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
-          "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
-        },
-        {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
-          "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
-        },
-        {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
-          "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
-        }
-      ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M10 28q4-14 22-14t22 14q-10-4-22-4t-22 4z%22 fill=%22%238A8F6A%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 29q5-4 9-1M35 28q4-3 9 1%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M25 45q3 3 7 0q4 3 7 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2253%22 cy=%2252%22 r=%227%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M53 48v8%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M51 50h4M51 54h4%22 stroke=%22%232B2118%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M48 46l10 12%22 stroke=%22%23D9534F%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
-    },
     {
       "id": "bonvivant",
       "name": "Le Bon vivant",
@@ -845,6 +771,96 @@
         }
       ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q1-18 21-18t21 18q-6-6-21-6t-21 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 24q2-4 8-4l2 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F2C9A0%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%2234%22 height=%2215%22 rx=%223%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2219%22 y=%2224%22 width=%228%22 height=%224%22 rx=%221%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2234.5%22 r=%225.5%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2234%22 cy=%2232.5%22 r=%221.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M51 22l3-3M53 27h4M51 32l3 3%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "barman",
+      "name": "Le Barman",
+      "hp": 11,
+      "objective": "reserve",
+      "quote": "Je te sers quoi ?",
+      "powers": [
+        {
+          "name": "Cocktail maison",
+          "text": "Une fois révélé : prépare un cocktail qui rend 3 PV, pour toi ou un joueur de ta pièce (1 fois, 2 fois à 6 joueurs et plus).",
+          "camp": "hero",
+          "when": "turn", "uses": {"4-5": 1, "6+": 2}, "target": "roomAndSelf",
+          "do": [{"type": "heal", "who": "target", "amount": 3}]
+        },
+        {
+          "name": "Cul sec !",
+          "text": "Une fois révélé : au lieu d'attaquer, fais boire une Bouteille à un joueur de ta pièce.",
+          "camp": "villain",
+          "when": "insteadOfAttack", "target": "room",
+          "do": [{"type": "dealCard", "who": "target", "deck": "bouteille"}]
+        },
+        {
+          "name": "Réserve perso",
+          "text": "Une fois révélé : quand tu pioches une Bouteille, tu en regardes 2 et tu en gardes une.",
+          "camp": "neutral",
+          "when": "drawing", "deck": "bouteille", "look": 2, "rest": "discard"
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q2-16 20-17q18 1 20 17q-6-8-10-6q-4-6-10-3q-6-4-11 1q-5-1-9 8z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M50 26q3 5 0 7q-3-2 0-7z%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2252%22 cy=%2214%22 r=%228%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M52 9v5l3 2%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "mytho",
+      "name": "Le Mytho",
+      "hp": 11,
+      "objective": "bobard",
+      "quote": "Je te jure que c'est vrai.",
+      "powers": [
+        {
+          "name": "Mytho",
+          "text": "Même caché : quand un Ragot te juge, tu choisis le camp auquel il a affaire.",
+          "when": "passive", "hidden": true,
+          "mods": {"chooseCamp": true}
+        },
+        {
+          "name": "Imitateur",
+          "text": "Une fois révélé : imite un personnage déjà révélé : tu prends ses pouvoirs, une seule fois.",
+          "camp": "villain",
+          "when": "turn", "uses": 1, "target": "revealed",
+          "do": [{"type": "copyPowers", "who": "target"}]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M10 28q4-14 22-14t22 14q-10-4-22-4t-22 4z%22 fill=%22%238A8F6A%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 29q5-4 9-1M35 28q4-3 9 1%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M25 45q3 3 7 0q4 3 7 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2253%22 cy=%2252%22 r=%227%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M53 48v8%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M51 50h4M51 54h4%22 stroke=%22%232B2118%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M48 46l10 12%22 stroke=%22%23D9534F%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "voyante",
+      "name": "La Fausse voyante",
+      "hp": 11,
+      "objective": "prediction",
+      "quote": "Les astres sont formels.",
+      "powers": [
+        {
+          "name": "Vision",
+          "text": "Même caché : annonce à toute la table le camp d'un joueur, une seule fois. Tu dis vrai.",
+          "camp": "hero",
+          "when": "turn", "hidden": true, "uses": 1, "target": "other",
+          "do": [{"type": "announceCamp", "who": "target"}]
+        },
+        {
+          "name": "Vision",
+          "text": "Même caché : annonce à toute la table le camp d'un joueur, une seule fois. Tu peux mentir.",
+          "camp": "villain",
+          "when": "turn", "hidden": true, "uses": 1, "target": "other",
+          "do": [{"type": "announceCamp", "who": "target", "lie": true}]
+        },
+        {
+          "name": "Lire l'avenir",
+          "text": "Une fois révélé : quand tu pioches, regarde 3 cartes, gardes-en une et remets les autres dans l'ordre voulu.",
+          "camp": "neutral",
+          "when": "drawing", "look": 3, "rest": "top"
+        },
+        {
+          "name": "Boule de cristal",
+          "text": "Une fois révélé : découvre en secret le camp d'un joueur, une seule fois.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "other",
+          "do": [{"type": "peekCamp", "who": "target"}]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2228%22%20r%3D%2218%22%20fill%3D%22%238E6BC9%22%20stroke%3D%22%232B2118%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M22%2024q3-8%2012-9%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M16%2056l6-12h20l6%2012z%22%20fill%3D%22%23C9A24B%22%20stroke%3D%22%232B2118%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"
     }
   ],
   "theme": {

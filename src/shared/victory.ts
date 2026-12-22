@@ -12,7 +12,7 @@ export interface CampWin {
   min: Amount | "all";
 }
 
-export const COUNTERS = ["items", "kos", "kosOnOwnTurn", "cardsPlayed", "cardsGiven", "marks"] as const;
+export const COUNTERS = ["items", "kos", "kosOnOwnTurn", "cardsPlayed", "cardsGiven", "marks", "kept", "lies"] as const;
 export type Counter = (typeof COUNTERS)[number];
 
 /** Restreint les compteurs de cartes à certaines pioches ou à une étiquette. */

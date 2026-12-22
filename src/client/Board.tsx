@@ -272,7 +272,7 @@ export function Board({ view, onError, onLeave }: Props) {
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, damage: 0, room: null,
+    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, kept: 0, damage: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], hasPlayed: true, away: false, notArrived: false,
   };
   const current = view.players.find((p) => p.id === view.current);
@@ -623,6 +623,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
               {view.config.camps[p.camp].name}
             </span>
           )}
+          {p.kept > 0 && <span className="item">{t("keptCount", { count: p.kept })}</span>}
           {p.items.map((it, i) => (pick ? <span key={i} className="item">{it.name}</span> : <Tip key={i} className="item" tip={it.text}>{it.name}</Tip>))}
         </span>
       </span>
@@ -648,7 +649,12 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
   const { t, pawn: pawnOf } = useTheme();
   const c = view.config.characters.find((x) => x.id === me.characterId);
   const awake = traitAwake(view, me);
-  const powers = powersOf(c, me.camp);
+  // Chaque pouvoir avec sa position, celle que désigne `view.spent` : les siens, puis les copiés.
+  const own = c?.powers.length ?? 0;
+  const powers = [
+    ...powersOf(c, me.camp).map((x) => ({ ...x, index: c!.powers.indexOf(x) })),
+    ...view.myPowers.slice(own).map((x, i) => ({ ...x, index: own + i })),
+  ];
   return (
     <section className={`my-card ${myTurn ? "my-card--turn" : ""} ${hit ? "player--hit" : ""} ${healed ? "player--healed" : ""} ${me.ko ? "player--ko" : ""}`} aria-label={t("yourCard")}>
       {floats.map((f) => <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>)}
@@ -669,7 +675,7 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
         <div className="my-slot">
           <span className="label">{t("personalPower")}</span>
           <Tip className="my-power" up tip={<><PowerTexts powers={powers} />{!awake && <em className="muted"><br />{t("traitAsleepLong")}</em>}</>}>
-            {powers.map((x) => (view.spent.includes(c.powers.indexOf(x)) ? `${x.name} (${t("used")})` : x.name)).join(" · ")}
+            {powers.map((x) => (view.spent.includes(x.index) ? `${x.name} (${t("used")})` : x.name)).join(" · ")}
           </Tip>
           {!awake && <span className="asleep">{t("asleep")}</span>}
         </div>
@@ -1012,11 +1018,17 @@ function DecisionPanel({ view, label, act, boardPick }: {
   const { t } = useTheme();
   const { card, power, options, about } = view.decision!;
   const concerned = view.players.find((p) => p.id === about && p.id !== view.you);
+  const question = view.decision!.question;
   const giving = options.some((o) => o.kind === "destroy");
   const text = (o: (typeof options)[number]) => {
     if (o.kind === "yes") return t("yes");
     if (o.kind === "no") return t("no");
     if (o.kind === "destroy") return t("destroyCard");
+    if (o.kind === "camp") return view.config.camps[o.camp!].name;
+    if (o.kind === "card") return o.card!.name;
+    if (o.kind === "ok") return t("ok");
+    if (o.kind === "keep") return t("keepCard");
+    if (o.kind === "use") return t("useCard");
     const name = label(view.players.find((p) => p.id === o.player));
     return giving ? t("giveCardTo", { name }) : name;
   };
@@ -1032,10 +1044,14 @@ function DecisionPanel({ view, label, act, boardPick }: {
           style={{ width: "100%", height: "auto", boxShadow: "var(--piece-shadow)" }}
         />
       )}
-      {!power && !giving && <span className="label">{t("chooseTarget")}</span>}
+      {question && <span className="label">{t(question)}{concerned && ` (${label(concerned)})`}</span>}
+      {!question && !power && !giving && options.some((o) => o.player) && <span className="label">{t("chooseTarget")}</span>}
       <div className="targets">
         {options.map((o) => (
-          <button key={o.id} className={`btn ${o.kind === "no" ? "btn--ghost" : ""}`} onClick={() => act({ type: "choose", option: o.id })}>{text(o)}</button>
+          <button key={o.id} className={`btn ${o.kind === "no" ? "btn--ghost" : ""}`} onClick={() => act({ type: "choose", option: o.id })}>
+            {text(o)}
+            {o.card && <small className="btn-note">{o.card.text}</small>}
+          </button>
         ))}
       </div>
       {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
@@ -1045,7 +1061,7 @@ function DecisionPanel({ view, label, act, boardPick }: {
 
 /** Le pouvoir personnel à la position donnée (celui du joueur). */
 function myPower(view: GameView, me: PlayerView, index: number) {
-  return view.config.characters.find((c) => c.id === me.characterId)!.powers[index] as ActivePower;
+  return view.myPowers[index] as ActivePower;
 }
 
 function targetVerb(view: GameView, me: PlayerView, index: number, name: string, t: ReturnType<typeof useTheme>["t"]) {
@@ -1161,6 +1177,12 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
       {dice && view.phase !== "move" && <Dice dice={dice} />}
       {main}
       {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
+      {view.canDrink && view.kept.map((card, i) => (
+        <button key={i} className="btn btn--ghost btn--small" onClick={() => act({ type: "drink", card: i })}>
+          {t("drinkKept", { card: card.name })}
+          <small className="btn-note">{card.text}</small>
+        </button>
+      ))}
       {view.designation?.picked && (
         <p className="muted small" style={{ margin: 0 }}>{t("designated", { name: label(view.players.find((p) => p.id === view.designation!.picked)) })}</p>
       )}

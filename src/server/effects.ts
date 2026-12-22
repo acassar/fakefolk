@@ -25,6 +25,8 @@ export interface EffectContext<P, C> {
   source: string;
   /** Dernier dé lancé par un effet `roll`. */
   roll?: number;
+  /** Le camp que ce joueur dit avoir, pour ce que fait cette carte. */
+  claim?: { player: P; camp: CampKind };
 }
 
 /** Des dégâts en route vers un joueur. */
@@ -58,6 +60,8 @@ export interface EffectWorld<P, C> {
   reveal(of: P): void;
   mark(of: P, name: string): void;
   designate(by: P, target: P): void;
+  announceCamp(by: P, of: P, lie: boolean): void;
+  copyPowers(by: P, of: P): void;
   peekCamp(by: P, of: P): void;
   /** Faux si ce n'est pas le tour du joueur : le bonus serait perdu. */
   boostAttack(of: P, factor: number, bonus: number): boolean;
@@ -136,6 +140,12 @@ const HANDLERS: Handlers = {
   },
   reveal: (w, _e, ctx) => w.reveal(ctx.self),
   mark: (w, e, ctx) => w.mark(ctx.self, e.name),
+  announceCamp: (w, e, ctx) => {
+    for (const p of w.recipients(e.who, ctx)) w.announceCamp(ctx.self, p, !!e.lie);
+  },
+  copyPowers: (w, e, ctx) => {
+    for (const p of w.recipients(e.who, ctx)) w.copyPowers(ctx.self, p);
+  },
   designate: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) w.designate(ctx.self, to);
   },
@@ -170,7 +180,8 @@ const HANDLERS: Handlers = {
   },
   ifCamp: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) {
-      const next = matchesCamp(w.campOf(to), e.camp) ? e.then : e.else;
+      const camp = ctx.claim?.player === to ? ctx.claim.camp : w.campOf(to);
+      const next = matchesCamp(camp, e.camp) ? e.then : e.else;
       if (next) w.queue(next, ctx);
       else w.say(e, ctx, "logNotConcerned", to);
     }
