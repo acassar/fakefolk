@@ -233,7 +233,8 @@ export class Game {
 
   /** Ce pouvoir du personnage agit-il ? Il faut le bon camp et, en mode révélation, s'être révélé. */
   private awake(pl: Player, power: PowerConfig) {
-    if (this.settings.revealMode && !pl.revealed) return false;
+    // Un pouvoir de camp trahit le camp : il faut toujours s'être révélé pour s'en servir.
+    if ((this.settings.revealMode || power.camp) && !pl.revealed) return false;
     return !power.camp || power.camp === pl.camp;
   }
 
@@ -1040,7 +1041,7 @@ export class Game {
         this.damage(to, amount, by);
       },
       boostAttack: (of, factor) => {
-        this.attackFactor = factor;
+        this.attackFactor *= factor;
         this.say(this.t("logBoost", { name: this.label(of), power: power.name, factor }));
       },
       stealItem: (by, from) => this.steal(by, from),

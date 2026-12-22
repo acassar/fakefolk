@@ -1,6 +1,6 @@
 import { Game, GameError } from "./engine";
 import type { Action } from "../shared/types";
-import { amountFor, powersOf, type ActivePower, type Effect, type PowerConfig } from "../shared/powers";
+import { amountFor, powersOf, type ActivePower, type Effect, type PowerConfig, type Who } from "../shared/powers";
 
 /**
  * Cerveau des bots. Un bot ne voit que ce qu'un joueur humain verrait à sa place (`game.view`) :
@@ -29,10 +29,12 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     const unknown = list.filter((p) => !ally(p));
     return unknown.length ? pick(unknown) : null;
   };
-  const sleepingPower = v.settings.revealMode && !me.revealed && powersOf(character, myCamp).length > 0;
+  // Hors mode révélation, seuls les pouvoirs de camp attendent la révélation.
+  const dormant = me.revealed ? [] : powersOf(character, myCamp).filter((p) => v.settings.revealMode || p.camp);
+  const sleepingPower = dormant.length > 0;
   const has = (p: PowerConfig, type: Effect["type"]) => "do" in p && p.do.some((e) => e.type === type);
   /** Un pouvoir de ce genre m'attend-il derrière ma révélation ? */
-  const sleeping = (type: Effect["type"]) => sleepingPower && powersOf(character, myCamp).some((p) => has(p, type));
+  const sleeping = (type: Effect["type"]) => dormant.some((p) => has(p, type));
 
   /** Le premier bouton de pouvoir qui vaut le coup maintenant, d'après ce qu'il fait. */
   const usePower = (): Action | null => {
@@ -42,18 +44,26 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
+      // Ce qui compte, c'est qui reçoit quoi : on ne soigne pas un ennemi et on ne se blesse pas pour rien.
+      const does = (type: Effect["type"], who: Who) => power.do.some((e) => e.type === type && e.who === who);
       let wanted: boolean;
-      if (has(power, "heal") && !has(power, "damage")) wanted = lowHp;
-      else if (has(power, "boostAttack")) wanted = v.phase === "attack" && v.attackFactor === 1;
-      else if (has(power, "stealItem")) wanted = v.phase === "attack";
-      else if (has(power, "damage")) wanted = v.phase === "move" && rnd() < 0.5;
-      else if (has(power, "peekCamp")) {
+      let aim = hostileTarget;
+      if (does("heal", "self") && !does("damage", "target")) wanted = lowHp;
+      else if (does("boostAttack", "self")) wanted = v.phase === "attack" && v.attackFactor === 1;
+      else if (does("stealItem", "target")) wanted = v.phase === "attack";
+      else if (does("damage", "target")) wanted = v.phase === "move" && rnd() < 0.5;
+      else if (does("heal", "target")) {
+        targets = targets?.filter(ally) ?? null;
+        aim = (list) => (list.length ? pick(list) : null);
+        wanted = v.phase === "move" && rnd() < 0.5;
+      } else if (does("peekCamp", "target")) {
         targets = targets?.filter((p) => p.camp === null) ?? null;
+        aim = (list) => (list.length ? pick(list) : null);
         wanted = v.phase === "move" && rnd() < 0.3 && !!targets?.length;
       } else wanted = false;
       if (!wanted) continue;
       if (!targets) return { type: "power", power: o.index };
-      const target = has(power, "peekCamp") ? pick(targets) : hostileTarget(targets);
+      const target = aim(targets);
       if (target) return { type: "power", power: o.index, target: target.id };
     }
     return null;

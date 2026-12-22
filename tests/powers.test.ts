@@ -46,6 +46,8 @@ describe("briques de pouvoirs", () => {
       { ...ok, do: [{ type: "danse", who: "self" }] },
       { ...ok, do: [{ type: "heal", who: "attacker", amount: 1 }] },
       { ...ok, uses: { "4-5": 1 } },
+      { ...ok, do: [{ type: "boostAttack", who: "target", factor: 2 }] },
+      { ...ok, do: [{ type: "stealItem", who: "target" }] },
       { name: "P", text: "", when: "passive", mods: { vol: 1 } },
       { name: "P", text: "", when: "passive", mods: { maxHp: 1 } },
       { name: "P", text: "", when: "passive", mods: { playsLast: 1 } },

@@ -190,5 +190,12 @@ export function powerErrors(where: string, raw: unknown): string[] {
     else if (raw.target !== undefined) errors.push(`${at} : « target » doit valoir "other" ou "otherWithItems".`);
   }
   if (!Array.isArray(raw.do) || !raw.do.length) return [...errors, `${at} : « do » doit lister au moins un effet.`];
+  for (const e of raw.do.filter(isObject)) {
+    // Un bonus d'attaque ne vaut que pour son tour, et pour celui qui s'en sert.
+    if (e.type === "boostAttack" && (raw.when !== "turn" || e.who !== "self"))
+      errors.push(`${at} : « boostAttack » demande « when » : "turn" et « who » : "self".`);
+    if (e.type === "stealItem" && !(e.who === "attacker" || (e.who === "target" && raw.target === "otherWithItems")))
+      errors.push(`${at} : « stealItem » vise "attacker", ou "target" avec « target » : "otherWithItems".`);
+  }
   return [...errors, ...raw.do.flatMap((e) => effectErrors(at, e, who))];
 }
