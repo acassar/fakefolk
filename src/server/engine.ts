@@ -3,6 +3,7 @@ import type {
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { textAt } from "../shared/tableText";
 import { makeT, type TextKey } from "../shared/texts";
 import {
   allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
@@ -212,7 +213,9 @@ export class Game {
    * Écrit une ligne du journal et, en cours de partie, l'annonce aussi au centre de l'écran.
    * `announce` à faux quand une autre animation montre déjà l'action (attaque, révélation, KO, tour).
    */
-  private say(text: string, to?: string[], announce = true) {
+  private say(raw: string, to?: string[], announce = true) {
+    // Journal et annonces reprennent des textes du thème : on n'y garde que la version de cette table.
+    const text = textAt(raw, this.players.length);
     this.log.push({ t: Date.now(), text, to });
     if (this.log.length > 300) this.log.shift();
     if (announce && this.phase !== "lobby" && this.phase !== "over") this.emit({ kind: "say", text }, to);
@@ -610,7 +613,7 @@ export class Game {
       const cards: Card[] = [];
       for (const c of deck.cards)
         for (let k = 0; k < (c.copies ?? 1); k++)
-          cards.push({ deck: deck.id, id: c.id, name: c.name, text: c.text, config: c });
+          cards.push({ deck: deck.id, id: c.id, name: c.name, text: textAt(c.text, this.players.length), config: c });
       this.decks[deck.id] = this.shuffle(cards);
       this.discards[deck.id] = [];
     }

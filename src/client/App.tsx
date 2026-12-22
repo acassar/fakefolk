@@ -6,6 +6,7 @@ import { Lobby } from "./Lobby";
 import { Board } from "./Board";
 import { ThemeProvider, useTheme } from "./theme";
 import { makeT } from "../shared/texts";
+import { atTable } from "../shared/tableText";
 
 export function App() {
   const [view, setView] = useState<GameView | null>(null);
@@ -19,8 +20,14 @@ export function App() {
     const onConfig = (c: GameConfig) => {
       configRef.current = c;
     };
+    // Les textes suivent la taille de la table : le thème n'est recalculé que quand elle change.
+    let shown: { from: GameConfig; players: number; config: GameConfig } | null = null;
     const onState = (v: Omit<GameView, "config">) => {
-      if (configRef.current) setView({ ...v, config: configRef.current });
+      const from = configRef.current;
+      if (!from) return;
+      const players = v.players.length;
+      if (shown?.from !== from || shown.players !== players) shown = { from, players, config: atTable(from, players) };
+      setView({ ...v, config: shown.config });
     };
     socket.on("config", onConfig);
     const onConnect = () => {

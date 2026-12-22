@@ -59,6 +59,9 @@ Exemple complet : [`examples/chalet-maudit.json`](examples/chalet-maudit.json) (
 l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 [`src/shared/types.ts`](src/shared/types.ts) (`GameConfig`). En résumé :
 
+Dans n'importe quel texte du thème, `{4-5:une fois|6+:deux fois}` n'affiche que la version de la table en
+cours (chaque taille de 4 à 10 doit avoir sa tranche).
+
 | Clé | Contenu |
 | --- | --- |
 | `name`, `description` | Titre et accroche de l'univers |

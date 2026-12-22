@@ -202,12 +202,14 @@ const RANGE = /^(\d+)(?:-(\d+)|\+)?$/;
 export function amountFor(amount: Amount | undefined, players: number): number {
   if (amount === undefined) return 0;
   if (typeof amount === "number") return amount;
-  for (const [range, value] of Object.entries(amount)) {
-    const [, from, to] = RANGE.exec(range) ?? [];
-    const max = range.endsWith("+") ? Infinity : Number(to ?? from);
-    if (players >= Number(from) && players <= max) return value;
-  }
-  return 0;
+  return Object.entries(amount).find(([range]) => inRange(range, players))?.[1] ?? 0;
+}
+
+/** La table de `players` joueurs est-elle dans la tranche « 4 », « 4-5 » ou « 6+ » ? */
+export function inRange(range: string, players: number): boolean {
+  const [, from, to] = RANGE.exec(range) ?? [];
+  const max = range.endsWith("+") ? Infinity : Number(to ?? from);
+  return players >= Number(from) && players <= max;
 }
 
 const NO_MODS = Object.fromEntries([...NUMBER_MODS.map((k) => [k, 0]), ...FLAG_MODS.map((k) => [k, false])]) as ResolvedMods;
