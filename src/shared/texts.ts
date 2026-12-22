@@ -62,6 +62,9 @@ export const DEFAULT_TEXTS = {
   // Partie
   yourTurn: "À toi de jouer",
   announceAttacks: "attaque",
+  ok: "OK",
+  okWaiting: "On attend les autres…",
+  waitReading: "Tes actions reviennent après l'annonce.",
   announceMiss: "Raté !",
   announceNoDamage: "Aucun dégât",
   turnOf: "Au tour de {name}",

@@ -10,8 +10,10 @@ import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
 import { DeckPiles } from "./DeckPiles";
 import { BoardTop, WingLink } from "./BoardDecor";
-import { KO_REVEAL_MS, REVEAL_MS, RevealAnimation } from "./Reveal";
-import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
+import { RevealAnimation } from "./Reveal";
+import { StepQueue, type Step } from "./stepQueue";
+import { OkButton } from "./OkButton";
+import { hasOk, PACE, paceOf } from "../shared/pace";
 import { campGoal } from "../shared/config";
 import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
@@ -37,7 +39,7 @@ type DiceState =
   | { kind: "move"; d6: number; d4: number; rolling: boolean }
   | { kind: "attack"; d6: number; d4: number; amount: number; rolling: boolean };
 /** L'action en cours, mise en avant en tête du journal, une à la fois. */
-type Announce = { key: number; ms: number } & (
+type Announce = { key: number; ms: number; ok: boolean } & (
   | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
   | { kind: "say"; text: string }
   | { kind: "turn"; player: string }
@@ -61,8 +63,9 @@ function useEffects(view: GameView) {
   const [announce, setAnnounce] = useState<Announce | null>(null);
   /** Partie déjà finie à l'arrivée : l'écran de fin s'affiche tout de suite. */
   const [overShown, setOverShown] = useState(view.phase === "over");
-  /** Instant où la dernière annonce prévue aura fini de s'afficher : les suivantes passent après. */
-  const busyUntil = useRef(0);
+  /** Une annonce est en cours : les actions attendent qu'elle soit passée. */
+  const [busy, setBusy] = useState(false);
+  const [queue] = useState(() => new StepQueue(setBusy));
   /** Joueurs tout juste révélés : leur place sur le plateau brille un moment. */
   const [revealedFx, setRevealedFx] = useState<Record<string, number>>({});
   /** Pions en train de marcher d'une pièce à l'autre. */
@@ -74,7 +77,10 @@ function useEffects(view: GameView) {
   const timers = useRef<number[]>([]);
   const [gestures, setGestures] = useState<Record<string, Gesture>>({});
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  useEffect(() => () => {
+    timers.current.forEach(clearTimeout);
+    queue.clear();
+  }, [queue]);
 
   useEffect(() => {
     const later = (fn: () => void, ms: number) =>
@@ -94,137 +100,165 @@ function useEffects(view: GameView) {
     const fresh = evs.filter((e) => e.seq > last.current!);
     if (!fresh.length) return;
     last.current = fresh.at(-1)!.seq;
-    const now = Date.now();
-    const backlog = Math.max(0, busyUntil.current - now);
-    // En retard : on raccourcit chaque étape pour revenir au présent sans rien sauter.
-    const total = backlog + fresh.reduce((n, e) => n + paceOf(e, view.you), 0);
-    const speed = total > MAX_BACKLOG_MS ? MAX_BACKLOG_MS / total : 1;
-    let delay = backlog * speed;
-    const show = (a: Announce, at: number) => {
-      later(() => setAnnounce(a), at);
-      later(() => setAnnounce((x) => (x?.key === a.key ? null : x)), at + a.ms - 150);
-    };
-    /** Dégâts d'une attaque : ils tombent pendant l'annonce « A attaque B ». */
-    let hitAt: { target: string; at: number } | null = null;
-    const act = (player: string, g: Gesture, at: number, ms: number) => {
+
+    const without = <T,>(m: Record<string, T>, k: string) => Object.fromEntries(Object.entries(m).filter(([x]) => x !== k)) as Record<string, T>;
+    const gesture = (player: string, g: Gesture, ms: number) => {
       if (reduced()) return;
-      later(() => setGestures((m) => ({ ...m, [player]: g })), at);
-      later(() => setGestures((m) => (m[player]?.key === g.key ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== player)) : m)), at + ms);
+      setGestures((m) => ({ ...m, [player]: g }));
+      later(() => setGestures((m) => (m[player]?.key === g.key ? without(m, player) : m)), ms);
     };
-    for (const e of fresh) {
-      const at = delay;
-      const step = paceOf(e, view.you) * speed;
-      if (e.kind !== "damage") hitAt = null;
+    /** Dégâts ou soin : le chiffre s'envole au-dessus du joueur. */
+    const wound = (e: Extract<GameEvent, { kind: "damage" | "heal" }>) => {
+      setFloats((fs) => [...fs, { id: e.seq, player: e.player, kind: e.kind, amount: e.amount }]);
+      playSound(e.kind);
+      (e.kind === "damage" ? setHit : setHealed)((h) => ({ ...h, [e.player]: e.seq }));
+      later(() => setFloats((fs) => fs.filter((x) => x.id !== e.seq)), 1400);
+    };
+    const announcing = (a: Announce, start?: () => void): Step => ({
+      seq: a.key,
+      ms: a.ms,
+      start: () => {
+        setAnnounce(a);
+        start?.();
+      },
+      end: () => setAnnounce((x) => (x?.key === a.key ? null : x)),
+    });
+    /** Les dégâts d'une attaque tombent pendant l'annonce « A attaque B ». */
+    const struck = new Set<number>();
+
+    const toStep = (e: GameEvent, i: number): Step | null => {
+      const ms = paceOf(e, view.you);
+      const ok = hasOk(e);
       switch (e.kind) {
-        case "roll": {
-          // Ses propres dés roulent tout de suite ; ceux des autres attendent leur tour dans la file.
-          // D'ici là, on retire les dés précédents pour ne pas afficher un ancien total.
-          const when = e.player === view.you ? 0 : at;
-          if (when > 0) setDice(null);
-          later(() => {
-            setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: true });
-            playSound("roll");
-          }, when);
-          later(() => setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: false }), when + 950 * speed);
-          break;
-        }
+        case "roll":
+          // On retire les dés précédents pour ne pas afficher un ancien total en attendant son tour.
+          setDice(null);
+          return {
+            seq: e.seq,
+            ms,
+            start: () => {
+              setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: true });
+              playSound("roll");
+              later(() => setDice({ kind: "move", d6: e.d6, d4: e.d4, rolling: false }), 950);
+            },
+          };
         case "move": {
           const from = rooms[e.player] ?? null;
           rooms[e.player] = e.room;
           const walk = from && from !== e.room && !reduced();
           // Le pion reste dans son ancienne pièce jusqu'au moment de montrer son déplacement.
           if (walk) setHeld((h) => ({ ...h, [e.player]: { room: from!, seq: e.seq } }));
-          later(() => {
-            if (walk) {
-              // Un déplacement suivant déjà en attente garde sa propre retenue.
-              setHeld((h) => (h[e.player]?.seq === e.seq ? Object.fromEntries(Object.entries(h).filter(([k]) => k !== e.player)) : h));
-              setWalks((ws) => [...ws.filter((w) => w.player !== e.player), { key: e.seq, player: e.player, from: from!, to: e.room, speed }]);
-            } else setArrive((a) => ({ ...a, [e.player]: e.seq }));
-            setFlashRoom(e.room);
-            playSound("move");
-          }, at);
-          later(() => setFlashRoom(null), at + 1000);
-          break;
+          return {
+            seq: e.seq,
+            ms,
+            start: () => {
+              if (walk) {
+                // Un déplacement suivant déjà en attente garde sa propre retenue.
+                setHeld((h) => (h[e.player]?.seq === e.seq ? without(h, e.player) : h));
+                setWalks((ws) => [...ws.filter((w) => w.player !== e.player), { key: e.seq, player: e.player, from: from!, to: e.room }]);
+              } else setArrive((a) => ({ ...a, [e.player]: e.seq }));
+              setFlashRoom(e.room);
+              playSound("move");
+              later(() => setFlashRoom(null), 1000);
+            },
+          };
         }
         case "draw":
-          act(e.player, { kind: "draw", key: e.seq, deck: e.deck }, at, DRAW_MS);
-          later(() => {
-            setDrawn({ key: e.seq, deck: e.deck, card: e.card });
-            playSound("draw");
-          }, at);
-          later(() => setDrawn((d) => (d?.key === e.seq ? null : d)), at + step);
-          break;
-        case "attack":
-          show({ key: e.seq, ms: step, kind: "attack", player: e.player, target: e.target, amount: e.amount, d6: e.d6, d4: e.d4 }, at);
-          later(() => playSound("attack"), at);
-          // Le coup part pour tomber au moment où la cible encaisse.
-          act(e.player, { kind: "attack", key: e.seq, target: e.target }, at + Math.max(0, PACE.attackHit * speed - ATTACK_MS / 2), ATTACK_MS);
-          // Les dés d'attaque remplacent ceux du déplacement, avec l'écart et non la somme.
-          later(() => setDice({ kind: "attack", d6: e.d6, d4: e.d4, amount: e.amount, rolling: false }), at);
-          hitAt = { target: e.target, at: at + PACE.attackHit * speed };
-          later(() => setHit((h) => ({ ...h, [e.target]: e.seq })), hitAt.at);
-          break;
-        case "say":
-          show({ key: e.seq, ms: step, kind: "say", text: e.text }, at);
-          break;
-        case "damage":
-        case "heal": {
-          const f: Float = { id: e.seq, player: e.player, kind: e.kind, amount: e.amount };
-          const at = hitAt && e.kind === "damage" && e.player === hitAt.target ? hitAt.at : delay;
-          hitAt = null;
-          later(() => {
-            setFloats((fs) => [...fs, f]);
-            playSound(e.kind);
-            if (e.kind === "damage") setHit((h) => ({ ...h, [e.player]: e.seq }));
-            else setHealed((h) => ({ ...h, [e.player]: e.seq }));
-          }, at);
-          later(() => setFloats((fs) => fs.filter((x) => x.id !== f.id)), at + 1400);
-          break;
+          return {
+            seq: e.seq,
+            ms,
+            start: () => {
+              gesture(e.player, { kind: "draw", key: e.seq, deck: e.deck }, DRAW_MS);
+              setDrawn({ key: e.seq, deck: e.deck, card: e.card });
+              playSound("draw");
+            },
+            end: () => setDrawn((d) => (d?.key === e.seq ? null : d)),
+          };
+        case "attack": {
+          const hits: Extract<GameEvent, { kind: "damage" }>[] = [];
+          for (const next of fresh.slice(i + 1)) {
+            if (next.kind !== "damage" || next.player !== e.target) break;
+            hits.push(next);
+            struck.add(next.seq);
+          }
+          return announcing({ key: e.seq, ms, ok, kind: "attack", player: e.player, target: e.target, amount: e.amount, d6: e.d6, d4: e.d4 }, () => {
+            playSound("attack");
+            // Les dés d'attaque remplacent ceux du déplacement, avec l'écart et non la somme.
+            setDice({ kind: "attack", d6: e.d6, d4: e.d4, amount: e.amount, rolling: false });
+            // Le coup part pour tomber au moment où la cible encaisse.
+            later(() => gesture(e.player, { kind: "attack", key: e.seq, target: e.target }, ATTACK_MS), Math.max(0, PACE.attackHit - ATTACK_MS / 2));
+            later(() => {
+              setHit((h) => ({ ...h, [e.target]: e.seq }));
+              hits.forEach(wound);
+            }, PACE.attackHit);
+          });
         }
+        case "say":
+          return announcing({ key: e.seq, ms, ok, kind: "say", text: e.text });
+        case "damage":
+        case "heal":
+          return struck.has(e.seq) ? null : { seq: e.seq, ms, start: () => wound(e) };
         case "reveal":
-        case "ko":
-        {
-          const ms = e.kind === "ko" ? KO_REVEAL_MS : REVEAL_MS;
-          later(() => {
-            setReveal({ key: e.seq, player: e.player, camp: e.camp, ko: e.kind === "ko" });
-            playSound("draw");
-          }, at + 200);
-          // Le son de révélation tombe pile au retournement de la carte.
-          later(() => playSound(e.kind), at + 1300);
-          later(() => {
-            setReveal((r) => (r?.key === e.seq ? null : r));
-            setRevealedFx((m) => ({ ...m, [e.player]: e.seq }));
-          }, at + 200 + ms);
-          later(() => setRevealedFx((m) => (m[e.player] === e.seq ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== e.player)) : m)), at + 200 + ms + 3000);
-          break;
+        case "ko": {
+          let shown = false;
+          return {
+            seq: e.seq,
+            ms,
+            start: () => {
+              shown = true;
+              setReveal({ key: e.seq, player: e.player, camp: e.camp, ko: e.kind === "ko" });
+              playSound("draw");
+              // Le son de révélation tombe pile au retournement de la carte.
+              later(() => playSound(e.kind), 1100);
+            },
+            end: () => {
+              if (!shown) return;
+              setReveal((r) => (r?.key === e.seq ? null : r));
+              setRevealedFx((m) => ({ ...m, [e.player]: e.seq }));
+              later(() => setRevealedFx((m) => (m[e.player] === e.seq ? without(m, e.player) : m)), 3000);
+            },
+          };
         }
         case "win":
-          later(() => playSound("win"), at + 300);
-          // L'écran de fin attend que la dernière action (attaque, KO…) ait été montrée.
-          later(() => setOverShown(true), at);
-          break;
+          return {
+            seq: e.seq,
+            ms,
+            // L'écran de fin attend que la dernière action (attaque, KO…) ait été montrée.
+            start: () => {
+              setOverShown(true);
+              later(() => playSound("win"), 300);
+            },
+          };
         case "turn":
-          if (e.player === view.you) {
-            later(() => {
+          if (e.player !== view.you) return announcing({ key: e.seq, ms, ok, kind: "turn", player: e.player });
+          return {
+            seq: e.seq,
+            ms,
+            start: () => {
               setBanner(e.seq);
               playSound("turn");
-            }, at);
-            later(() => setBanner((b) => (b === e.seq ? null : b)), at + step);
-          } else show({ key: e.seq, ms: step, kind: "turn", player: e.player }, at);
-          break;
+            },
+            end: () => setBanner((b) => (b === e.seq ? null : b)),
+          };
+        default:
+          return null;
       }
-      delay += step;
-    }
-    busyUntil.current = now + delay;
+    };
+    queue.push(fresh.map(toStep).filter((s) => s !== null));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.events, view.you, view.lastRoll]);
+
+  // Après l'ajout des nouvelles étapes : une annonce validée par tous peut arriver dans le même état.
+  useEffect(() => queue.skip(view.skipped), [queue, view.skipped]);
 
   const endWalk = useCallback((w: Walk) => {
     setWalks((ws) => ws.filter((x) => x.key !== w.key));
     setArrive((a) => ({ ...a, [w.player]: w.key }));
   }, []);
 
-  return { gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
+  // Dès l'arrivée d'un événement, avant même sa mise en file.
+  const pending = busy || (last.current !== null && (view.events.at(-1)?.seq ?? 0) > last.current);
+  return { pending, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -239,6 +273,8 @@ export function Board({ view, onError, onLeave }: Props) {
   };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
+  // On ne joue pas par-dessus une annonce : les actions de son tour attendent qu'elle soit passée.
+  const canAct = myTurn && !fx.pending;
   const charOf = (p?: PlayerView) => cfg.characters.find((c) => c.id === p?.characterId);
   const label = (p?: PlayerView) => (p ? charOf(p)?.name ?? p.name : "");
   const roomOf = (id: string | null) => cfg.rooms.find((r) => r.id === id);
@@ -266,10 +302,10 @@ export function Board({ view, onError, onLeave }: Props) {
   const pickMode: PickMode =
     pickState.step !== stepKey || view.phase === "cardTarget" || (pickState.mode === "steal" && !canSteal) ? null : pickState.mode;
   const setPickMode = (mode: PickMode) => setPickState({ step: stepKey, mode });
-  const pick = myTurn ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
+  const pick = canAct ? playerPick(view, me, others, attackable, pickMode, label, t, act, () => setPickMode(null)) : null;
   const pickable = (p: PlayerView) => !!pick && pick.ids.includes(p.id);
   // Étape « Tu as fait 7 » : les pièces du plateau se cliquent directement.
-  const roomPickable = (rid: string) => myTurn && view.phase === "chooseRoom" && rid !== me.room;
+  const roomPickable = (rid: string) => canAct && view.phase === "chooseRoom" && rid !== me.room;
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
   // Panneau d'actions en bas de l'écran (téléphone) : repliable, et la page lui laisse la place qu'il occupe.
@@ -343,11 +379,11 @@ export function Board({ view, onError, onLeave }: Props) {
 
   // Échap ferme la révélation.
   useEffect(() => {
-    if (!fx.reveal) return;
+    if (!fx.reveal || !view.spectator) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.closeReveal();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fx.reveal, fx.closeReveal]);
+  }, [fx.reveal, fx.closeReveal, view.spectator]);
 
   // Les autres joueurs, autour de la table, dans l'ordre du tour (tout le monde pour un spectateur).
   const seats = view.order.map((id) => view.players.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
@@ -474,7 +510,12 @@ export function Board({ view, onError, onLeave }: Props) {
               </button>
             )}
             {myTurn ? (
-              <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
+              <>
+              <fieldset className="action-lock" disabled={fx.pending}>
+                <ActionPanel view={view} me={me} others={others} attackable={attackable} label={label} act={act} dice={fx.dice} pickMode={pickMode} setPickMode={setPickMode} boardPick={!!pick || view.phase === "chooseRoom"} />
+              </fieldset>
+              {fx.pending && <span className="muted small">{t("waitReading")}</span>}
+              </>
             ) : (
               <>
                 <span className="label">{view.phase === "over" ? view.winText : t("turnOf", { name: label(current) })}</span>
@@ -484,15 +525,21 @@ export function Board({ view, onError, onLeave }: Props) {
           </section>
           <Log view={view}>
             {fx.announce && !fx.reveal && !dealing && (
-              <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label} />
+              <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label}>
+                {fx.announce.ok && !view.spectator && <OkButton seq={fx.announce.key} />}
+              </AnnounceBox>
             )}
           </Log>
         </aside>
       </div>
 
-      {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card} />}
+      {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card}>
+        {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} />}
+      </DrawnCard>}
       {fx.reveal && (
-        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={fx.closeReveal} />
+        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? fx.closeReveal : undefined}>
+          {!view.spectator && <OkButton seq={fx.reveal.key} />}
+        </RevealAnimation>
       )}
       {fx.banner && (
         <div className="overlay overlay--soft">
@@ -615,7 +662,7 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
   );
 }
 
-interface Walk { key: number; player: string; from: string; to: string; speed: number }
+interface Walk { key: number; player: string; from: string; to: string }
 
 /** Un pion qui marche d'une pièce à l'autre, en passant par les escaliers ou échelles du thème s'il change d'aile. */
 function Walker({ walk, area, wingOf, pawnId, onDone }: {
@@ -650,7 +697,7 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
     const dist = [0];
     for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
     const total = dist.at(-1)! || 1;
-    const ms = Math.min(2400, Math.max(800, total * 2.4)) * walk.speed;
+    const ms = Math.min(2400, Math.max(800, total * 2.4));
     const anim = el.animate(
       pts.map((p, i) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`, offset: dist[i] / total })),
       { duration: ms, easing: "ease-in-out", fill: "forwards" },
@@ -802,7 +849,7 @@ function CardFace({ deck, deckName, card, style }: { deck: string; deckName: str
  * L'action en cours, mise en avant en tête du journal (« A attaque B », puis les dégâts) :
  * le plateau reste dégagé. Sur téléphone, elle s'affiche en bandeau en haut de l'écran.
  */
-function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (p?: PlayerView) => string }) {
+function AnnounceBox({ a, view, label, children }: { a: Announce; view: GameView; label: (p?: PlayerView) => string; children?: ReactNode }) {
   const { t, pawn: pawnOf } = useTheme();
   const p = (id: string) => view.players.find((x) => x.id === id);
   const who = (id: string) => {
@@ -818,7 +865,8 @@ function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (
   const style = { "--announce-ms": `${a.ms}ms` } as CSSProperties;
   return (
     // Le journal juste dessous est déjà lu par les lecteurs d'écran : pas de seconde lecture ici.
-    <div className="announce-slot" aria-hidden="true">
+    <div className="announce-slot">
+      <div aria-hidden="true">
       {a.kind === "say" && <div className="announce announce--text" style={style}>{a.text}</div>}
       {a.kind === "turn" && <div className="announce announce--text" style={style}>{t("turnOf", { name: label(p(a.player)) })}</div>}
       {a.kind === "attack" && (
@@ -838,11 +886,13 @@ function AnnounceBox({ a, view, label }: { a: Announce; view: GameView; label: (
           </div>
         </div>
       )}
+      </div>
+      {children}
     </div>
   );
 }
 
-function DrawnCard({ deck, deckName, card }: { deck: string; deckName: string; card: CardView | null }) {
+function DrawnCard({ deck, deckName, card, children }: { deck: string; deckName: string; card: CardView | null; children?: ReactNode }) {
   const { deckColor, icon } = useTheme();
   return (
     <div className="overlay overlay--soft">
@@ -854,6 +904,7 @@ function DrawnCard({ deck, deckName, card }: { deck: string; deckName: string; c
           </div>
           {card && <CardFace deck={deck} deckName={deckName} card={card} />}
         </div>
+        {children}
       </div>
     </div>
   );

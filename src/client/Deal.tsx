@@ -5,6 +5,8 @@ import { Avatar } from "./Lobby";
 import { Icon, useTheme } from "./theme";
 import { Pawn } from "./Pawn";
 import { playSound } from "./sound";
+import { OkButton } from "./OkButton";
+import { DEAL_SEQ } from "../shared/pace";
 
 type Stage = "shuffle" | "deal" | "reveal";
 
@@ -55,6 +57,11 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Tout le monde a cliqué « OK » : le serveur a clos la distribution avant la fin prévue.
+  useEffect(() => {
+    if (view.dealRemainingMs === null) onDone();
+  }, [view.dealRemainingMs, onDone]);
 
   // Petits bruits de cartes, à chaque étape.
   useEffect(() => {
@@ -137,8 +144,11 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
       </div>
 
       {stage === "reveal" && (
-        <div className="deal-timer" aria-hidden>
-          <i style={{ width: `${(100 * revealLeft) / DEAL_STEPS.reveal}%` }} />
+        <div className="deal-bottom">
+          {me && <OkButton seq={DEAL_SEQ} />}
+          <div className="deal-timer" aria-hidden>
+            <i style={{ width: `${(100 * revealLeft) / DEAL_STEPS.reveal}%` }} />
+          </div>
         </div>
       )}
     </div>

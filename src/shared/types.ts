@@ -384,6 +384,8 @@ export interface GameView {
   villainKoGoal: number;
   /** Mode révélation : temps restant de la distribution des cartes (ms), null une fois finie. */
   dealRemainingMs: number | null;
+  /** Annonces que tous les joueurs concernés ont validées : les écrans passent à la suivante. */
+  skipped: number[];
   /** Temps restant pour le tour en cours (ms), null sans limite ou hors partie. */
   turnRemainingMs: number | null;
   /** Statistiques de la partie, seulement une fois terminée (elles trahiraient les camps avant). */

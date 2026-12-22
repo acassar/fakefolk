@@ -4,7 +4,8 @@ import type {
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
-import { MAX_BACKLOG_MS, paceOf } from "../shared/pace";
+import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
+import { Screen } from "./screens";
 import { pawnsOf } from "../shared/pawns";
 import { attackBase, moveTotal } from "../shared/dice";
 import { randomBytes } from "node:crypto";
@@ -105,8 +106,11 @@ export class Game {
   private stats: GameStats | null = null;
   private log: (LogEntry & { to?: string[] })[] = [];
   private events: (GameEvent & { to?: string[]; except?: string[] })[] = [];
-  private pacedSeq = 0;
-  private busyUntil = new Map<string, number>();
+  /** File d'affichage de chaque écran humain, plus celui des spectateurs ("*"). */
+  private screens = new Map<string, Screen>();
+  /** « OK » déjà reçus par annonce, et annonces terminées parce que tout le monde a cliqué. */
+  private oks = new Map<number, Set<string>>();
+  private skipped: number[] = [];
   private seq = 0;
 
   constructor(code: string, config: GameConfig, rng: Rng = secureRandom, now: () => number = Date.now) {
@@ -145,32 +149,53 @@ export class Game {
   }
 
   /**
-   * Instant où les annonces déjà envoyées auront fini de s'afficher chez les joueurs : les bots attendent
-   * jusque-là avant de jouer, pour qu'on ait le temps de lire ce qu'il se passe.
+   * Instant où les annonces déjà envoyées auront fini de s'afficher chez les joueurs (ou chez `forId`) :
+   * les bots attendent jusque-là avant de jouer, pour qu'on ait le temps de lire ce qu'il se passe.
    */
   screenBusyUntil(forId?: string): number {
     const now = this.now();
-    // Calendrier de chaque écran humain (les messages privés n'occupent que leurs destinataires),
-    // plus celui des spectateurs ("*"), qui ne voient que le public.
-    const viewers = [...this.players.filter((pl) => !pl.bot).map((pl) => pl.id), "*"];
-    for (const id of viewers) this.busyUntil.set(id, Math.max(this.busyUntil.get(id) ?? 0, now));
-    for (const e of this.events) {
-      if (e.seq <= this.pacedSeq) continue;
-      for (const id of viewers) {
-        if (e.to ? !e.to.includes(id) : e.except?.includes(id)) continue;
-        this.busyUntil.set(id, this.busyUntil.get(id)! + paceOf(e, id === "*" ? undefined : id));
-      }
+    const screen = forId === undefined ? undefined : this.screens.get(forId);
+    if (screen) return screen.busyUntil(now);
+    return Math.max(now, ...[...this.screens.values()].map((s) => s.busyUntil(now)));
+  }
+
+  /**
+   * Un joueur a cliqué « OK » sur une annonce. Quand tous les humains connectés qui la voient l'ont fait,
+   * elle se termine sur tous les écrans. Les bots et les spectateurs ne comptent pas.
+   */
+  acknowledge(id: string, seq: number) {
+    const deal = seq === DEAL_SEQ;
+    const ev = deal ? undefined : this.events.find((e) => e.seq === seq);
+    if (deal ? this.dealRemainingMs <= 0 : !ev || !hasOk(ev) || this.skipped.includes(seq)) return;
+    const concerned = this.players.filter((p) => !p.bot && p.connected && (!ev || this.sees(p.id, ev))).map((p) => p.id);
+    if (!concerned.includes(id)) return;
+    const oks = this.oks.get(seq) ?? new Set<string>();
+    this.oks.set(seq, oks.add(id));
+    if (!concerned.every((p) => oks.has(p))) return;
+    this.oks.delete(seq);
+    if (deal) {
+      this.dealUntil = this.now();
+      return;
     }
-    // Comme l'écran, qui accélère au-delà d'un certain retard.
-    for (const id of viewers) this.busyUntil.set(id, Math.min(this.busyUntil.get(id)!, now + MAX_BACKLOG_MS));
-    this.pacedSeq = this.seq;
-    if (forId && this.busyUntil.has(forId) && viewers.includes(forId)) return this.busyUntil.get(forId)!;
-    return Math.max(...viewers.map((id) => this.busyUntil.get(id)!));
+    this.skipped.push(seq);
+    if (this.skipped.length > 50) this.skipped.shift();
+    for (const s of this.screens.values()) s.skip(seq, this.now());
+  }
+
+  private sees(id: string, e: { to?: string[]; except?: string[] }) {
+    return e.to ? e.to.includes(id) : !e.except?.includes(id);
   }
 
   private emit(ev: DistributiveOmit<GameEvent, "seq">, to?: string[], except?: string[]) {
-    this.events.push({ ...(ev as GameEvent), seq: ++this.seq, to, except });
+    const event = { ...(ev as GameEvent), seq: ++this.seq, to, except };
+    this.events.push(event);
     if (this.events.length > 150) this.events.shift();
+    for (const viewer of [...this.players.filter((p) => !p.bot).map((p) => p.id), "*"]) {
+      if (!this.sees(viewer, event)) continue;
+      const screen = this.screens.get(viewer) ?? new Screen();
+      this.screens.set(viewer, screen);
+      screen.push(event.seq, paceOf(event, viewer), this.now());
+    }
   }
 
   private p(id: string): Player {
@@ -488,8 +513,8 @@ export class Game {
     this.startedAt = this.now();
     if (this.settings.revealMode) this.dealUntil = this.now() + DEAL_MS;
     this.current!.stats.turns++;
-    this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
+    this.startTurnClock();
     this.say(`${this.t("logStart")} ${this.config.description ?? ""}`.trim(), undefined, false);
     if (this.settings.revealMode) this.say(this.t("logRevealMode"), undefined, false);
     if (this.settings.turnSeconds) {
@@ -716,13 +741,13 @@ export class Game {
       this.emit({ kind: "draw", player: me.id, deck: card.deck, card: view }, [me.id]);
       this.emit({ kind: "draw", player: me.id, deck: card.deck, card: null }, undefined, [me.id]);
       this.say(this.t("logDrawSecret", { name: this.label(me), deck: deckName }));
-      this.say(this.t("logYourCard", { deck: deckName, card: card.name, text: card.text }), [me.id]);
+      this.say(this.t("logYourCard", { deck: deckName, card: card.name, text: card.text }), [me.id], false);
       this.pendingCard = card;
       this.phase = "cardTarget";
       return;
     }
     this.emit({ kind: "draw", player: me.id, deck: card.deck, card: view });
-    this.say(this.t("logDraw", { name: this.label(me), card: card.name, text: card.text }));
+    this.say(this.t("logDraw", { name: this.label(me), card: card.name, text: card.text }), undefined, false);
     if (this.targetsFor(me, card).length && this.needsTarget(card)) {
       this.pendingCard = card;
       this.phase = "cardTarget";
@@ -1091,8 +1116,8 @@ export class Game {
     this.phase = "move";
     this.lastRoll = null;
     this.current!.stats.turns++;
-    this.startTurnClock();
     this.emit({ kind: "turn", player: this.current!.id });
+    this.startTurnClock();
     this.say(this.t("logTurn", { name: this.label(this.current!) }), undefined, false);
   }
 
@@ -1140,6 +1165,7 @@ export class Game {
       villainKoGoal: this.villainKoGoal,
       turnRemainingMs: this.turnRemainingMs,
       dealRemainingMs: this.dealRemainingMs || null,
+      skipped: [...this.skipped],
       events: this.events
         .filter((e) => (!e.to || e.to.includes(forId)) && !e.except?.includes(forId))
         .map(({ to, except, ...e }) => e as GameEvent),
