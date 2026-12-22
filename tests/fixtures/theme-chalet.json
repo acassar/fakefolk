@@ -1,0 +1,935 @@
+{
+  "name": "Le Chalet Maudit",
+  "description": "Une tempête de neige vous coupe du monde. À minuit, certains d'entre vous ne sont plus tout à fait eux-mêmes.",
+  "camps": {
+    "hero": {
+      "win": [{"type": "ko", "camp": "villain", "min": "all"}],
+      "name": "Les Fêtards",
+      "description": "Gagnent quand tous les Possédés sont KO."
+    },
+    "villain": {
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-8": 3, "9+": 4}}],
+      "name": "Les Possédés",
+      "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO."
+    },
+    "neutral": {
+      "name": "Les Pique-assiettes",
+      "description": "Gagnent s'ils ont rempli leur objectif secret à la fin."
+    }
+  },
+  "objectives": [
+    {
+      "id": "survive",
+      "name": "Survivant",
+      "text": "Être encore debout à la fin de la partie.",
+      "all": [{"type": "alive"}]
+    },
+    {
+      "id": "collect",
+      "name": "Collectionneur",
+      "text": "Posséder au moins 3 objets à la fin de la partie.",
+      "all": [{"type": "count", "what": "items", "min": 3}]
+    },
+    {
+      "id": "firstblood",
+      "name": "Opportuniste",
+      "text": "Mettre KO quelqu'un pendant ton propre tour.",
+      "all": [{"type": "count", "what": "kosOnOwnTurn", "min": 1}]
+    }
+  ],
+  "wings": [
+    "Étage",
+    "Rez-de-chaussée",
+    "Sous-sol"
+  ],
+  "rooms": [
+    {
+      "id": "cave",
+      "name": "Cave à vin",
+      "dice": [
+        2,
+        3
+      ],
+      "text": "Pioche une carte Bouteille.",
+      "effect": {
+        "type": "draw",
+        "deck": "bouteille"
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%235a3420\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cellipse%20cx=\"22\"%20cy=\"44\"%20rx=\"14\"%20ry=\"18\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M8%2036h28M8%2052h28\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cellipse%20cx=\"22\"%20cy=\"44\"%20rx=\"5\"%20ry=\"6\"%20fill=\"%235a3420\"%20stroke=\"%2316120d\"%20stroke-width=\"1.5\"/%3E%3Cpath%20d=\"M46%2062V30l3-6v-8h4v8l3%206v32z\"%20fill=\"%23cc6b8f\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3Cpath%20d=\"M58%2062V36l2-5v-7h3v7l2%205v26z\"%20fill=\"%235ec79a\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3C/g%3E%3C/svg%3E"
+    },
+    {
+      "id": "jacuzzi",
+      "name": "Jacuzzi de la terrasse",
+      "dice": [
+        4,
+        5
+      ],
+      "text": "Soigne-toi de 2 PV.",
+      "effect": {
+        "type": "heal",
+        "amount": 2
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%237fb6e6\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M22%2020c-3-4%203-6%200-10M36%2018c-3-4%203-6%200-10M50%2020c-3-4%203-6%200-10\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M8%2036h56l-5%2022a6%206%200%200%201-6%205H19a6%206%200%200%201-6-5z\"%20fill=\"%23f3ede3\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M10%2038h52v4H10z\"%20fill=\"%234fd1b5\"/%3E%3Ccircle%20cx=\"24\"%20cy=\"32\"%20r=\"3\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"44\"%20cy=\"30\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"34\"%20cy=\"27\"%20r=\"2\"%20fill=\"none\"%20stroke=\"%234fd1b5\"%20stroke-width=\"2\"/%3E%3C/g%3E%3C/svg%3E"
+    },
+    {
+      "id": "cuisine",
+      "name": "Cuisine",
+      "dice": [
+        6
+      ],
+      "text": "Pioche une carte Apéro.",
+      "effect": {
+        "type": "draw",
+        "deck": "apero"
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23e0a43c\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M26%2018c-3-4%203-6%200-10M38%2018c-3-4%203-6%200-10\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Crect%20x=\"12\"%20y=\"24\"%20width=\"40\"%20height=\"24\"%20rx=\"4\"%20fill=\"%2393a4bb\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M8%2028h4M52%2028h6\"%20stroke=\"%2316120d\"%20stroke-width=\"3\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M6%2054h60v8H6z\"%20fill=\"%233a4659\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M40%2052l22-10v10z\"%20fill=\"%23efe36b\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"%20stroke-linejoin=\"round\"/%3E%3Ccircle%20cx=\"52\"%20cy=\"48\"%20r=\"1.5\"%20fill=\"%2316120d\"/%3E%3C/g%3E%3C/svg%3E"
+    },
+    {
+      "id": "salon",
+      "name": "Salon et cheminée",
+      "dice": [
+        8
+      ],
+      "text": "Pioche une carte Ragot et donne-la en secret.",
+      "effect": {
+        "type": "draw",
+        "deck": "ragot"
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23e5533d\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M8%2014h56v8H8z\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M12%2022h48v42H12z\"%20fill=\"%2393a4bb\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M22%2064V36a14%2014%200%200%201%2028%200v28z\"%20fill=\"%2316120d\"/%3E%3Cpath%20d=\"M36%2062c-9%200-11-8-6-14%201%204%203%205%204%204-1-6%202-10%206-13-1%206%206%209%205%2015-1%205-4%208-9%208z\"%20fill=\"%23f08a3c\"/%3E%3Cpath%20d=\"M36%2062c-4%200-5-4-2-7%201%202%202%202%203%201%200-2%201-3%202-4%201%203%202%204%201%206-1%203-2%204-4%204z\"%20fill=\"%23efe36b\"/%3E%3C/g%3E%3C/svg%3E"
+    },
+    {
+      "id": "garage",
+      "name": "Garage à skis",
+      "dice": [
+        9
+      ],
+      "text": "Pioche une carte Bagarre.",
+      "effect": {
+        "type": "draw",
+        "deck": "bagarre"
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23d9e3ee\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M16%2064L30%206M26%2064L40%206\"%20stroke=\"%23e5533d\"%20stroke-width=\"5\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M13%2062q-3%204%202%204M23%2062q-3%204%202%204\"%20stroke=\"%23e5533d\"%20stroke-width=\"4\"%20fill=\"none\"%20stroke-linecap=\"round\"/%3E%3Cpath%20d=\"M50%2010v54M60%2010v54\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2.5\"/%3E%3Ccircle%20cx=\"50\"%20cy=\"56\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"/%3E%3Ccircle%20cx=\"60\"%20cy=\"56\"%20r=\"4\"%20fill=\"none\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M47%2010h6M57%2010h6\"%20stroke=\"%2316120d\"%20stroke-width=\"4\"%20stroke-linecap=\"round\"/%3E%3C/g%3E%3C/svg%3E"
+    },
+    {
+      "id": "grenier",
+      "name": "Grenier",
+      "dice": [
+        10
+      ],
+      "text": "Inflige 2 dégâts à quelqu'un, ou soigne-toi de 1 PV.",
+      "effect": {
+        "type": "hurtOrHeal",
+        "damage": 2,
+        "heal": 1
+      },
+      "image": "data:image/svg+xml,%3Csvg%20xmlns=\"http://www.w3.org/2000/svg\"%20viewBox=\"0%200%2072%2072\"%3E%3Crect%20width=\"72\"%20height=\"72\"%20fill=\"%23b3a5f5\"/%3E%3Crect%20y=\"62\"%20width=\"72\"%20height=\"10\"%20fill=\"%23000\"%20opacity=\".15\"/%3E%3Cg%20transform=\"translate(7.2%207.2)%20scale(.8)\"%20fill=\"none\"%3E%3Cpath%20d=\"M4%2030%20L36%206%20L68%2030\"%20stroke=\"%23d9b98c\"%20stroke-width=\"4\"%20fill=\"none\"%20stroke-linejoin=\"round\"/%3E%3Cpath%20d=\"M14%2023v41M58%2023v41\"%20stroke=\"%238a5636\"%20stroke-width=\"4\"/%3E%3Crect%20x=\"18\"%20y=\"40\"%20width=\"36\"%20height=\"22\"%20rx=\"3\"%20fill=\"%238a5636\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Cpath%20d=\"M18%2046h36\"%20stroke=\"%2316120d\"%20stroke-width=\"2\"/%3E%3Crect%20x=\"32\"%20y=\"43\"%20width=\"8\"%20height=\"7\"%20rx=\"1.5\"%20fill=\"%23efe36b\"%20stroke=\"%2316120d\"%20stroke-width=\"1.5\"/%3E%3Cpath%20d=\"M24%2016l5%204M45%2013l3%206\"%20stroke=\"%23a9b3c1\"%20stroke-width=\"1.2\"/%3E%3C/g%3E%3C/svg%3E"
+    }
+  ],
+  "decks": [
+    {
+      "id": "apero",
+      "name": "Apéro",
+      "description": "Le réconfort du chalet : des soins et des objets qui protègent. Plutôt de bonnes surprises.",
+      "cards": [
+        {
+          "id": "raclette",
+          "name": "Raclette généreuse",
+          "text": "Tout le monde dans ta pièce se soigne de 1 PV.",
+          "copies": 2,
+          "do": [{"type": "heal", "who": "room", "amount": 1}]
+        },
+        {
+          "id": "tisane",
+          "name": "Tisane réconfortante",
+          "text": "Soigne-toi de 3 PV.",
+          "copies": 2,
+          "do": [{"type": "heal", "who": "self", "amount": 3}]
+        },
+        {
+          "id": "vinchaud",
+          "name": "Thermos de vin chaud",
+          "text": "Objet : +2 PV max.",
+          "copies": 2,
+          "item": {"maxHp": 2}
+        },
+        {
+          "id": "plaid",
+          "name": "Plaid en laine",
+          "text": "Objet : tu subis 1 dégât de moins par attaque.",
+          "copies": 2,
+          "item": {"defense": 1}
+        },
+        {
+          "id": "chips",
+          "name": "Chips au paprika",
+          "text": "Objet : tes attaques ratées infligent quand même 1 dégât.",
+          "copies": 1,
+          "item": {"missToOne": true}
+        },
+        {
+          "id": "fondue",
+          "name": "Fondue partagée",
+          "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
+          "copies": 2,
+          "target": "other",
+          "do": [
+            {"type": "heal", "who": "target", "amount": 2, "log": "{name} est soigné(e) de {amount} {hp}."},
+            {"type": "heal", "who": "self", "amount": 1}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bagarre",
+      "name": "Bagarre",
+      "description": "Les coups bas : des armes et des attaques pour blesser les autres. À garder pour ses ennemis.",
+      "cards": [
+        {
+          "id": "raquette",
+          "name": "Raquette de ping-pong",
+          "text": "Objet : +1 dégât par attaque.",
+          "copies": 2,
+          "item": {"attackBonus": 1}
+        },
+        {
+          "id": "batte",
+          "name": "Crosse de hockey",
+          "text": "Objet : +1 dégât par attaque.",
+          "copies": 1,
+          "item": {"attackBonus": 1}
+        },
+        {
+          "id": "boules",
+          "name": "Bataille de boules de neige",
+          "text": "1 dégât à tous les autres joueurs de ton aile.",
+          "copies": 2,
+          "do": [{"type": "damage", "who": "wingOthers", "amount": 1}]
+        },
+        {
+          "id": "fart",
+          "name": "Fart de ski renversé",
+          "text": "Un joueur au choix glisse jusque dans ta pièce.",
+          "copies": 2,
+          "target": "other",
+          "do": [{"type": "pull", "who": "target"}]
+        },
+        {
+          "id": "poussee",
+          "name": "Poussée dans la poudreuse",
+          "text": "2 dégâts à un joueur de ton aile.",
+          "copies": 2,
+          "target": "wing",
+          "do": [{"type": "damage", "who": "target", "amount": 2, "log": "{self} vise {name}."}]
+        },
+        {
+          "id": "petard",
+          "name": "Pétard mal allumé",
+          "text": "3 dégâts à un joueur… sauf sur un 1 ou 2 au dé, où c'est toi qui les prends.",
+          "copies": 2,
+          "target": "other",
+          "do": [
+            {
+              "type": "roll",
+              "on": [1, 2],
+              "then": [
+                {
+                  "type": "damage",
+                  "who": "self",
+                  "amount": 3,
+                  "log": "Dé : {roll}. Ça lui revient dans la figure !"
+                }
+              ],
+              "else": [
+                {
+                  "type": "damage",
+                  "who": "target",
+                  "amount": 3,
+                  "log": "Dé : {roll}. {name} prend {amount} dégâts."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bouteille",
+      "name": "Bouteille",
+      "description": "La loterie de la cave : un bon cru, une piquette ou un vol d'objet. Ça peut tourner dans les deux sens.",
+      "cards": [
+        {
+          "id": "grandcru",
+          "name": "Grand cru",
+          "text": "Soigne-toi de 3 PV.",
+          "copies": 2,
+          "do": [{"type": "heal", "who": "self", "amount": 3}]
+        },
+        {
+          "id": "piquette",
+          "name": "Piquette",
+          "text": "Tu perds 2 PV.",
+          "copies": 2,
+          "do": [{"type": "damage", "who": "self", "amount": 2}]
+        },
+        {
+          "id": "mystere",
+          "name": "Bouteille mystère",
+          "text": "Vole un objet au joueur de ton choix.",
+          "copies": 2,
+          "target": "otherWithItems",
+          "do": [{"type": "stealItem", "who": "target"}]
+        },
+        {
+          "id": "genepi",
+          "name": "Génépi maison",
+          "text": "Lance un dé : pair, +2 PV ; impair, -2 PV.",
+          "copies": 3,
+          "do": [
+            {
+              "type": "roll",
+              "on": [2, 4, 6],
+              "then": [{"type": "heal", "who": "self", "amount": 2, "log": "Dé : {roll}. Bonne pioche !"}],
+              "else": [{"type": "damage", "who": "self", "amount": 2, "log": "Dé : {roll}. Fallait pas."}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ragot",
+      "name": "Ragot",
+      "description": "Les rumeurs : on glisse la carte en secret à un joueur, qui réagit selon son camp. Utile pour démasquer les autres.",
+      "cards": [
+        {
+          "id": "r1",
+          "name": "Regard fuyant",
+          "text": "Si tu es Possédé, perds 1 PV.",
+          "copies": 2,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "villain",
+              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
+            }
+          ]
+        },
+        {
+          "id": "r2",
+          "name": "Trop gentil pour être honnête",
+          "text": "Si tu es Fêtard, perds 1 PV.",
+          "copies": 1,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "hero",
+              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
+            }
+          ]
+        },
+        {
+          "id": "r3",
+          "name": "Racket amical",
+          "text": "Si tu n'es pas Fêtard, donne-moi un objet, ou perds 1 PV si tu n'en as pas.",
+          "copies": 2,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "not-hero",
+              "then": [
+                {
+                  "type": "stealItem",
+                  "who": "target",
+                  "log": "{name} donne {card} à {self}.",
+                  "else": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "r4",
+          "name": "Toujours là quand il y a à manger",
+          "text": "Si tu es Pique-assiette, perds 2 PV.",
+          "copies": 1,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "neutral",
+              "then": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
+            }
+          ]
+        },
+        {
+          "id": "r5",
+          "name": "Câlin sincère",
+          "text": "Si tu es Fêtard, soigne-toi de 1 PV.",
+          "copies": 1,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "hero",
+              "then": [{"type": "heal", "who": "target", "amount": 1, "log": "{name} récupère {amount} {hp}."}]
+            }
+          ]
+        },
+        {
+          "id": "r6",
+          "name": "Sourire en coin",
+          "text": "Si tu n'es pas Possédé, perds 1 PV.",
+          "copies": 1,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "not-villain",
+              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
+            }
+          ]
+        },
+        {
+          "id": "r7",
+          "name": "Les yeux rouges",
+          "text": "Si tu es Possédé, soigne-toi de 1 PV.",
+          "copies": 1,
+          "target": "other",
+          "secret": true,
+          "do": [
+            {
+              "type": "ifCamp",
+              "who": "target",
+              "camp": "villain",
+              "then": [{"type": "heal", "who": "target", "amount": 1, "log": "{name} récupère {amount} {hp}."}]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "retard",
+      "name": "Le Retardataire",
+      "hp": 12,
+      "objective": "survive",
+      "quote": "J'arrive dans 5 minutes !",
+      "powers": [
+        {
+          "name": "À la bourre",
+          "text": "Joue en dernier, mais ne peut pas être attaqué avant son premier tour.",
+          "when": "passive",
+          "mods": {"playsLast": true, "untargetableBeforeFirstTurn": true}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q2-16 20-17q18 1 20 17q-6-8-10-6q-4-6-10-3q-6-4-11 1q-5-1-9 8z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M50 26q3 5 0 7q-3-2 0-7z%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2252%22 cy=%2214%22 r=%228%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M52 9v5l3 2%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "gourmand",
+      "name": "Le Gourmand",
+      "hp": 11,
+      "objective": "collect",
+      "quote": "Tu finis pas ton assiette ?",
+      "powers": [
+        {
+          "name": "Estomac sur pattes",
+          "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
+          "when": "passive",
+          "mods": {"cardHealBonus": 1}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M18 22q-4-12 8-10q2-6 6-6t6 6q12-2 8 10z%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23C68642%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 37q4-4 8 0M35 37q4-4 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cellipse cx=%2234%22 cy=%2248%22 rx=%223.2%22 ry=%222.6%22 fill=%22%23F07C8C%22/%3E%3Cpath d=%22M54 30v22M51 30v6q0 3 3 3t3-3v-6%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "debatteur",
+      "name": "Le Débatteur",
+      "hp": 11,
+      "objective": "firstblood",
+      "quote": "Techniquement, j'ai raison.",
+      "powers": [
+        {
+          "name": "Mauvaise foi",
+          "text": "Si son attaque rate, il relance automatiquement une fois.",
+          "when": "passive",
+          "mods": {"rerollMiss": true}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 34q0-22 21-22t21 22q-3-9-9-11q-12 4-24 0q-6 3-9 11z%22 fill=%22%232B2B2B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F1C27D%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 1M35 27l9-3%22 stroke=%22%232B2118%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 46q6 2 12-3%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Crect x=%2218.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2232.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "dormeur",
+      "name": "La Marmotte",
+      "hp": 12,
+      "objective": "survive",
+      "quote": "Je ferme juste les yeux deux minutes.",
+      "powers": [
+        {
+          "name": "Sieste",
+          "text": "Au lieu de se déplacer, peut passer son tour pour se soigner de 2 PV.",
+          "when": "insteadOfMove",
+          "log": "{name} fait la sieste.",
+          "do": [{ "type": "heal", "who": "self", "amount": 2 }]
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q2-22 24-20q14 2 19 -6q4 10-3 16q3 4 2 10z%22 fill=%22%234E7BD9%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2255%22 cy=%227%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23FFDBAC%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 36q4 3 8 0M35 36q4 3 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M47 50h6l-6 6h6M54 42h4l-4 4h4%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 fill=%22none%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "radin",
+      "name": "Le Sans-portefeuille",
+      "hp": 12,
+      "objective": "collect",
+      "quote": "Tu me dépannes ? Je te rembourse demain.",
+      "powers": [
+        {
+          "name": "Tu me dépannes ?",
+          "text": "Quand il met quelqu'un KO, récupère 2 objets au lieu d'un.",
+          "when": "passive",
+          "mods": {"lootCount": 2}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M10 28q4-14 22-14t22 14q-10-4-22-4t-22 4z%22 fill=%22%238A8F6A%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 29q5-4 9-1M35 28q4-3 9 1%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M25 45q3 3 7 0q4 3 7 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2253%22 cy=%2252%22 r=%227%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M53 48v8%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M51 50h4M51 54h4%22 stroke=%22%232B2118%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M48 46l10 12%22 stroke=%22%23D9534F%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "perdu",
+      "name": "La Boussole cassée",
+      "hp": 12,
+      "objective": "firstblood",
+      "quote": "C'est par là, j'en suis sûr(e).",
+      "powers": [
+        {
+          "name": "Perdu(e) sans GPS",
+          "text": "Sur un 7, va dans une pièce au hasard au lieu de choisir.",
+          "when": "passive",
+          "mods": {"randomOnSeven": true}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q0-18 20-18t20 18q-4-6-8-6l-3-5-4 5-5-6-4 6-4-4-3 5q-6 0-9 5z%22 fill=%22%23D9822B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E0AC69%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M25 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5M39 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 fill=%22none%22/%3E%3Cpath d=%22M25 46q2-2 4 0t4 0t4 0t3 0%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ctext x=%2249%22 y=%2218%22 font-family=%22Georgia,serif%22 font-weight=%22700%22 font-size=%2218%22 fill=%22%232B2118%22%3E%3F%3C/text%3E%3Ccircle cx=%2210%22 cy=%2252%22 r=%227%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M7 56l3-8 3 8-3-2z%22 fill=%22%23D9534F%22 stroke=%22%232B2118%22 stroke-width=%221%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "rancunier",
+      "name": "Le Rancunier",
+      "hp": 11,
+      "objective": "survive",
+      "quote": "Je m'en souviendrai.",
+      "powers": [
+        {
+          "name": "Rancune tenace",
+          "text": "Quand il survit à une attaque, l'attaquant perd 1 PV.",
+          "when": "attacked",
+          "log": "{name} a la rancune tenace !",
+          "do": [{ "type": "damage", "who": "attacker", "amount": 1 }]
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M13 30q1-16 19-16t19 16q-6-6-19-6t-19 6z%22 fill=%22%233A2A1E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23A86B45%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 4M44 28l-9 4%22 stroke=%22%232B2118%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 48q6-5 12 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M42 12a5 5 0 0 1 8-3a5 5 0 0 1 9 3a4 4 0 0 1-1 8h-15a4 4 0 0 1-1-8z%22 fill=%22%238E97A8%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M50 20l-2 5h3l-2 5%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 fill=%22none%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "paparazzi",
+      "name": "Le Paparazzi",
+      "hp": 12,
+      "objective": "collect",
+      "quote": "Bouge pas, c'est pour la story !",
+      "powers": [
+        {
+          "name": "Toujours le téléphone",
+          "text": "Une fois par partie, découvre en secret le camp d'un joueur.",
+          "when": "turn", "uses": 1, "target": "other",
+          "do": [{ "type": "peekCamp", "who": "target" }]
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q1-18 21-18t21 18q-6-6-21-6t-21 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 24q2-4 8-4l2 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F2C9A0%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%2234%22 height=%2215%22 rx=%223%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2219%22 y=%2224%22 width=%228%22 height=%224%22 rx=%221%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2234.5%22 r=%225.5%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2234%22 cy=%2232.5%22 r=%221.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M51 22l3-3M53 27h4M51 32l3 3%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "bricoleur",
+      "name": "Le Bricoleur",
+      "hp": 8,
+      "objective": "firstblood",
+      "quote": "Attends, je peux réparer ça.",
+      "powers": [
+        {
+          "name": "Bleu de travail",
+          "text": "Encaisse 1 dégât de moins à chaque attaque.",
+          "when": "passive",
+          "mods": {"defense": 1}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 28q0-18 20-18t20 18z%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Crect x=%228%22 y=%2226%22 width=%2248%22 height=%225%22 rx=%222.5%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M32 10v16%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M25 44q7 6 14 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 43q5-4 10 0q5-4 10 0q-5 3-10 0q-5 3-10 0z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "dj",
+      "name": "La DJ",
+      "hp": 10,
+      "objective": "survive",
+      "quote": "Allez, une dernière chanson !",
+      "powers": [
+        {
+          "name": "Basses à fond",
+          "text": "Quand son attaque touche, elle inflige 1 dégât de plus.",
+          "when": "passive",
+          "mods": {"attackBonus": 1}
+        },
+        {
+          "name": "Toast de minuit",
+          "text": "Une fois révélé : regagne 4 PV.",
+          "camp": "hero",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+        },
+        {
+          "name": "Regard vide",
+          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "camp": "villain",
+          "when": "turn", "uses": 1,
+          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+        },
+        {
+          "name": "Dans les poches",
+          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "camp": "neutral",
+          "when": "turn", "uses": 1, "target": "otherWithItems",
+          "do": [{ "type": "stealItem", "who": "target" }]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%224.5%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%23B062D9%22 stroke-width=%222%22/%3E%3Cpath d=%22M15 26q0-12 17-12t17 12q-8-5-17-5t-17 5z%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%226%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2249%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M18 32h28v3q0 5-6 5t-7-5h-2q-1 5-7 5t-6-5z%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M21 34l3-1M37 34l3-1%22 stroke=%22%23fff%22 stroke-width=%221.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    }
+  ],
+  "theme": {
+    "fonts": {
+      "stylesheet": "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Fraunces:opsz,wght@9..144,700;9..144,800;9..144,900&display=swap",
+      "title": "\"Fraunces\", Georgia, serif",
+      "text": "\"Atkinson Hyperlegible\", system-ui, sans-serif"
+    },
+    "radius": {
+      "s": "6px",
+      "m": "12px",
+      "l": "20px"
+    },
+    "modes": [
+      {
+        "id": "nuit",
+        "name": "Nuit",
+        "colors": {
+          "background": "#121821",
+          "surface": "#1b2330",
+          "surfaceHigh": "#253042",
+          "border": "#3a4659",
+          "text": "#f3ede3",
+          "textMuted": "#a9b3c1",
+          "onColor": "#16120d",
+          "primary": "#f3ede3",
+          "onPrimary": "#16120d",
+          "accent": "#f08a3c",
+          "damage": "#e5533d",
+          "heal": "#5ec79a",
+          "board": "#5a3420",
+          "boardWing": "#8a5636",
+          "boardRoom": "#2a2019",
+          "boardLabel": "#fff4e6",
+          "veil": "rgba(8,11,16,0.72)",
+          "pieceShadow": "0 4px 0 rgba(0,0,0,0.45)",
+          "modalShadow": "0 24px 60px rgba(0,0,0,0.55)"
+        },
+        "camps": {
+          "hero": "#f2b134",
+          "villain": "#4a9be0",
+          "neutral": "#8fbf5a"
+        },
+        "decks": {
+          "apero": "#e0a43c",
+          "bagarre": "#e5533d",
+          "bouteille": "#cc6b8f",
+          "ragot": "#93a4bb"
+        },
+        "pawns": [
+          "#ff8a70",
+          "#4fd1b5",
+          "#efe36b",
+          "#b3a5f5",
+          "#f5a3cf",
+          "#d9b98c",
+          "#f3ede3",
+          "#7f8a99",
+          "#7ed957",
+          "#c084fc"
+        ]
+      },
+      {
+        "id": "neige",
+        "name": "Neige",
+        "colors": {
+          "background": "#f5f0e8",
+          "surface": "#fffaf2",
+          "surfaceHigh": "#ece4d6",
+          "border": "#cfc2ad",
+          "text": "#1f1a15",
+          "textMuted": "#5e5448",
+          "onColor": "#16120d",
+          "primary": "#1f1a15",
+          "onPrimary": "#fffaf2",
+          "accent": "#e8782c",
+          "damage": "#e0503a",
+          "heal": "#3fb07f",
+          "board": "#7a4528",
+          "boardWing": "#a8693f",
+          "boardRoom": "#e9d8bf",
+          "boardLabel": "#fff4e6",
+          "veil": "rgba(31,26,21,0.55)",
+          "pieceShadow": "0 4px 0 rgba(90,52,32,0.25)",
+          "modalShadow": "0 24px 60px rgba(31,26,21,0.25)"
+        },
+        "camps": {
+          "hero": "#e9a21c",
+          "villain": "#3f8fd6",
+          "neutral": "#86b84f"
+        },
+        "decks": {
+          "apero": "#dd9c2c",
+          "bagarre": "#e0503a",
+          "bouteille": "#cf6a90",
+          "ragot": "#8a9db6"
+        },
+        "pawns": [
+          "#ff8a70",
+          "#3cc2a5",
+          "#e3d33f",
+          "#9d8ef0",
+          "#f08fc3",
+          "#cfa871",
+          "#ffffff",
+          "#8a95a4",
+          "#5fbf3a",
+          "#a66be8"
+        ]
+      }
+    ],
+    "icons": {
+      "decks": {
+        "apero": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 18h18v-5L8 6 3 13z\"/><circle cx=\"9\" cy=\"14\" r=\"1.3\"/><circle cx=\"15\" cy=\"15\" r=\"1\"/></svg>",
+        "bagarre": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/></svg>",
+        "bouteille": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 2h4M10.5 2v4L8 10v11h8V10l-2.5-4V2M8 14h8\"/></svg>",
+        "ragot": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H10l-5 4v-4H4z\"/><path d=\"M9 10.5h.01M12 10.5h.01M15 10.5h.01\" stroke-width=\"3\"/></svg>"
+      },
+      "camps": {
+        "hero": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5l-5.3 2.9 1.2-6-4.5-4.1 6-.7z\"/></svg>",
+        "villain": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9.5 3.5 12 6l2.5-2.5M9.5 20.5 12 18l2.5 2.5\"/></svg>",
+        "neutral": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M7 2v6a2 2 0 0 0 4 0V2M9 10v12M17 22V2c-2 1.5-3 4-3 7s1 4 3 4\"/></svg>"
+      },
+      "actions": {
+        "attack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"6.5\"/><path d=\"M14.8 14.8 21 21\"/><circle cx=\"18.5\" cy=\"5.5\" r=\"1.5\"/></svg>"
+      }
+    },
+    "board": {
+      "top": "snowyRoof",
+      "walls": ["planks", "stripes", "stone"],
+      "floor": "planks",
+      "links": "stairs"
+    },
+    "texts": {
+      "logRerollMiss": "{name} rate… et conteste avec mauvaise foi. Relance !",
+      "logSevenLost": "{name} fait 7 mais se perd en route…"
+    }
+  }
+}

@@ -16,7 +16,7 @@ import { playBotStep } from "../src/server/bot";
 import type { GameConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
-  readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
+  readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"),
 );
 
 function seeded(seed: number) {
@@ -97,7 +97,8 @@ describe("bots", () => {
         expect(g.waitingFor).toEqual([]);
       }
     }
-  });
+    // Plus d'une centaine de parties entières : la CI dépasse parfois les 5 s par défaut.
+  }, 30000);
 
   it("un bot ne connaît pas les camps cachés des autres", () => {
     const g = soloWithBots(4);

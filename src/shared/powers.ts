@@ -17,6 +17,8 @@ export interface Mods {
   defense?: Amount;
   /** PV max en plus, et soin immédiat du même montant (objets seulement : un personnage a ses PV). */
   maxHp?: Amount;
+  /** PV en plus à chaque soin, d'où qu'il vienne. */
+  healBonus?: Amount;
   /** PV en plus à chaque soin venant d'une carte. */
   cardHealBonus?: Amount;
   /** Nombre d'objets pris à un joueur qu'on met KO (1 par défaut). */
@@ -31,10 +33,12 @@ export interface Mods {
   playsLast?: boolean;
   /** Ne peut pas être attaqué tant qu'il n'a pas joué. */
   untargetableBeforeFirstTurn?: boolean;
+  /** Attaque avec le d4 seul : de 1 à 4, sans jamais rater. */
+  d4Attack?: boolean;
 }
 
-const NUMBER_MODS = ["attackBonus", "defense", "maxHp", "cardHealBonus", "lootCount"] as const;
-const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn"] as const;
+const NUMBER_MODS = ["attackBonus", "defense", "maxHp", "healBonus", "cardHealBonus", "lootCount"] as const;
+const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn", "d4Attack"] as const;
 
 export type ResolvedMods = Record<(typeof NUMBER_MODS)[number], number> & Record<(typeof FLAG_MODS)[number], boolean>;
 
@@ -54,8 +58,23 @@ export type Effect = {
   log?: string;
 } & (
   /** `"full"` : retour aux PV max. `"same"` : autant que les dégâts auxquels on réagit. */
-  | { type: "heal"; who: Who; amount: Amount | "full" | "same" }
-  | { type: "damage"; who: Who; amount: Amount | "same" }
+  /** `"roll"` : la face du dernier dé lancé par `roll`. */
+  | { type: "heal"; who: Who; amount: Amount | "full" | "same" | "roll" }
+  | { type: "damage"; who: Who; amount: Amount | "same" | "roll" }
+  /** Les blessures du joueur deviennent égales à `amount` (blesse ou soigne). */
+  | { type: "setDamage"; who: Who; amount: Amount | "roll" }
+  /** Le porteur va dans la pièce de son choix au lieu de lancer les dés. */
+  | { type: "chooseRoom" }
+  /** À ce tour, le porteur peut aussi attaquer dans une aile voisine. */
+  | { type: "reach" }
+  /** Le porteur rejouera un tour complet juste après le sien. */
+  | { type: "extraTurn" }
+  /** Le porteur est révélé de force. */
+  | { type: "reveal" }
+  /** Note quelque chose sur le porteur, qu'un objectif pourra compter. */
+  | { type: "mark"; name: string }
+  /** Le porteur mise (ou change sa mise) sur le joueur visé, en secret. */
+  | { type: "designate"; who: Who }
   /** Avant qu'un voisin encaisse : le porteur prend une partie des dégâts à sa place. */
   | { type: "takeOver"; amount: Amount | "same" }
   /** Avant des dégâts qui mettraient le porteur KO : il reste à `hp` PV. */
@@ -87,7 +106,7 @@ export type Effect = {
 );
 
 /** Qui le joueur peut choisir. */
-export const TARGETS = ["other", "otherWithItems", "room", "wing"] as const;
+export const TARGETS = ["other", "otherWithItems", "room", "roomAndSelf", "wing"] as const;
 export type TargetKind = (typeof TARGETS)[number];
 
 export type PowerConfig = {
@@ -97,11 +116,16 @@ export type PowerConfig = {
   log?: string;
   /** Réservé à ce camp ; absent : le personnage l'a quel que soit son camp. */
   camp?: CampKind;
+  /** Agit même si son porteur ne s'est pas révélé (à réserver à ce qui ne trahit rien, ou qui le révèle). */
+  hidden?: boolean;
 } & (
   | { when: "passive"; mods: Mods }
   | {
-      /** Au plus une fois par tour. `turn` : bouton pendant son tour. `insteadOfMove` : à la place du déplacement, et le tour se termine. */
-      when: "turn" | "insteadOfMove";
+      /**
+       * Au plus une fois par tour. `turn` : bouton pendant son tour. `insteadOfMove`, `insteadOfAttack` :
+       * à la place du déplacement ou de l'attaque, et le tour se termine.
+       */
+      when: "turn" | "insteadOfMove" | "insteadOfAttack";
       /** Nombre d'utilisations par partie ; sans limite si absent. */
       uses?: Amount;
       /** Le joueur choisit un joueur, que les effets désignent par `target`. */
@@ -117,6 +141,8 @@ export type PowerConfig = {
       target?: TargetKind;
       do: Effect[];
     } & (
+      /** Quand un joueur tombe KO ; `first` : seulement pour le premier de la partie. */
+      | { when: "ko"; whose?: "roomOthers" | "others"; first?: boolean }
       /** Après avoir survécu à une attaque qui a fait des dégâts. */
       | { when: "attacked" }
       /** Après une attaque du porteur qui a fait des dégâts. */
@@ -130,7 +156,7 @@ export type PowerConfig = {
     ))
 );
 
-export type ActivePower = Extract<PowerConfig, { when: "turn" | "insteadOfMove" }>;
+export type ActivePower = Extract<PowerConfig, { when: "turn" | "insteadOfMove" | "insteadOfAttack" }>;
 export type TriggeredPower = Exclude<PowerConfig, ActivePower | { when: "passive" }>;
 export type When = TriggeredPower["when"];
 
@@ -186,7 +212,7 @@ export function combineMods(list: Mods[], players: number): ResolvedMods {
     for (const key in m) {
       const k = key as keyof Mods;
       if (k === "lootCount") out[k] = Math.max(out[k], amountFor(m[k], players));
-      else if (k === "attackBonus" || k === "defense" || k === "maxHp" || k === "cardHealBonus") out[k] += amountFor(m[k], players);
+      else if (k === "attackBonus" || k === "defense" || k === "maxHp" || k === "healBonus" || k === "cardHealBonus") out[k] += amountFor(m[k], players);
       else out[k] ||= !!m[k];
     }
   }
@@ -196,6 +222,9 @@ export function combineMods(list: Mods[], players: number): ResolvedMods {
 // ---------------------------------------------------------------- vérification
 
 const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+const natural = (v: unknown) => Number.isInteger(v) && (v as number) >= 0;
+const covers = (ranges: Record<string, number>, players: number) =>
+  Object.keys(ranges).some((range) => amountFor({ [range]: 1 }, players) === 1);
 const nonZeroInt = (v: unknown) => Number.isInteger(v) && v !== 0;
 export const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 export const quoted = (list: readonly string[]) => list.map((w) => `"${w}"`).join(", ");
@@ -205,12 +234,13 @@ const SIGNED = new Set(["attackBonus", "defense"]);
 
 /** Un entier, ou un par tranche couvrant toutes les tailles de table. */
 export function amountErrors(where: string, key: string, v: unknown): string[] {
-  const [valid, kind] = SIGNED.has(key) ? [nonZeroInt, "non nul"] : [posInt, "positif"];
+  // « uses » peut valoir 0 pour certaines tailles de table : le pouvoir n'y existe pas.
+  const [valid, kind] = SIGNED.has(key) ? [nonZeroInt, "non nul"] : key === "uses" ? [natural, "positif ou nul"] : [posInt, "positif"];
   if (valid(v)) return [];
   const bad = [`${where} : « ${key} » doit être un entier ${kind}, ou un par tranche ({ "4-5": 1, "6+": 2 }).`];
   if (!isObject(v) || !Object.entries(v).every(([range, n]) => RANGE.test(range) && valid(n))) return bad;
   for (let players = 4; players <= 10; players++)
-    if (!amountFor(v as Record<string, number>, players)) return [`${where} : « ${key} » ne dit rien pour ${players} joueurs.`];
+    if (!covers(v as Record<string, number>, players)) return [`${where} : « ${key} » ne dit rien pour ${players} joueurs.`];
   return [];
 }
 
@@ -227,6 +257,8 @@ export function modsErrors(where: string, mods: unknown): string[] {
 const GROUPS: Who[] = ["room", "roomOthers", "wingOthers"];
 /** Les réactions à des dégâts : `"same"` y désigne leur montant. */
 const HURTS = ["attacked", "attackHit", "beforeHurt", "hurt"];
+/** Les effets qui n'ont de sens que sur un bouton joué avant de bouger ou d'attaquer. */
+const AT_TURN: Partial<Record<Effect["type"], string>> = { chooseRoom: "turn", reach: "turn" };
 /** Les effets qui ne valent que pour une réaction précise. */
 const ONLY: Partial<Record<Effect["type"], { when: string; whose: string }>> = {
   takeOver: { when: "beforeHurt", whose: "roomOthers" },
@@ -247,6 +279,8 @@ export interface EffectScope {
   canBoost: boolean;
   /** La réaction qui porte la liste, et qui elle surveille. */
   trigger?: { when: unknown; whose: unknown };
+  /** Un dé a été lancé : `"roll"` en désigne la face. */
+  rolled?: boolean;
 }
 
 /** Ce que chaque effet demande, en plus de `who`. Oublier un effet ici est une erreur de compilation. */
@@ -260,6 +294,13 @@ const EFFECTS: Record<Effect["type"], { who: boolean; amounts?: string[]; drawn?
   endure: { who: false, amounts: ["hp"] },
   rerollAttack: { who: false },
   counterAttack: { who: false },
+  setDamage: { who: true, amounts: ["amount"] },
+  chooseRoom: { who: false },
+  reach: { who: false },
+  extraTurn: { who: false },
+  reveal: { who: false },
+  mark: { who: false },
+  designate: { who: true },
   pull: { who: true },
   roll: { who: false },
   ifCamp: { who: true },
@@ -273,10 +314,13 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
   if (!isObject(e) || !Object.hasOwn(EFFECTS, String(e.type))) return [`${where} : effet inconnu.`];
   const type = e.type as Effect["type"];
   const spec = EFFECTS[type];
-  const word = (type === "heal" && e.amount === "full") ||
+  const word = (e.amount === "roll" && ["heal", "damage", "setDamage"].includes(type) && !!scope.rolled) ||
+    (type === "heal" && e.amount === "full") ||
     (["heal", "damage", "takeOver"].includes(type) && e.amount === "same" && HURTS.includes(String(scope.trigger?.when)));
   const errors = word ? [] : (spec.amounts ?? []).flatMap((k) => amountErrors(where, k, e[k]));
   const only = ONLY[type];
+  if (AT_TURN[type] && scope.trigger?.when !== AT_TURN[type]) errors.push(`${where} : « ${type} » demande « when » : "${AT_TURN[type]}".`);
+  if (type === "mark" && !(typeof e.name === "string" && e.name)) errors.push(`${where} : « mark » demande un « name ».`);
   if (only && (scope.trigger?.when !== only.when || scope.trigger.whose !== only.whose))
     errors.push(`${where} : « ${type} » demande « when » : "${only.when}" et « whose » : "${only.whose}".`);
   // `ifCamp` juge un joueur à la fois : sa branche ne saurait pas lequel d'un groupe a été retenu.
@@ -297,8 +341,9 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
     errors.push(`${where} : « on » doit lister des faces de 1 à 6.`);
   if (type === "ifCamp" && !/^(not-)?(hero|villain|neutral)$/.test(String(e.camp))) errors.push(`${where} : « camp » invalide.`);
   if (type === "dealCard" && !scope.decks.includes(String(e.deck))) errors.push(`${where} : pioche « ${String(e.deck)} » inconnue.`);
-  if (type === "roll" || type === "ifCamp") errors.push(...effectListErrors(where, e.then, scope));
-  if (e.else !== undefined) errors.push(...effectListErrors(where, e.else, scope));
+  const inner = type === "roll" ? { ...scope, rolled: true } : scope;
+  if (type === "roll" || type === "ifCamp") errors.push(...effectListErrors(where, e.then, inner));
+  if (e.else !== undefined) errors.push(...effectListErrors(where, e.else, inner));
   return errors;
 }
 
@@ -307,11 +352,12 @@ export function effectListErrors(where: string, effects: unknown, scope: EffectS
   return effects.flatMap((e) => effectErrors(where, e, scope));
 }
 
-const WHEN = ["passive", "turn", "insteadOfMove", "attacked", "attackHit", "beforeHurt", "hurt", "draw"];
+const WHEN = ["passive", "turn", "insteadOfMove", "insteadOfAttack", "ko", "attacked", "attackHit", "beforeHurt", "hurt", "draw"];
 const WHOSE: Record<string, string[]> = {
   beforeHurt: ["self", "roomOthers"],
   hurt: ["self", "roomOthers", "others"],
   draw: ["self", "roomOthers"],
+  ko: ["roomOthers", "others"],
 };
 
 export function powerErrors(where: string, raw: unknown, decks: string[] = []): string[] {
@@ -321,6 +367,7 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   if (raw.log !== undefined && typeof raw.log !== "string") return [`${at} : « log » doit être un texte.`];
   if (raw.camp !== undefined && !["hero", "villain", "neutral"].includes(String(raw.camp)))
     return [`${at} : « camp » doit valoir "hero", "villain" ou "neutral".`];
+  if (raw.hidden !== undefined && typeof raw.hidden !== "boolean") return [`${at} : « hidden » doit valoir true ou false.`];
   if (raw.when === "passive") {
     const errors = modsErrors(at, raw.mods);
     if (isObject(raw.mods) && raw.mods.maxHp !== undefined) errors.push(`${at} : « maxHp » est réservé aux objets.`);
@@ -337,13 +384,13 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   const whose = WHOSE[String(raw.when)];
   if (raw.whose !== undefined && !whose?.includes(String(raw.whose)))
     errors.push(whose ? `${at} : « whose » doit valoir ${quoted(whose)}.` : `${at} : « whose » n'a pas de sens ici.`);
-  scope.trigger = { when: raw.when, whose: raw.whose ?? "self" };
+  scope.trigger = { when: raw.when, whose: raw.whose ?? (raw.when === "ko" ? "others" : "self") };
   if (raw.target !== undefined) {
     if ((TARGETS as readonly string[]).includes(String(raw.target))) scope.who.push("target");
     else errors.push(`${at} : « target » doit valoir ${quoted(TARGETS)}.`);
   }
   if (raw.when === "attacked") scope.who.push("attacker");
-  else if (HURTS.includes(String(raw.when))) scope.who.push("victim");
+  else if (raw.when === "ko" || HURTS.includes(String(raw.when))) scope.who.push("victim");
   if (raw.when === "draw") {
     scope.who.push("drawer");
     scope.drawn = true;

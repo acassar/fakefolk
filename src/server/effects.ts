@@ -51,6 +51,13 @@ export interface EffectWorld<P, C> {
   damage(to: P, amount: number, by: P | null, echo?: boolean): void;
   hpOf(p: P): number;
   attack(by: P, target: P): void;
+  setDamage(to: P, damage: number, by: P, echo?: boolean): void;
+  chooseRoom(of: P): void;
+  reach(of: P): void;
+  extraTurn(of: P): void;
+  reveal(of: P): void;
+  mark(of: P, name: string): void;
+  designate(by: P, target: P): void;
   peekCamp(by: P, of: P): void;
   /** Faux si ce n'est pas le tour du joueur : le bonus serait perdu. */
   boostAttack(of: P, factor: number, bonus: number): boolean;
@@ -69,9 +76,9 @@ type Handlers = {
   [K in Effect["type"]]: <P, C>(w: EffectWorld<P, C>, e: Extract<Effect, { type: K }>, ctx: EffectContext<P, C>) => void;
 };
 
-/** Un nombre du thème, ou `"same"` : le montant des dégâts auxquels on réagit. */
-const sized = <P, C>(w: EffectWorld<P, C>, amount: Amount | "same", ctx: EffectContext<P, C>) =>
-  amount === "same" ? (ctx.hit?.amount ?? 0) : amountFor(amount, w.players);
+/** Un nombre du thème, `"same"` (les dégâts auxquels on réagit) ou `"roll"` (le dernier dé). */
+const sized = <P, C>(w: EffectWorld<P, C>, amount: Amount | "same" | "roll", ctx: EffectContext<P, C>) =>
+  amount === "same" ? (ctx.hit?.amount ?? 0) : amount === "roll" ? (ctx.roll ?? 0) : amountFor(amount, w.players);
 
 export const matchesCamp = (camp: CampKind, cond: CampCondition) => (cond.startsWith("not-") ? camp !== cond.slice(4) : camp === cond);
 
@@ -113,6 +120,24 @@ const HANDLERS: Handlers = {
     if (!ctx.attacker) return;
     w.say(e, ctx, "logCounter", ctx.attacker);
     w.attack(ctx.self, ctx.attacker);
+  },
+  setDamage: (w, e, ctx) => {
+    const amount = sized(w, e.amount, ctx);
+    for (const to of w.recipients(e.who, ctx)) {
+      w.say(e, ctx, "logSetDamage", to, { amount });
+      w.setDamage(to, amount, ctx.self, ctx.echo);
+    }
+  },
+  chooseRoom: (w, _e, ctx) => w.chooseRoom(ctx.self),
+  reach: (w, _e, ctx) => w.reach(ctx.self),
+  extraTurn: (w, e, ctx) => {
+    w.extraTurn(ctx.self);
+    w.say(e, ctx, "logExtraTurn", ctx.self);
+  },
+  reveal: (w, _e, ctx) => w.reveal(ctx.self),
+  mark: (w, e, ctx) => w.mark(ctx.self, e.name),
+  designate: (w, e, ctx) => {
+    for (const to of w.recipients(e.who, ctx)) w.designate(ctx.self, to);
   },
   peekCamp: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) w.peekCamp(ctx.self, to);

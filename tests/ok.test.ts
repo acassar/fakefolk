@@ -6,7 +6,7 @@ import { MAX_WAITING_MS, StepQueue, type Step } from "../src/client/stepQueue";
 import { DEAL_SEQ, PACE } from "../src/shared/pace";
 import type { GameConfig } from "../src/shared/types";
 
-const config: GameConfig = JSON.parse(readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"));
+const config: GameConfig = JSON.parse(readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"));
 
 /** Partie à deux humains et deux bots, en mode révélation. */
 function setup() {

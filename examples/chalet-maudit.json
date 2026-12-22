@@ -35,6 +35,54 @@
       "name": "Opportuniste",
       "text": "Mettre KO quelqu'un pendant ton propre tour.",
       "all": [{"type": "count", "what": "kosOnOwnTurn", "min": 1}]
+    },
+    {
+      "id": "gueuleton",
+      "name": "Gueuleton",
+      "text": "Avoir consommé au moins 4 cartes Apéro ou Bouteille à la fin de la partie.",
+      "all": [{"type": "count", "what": "cardsPlayed", "decks": ["apero", "bouteille"], "min": 4}]
+    },
+    {
+      "id": "pari",
+      "name": "Mise sur le gagnant",
+      "text": "Miser en secret sur un joueur : s'il gagne avec son camp, gagner à sa place.",
+      "all": [{"type": "pickedWins", "instead": true}]
+    },
+    {
+      "id": "champion",
+      "name": "Champion",
+      "text": "Mettre KO quelqu'un pendant ton propre tour.",
+      "all": [{"type": "count", "what": "kosOnOwnTurn", "min": 1}]
+    },
+    {
+      "id": "couche_tard",
+      "name": "Couche-tard",
+      "text": "Être encore debout à la fin de la partie.",
+      "all": [{"type": "alive"}]
+    },
+    {
+      "id": "malade",
+      "name": "Malade imaginaire",
+      "text": "Être debout à la fin avec 4 PV ou moins.",
+      "all": [{"type": "alive"}, {"type": "hp", "max": 4}]
+    },
+    {
+      "id": "martyr",
+      "name": "Martyr",
+      "text": "Être le premier KO de la partie. Si c'est raté, être debout à la fin.",
+      "all": [{"type": "any", "of": [{"type": "firstKo"}, {"type": "alive"}]}]
+    },
+    {
+      "id": "regime",
+      "name": "Régime strict",
+      "text": "Être debout à la fin sans avoir mangé de carte animale.",
+      "all": [{"type": "alive"}, {"type": "count", "what": "marks", "mark": "viande", "max": 0}, {"type": "count", "what": "cardsPlayed", "tag": "animal", "max": 0}]
+    },
+    {
+      "id": "fuite",
+      "name": "Fuite organisée",
+      "text": "Avoir donné au moins 3 Ragots (4 à partir de 6 joueurs).",
+      "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 3, "6+": 4}}]
     }
   ],
   "wings": [
@@ -132,14 +180,28 @@
       "description": "Le réconfort du chalet : des soins et des objets qui protègent. Plutôt de bonnes surprises.",
       "cards": [
         {
-          "id": "raclette",
+          "id": "saucisson", "tags": ["animal"],
+          "name": "Saucisson sec",
+          "text": "Soigne-toi de 2 PV.",
+          "copies": 2,
+          "do": [{"type": "heal", "who": "self", "amount": 2}]
+        },
+        {
+          "id": "crudites", "tags": ["vegetal"],
+          "name": "Crudités du jardin",
+          "text": "Soigne-toi de 1 PV.",
+          "copies": 2,
+          "do": [{"type": "heal", "who": "self", "amount": 1}]
+        },
+        {
+          "id": "raclette", "tags": ["animal"],
           "name": "Raclette généreuse",
           "text": "Tout le monde dans ta pièce se soigne de 1 PV.",
           "copies": 2,
           "do": [{"type": "heal", "who": "room", "amount": 1}]
         },
         {
-          "id": "tisane",
+          "id": "tisane", "tags": ["vegetal"],
           "name": "Tisane réconfortante",
           "text": "Soigne-toi de 3 PV.",
           "copies": 2,
@@ -160,14 +222,14 @@
           "item": {"defense": 1}
         },
         {
-          "id": "chips",
+          "id": "chips", "tags": ["vegetal"],
           "name": "Chips au paprika",
           "text": "Objet : tes attaques ratées infligent quand même 1 dégât.",
           "copies": 1,
           "item": {"missToOne": true}
         },
         {
-          "id": "fondue",
+          "id": "fondue", "tags": ["animal"],
           "name": "Fondue partagée",
           "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
           "copies": 2,
@@ -265,7 +327,7 @@
           "do": [{"type": "heal", "who": "self", "amount": 3}]
         },
         {
-          "id": "piquette",
+          "id": "piquette", "tags": ["piquette"],
           "name": "Piquette",
           "text": "Tu perds 2 PV.",
           "copies": 2,
@@ -461,118 +523,6 @@
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q2-16 20-17q18 1 20 17q-6-8-10-6q-4-6-10-3q-6-4-11 1q-5-1-9 8z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%221.8%22 fill=%22%232B2118%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M50 26q3 5 0 7q-3-2 0-7z%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%221.4%22/%3E%3Ccircle cx=%2252%22 cy=%2214%22 r=%228%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M52 9v5l3 2%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
-      "id": "gourmand",
-      "name": "Le Gourmand",
-      "hp": 11,
-      "objective": "collect",
-      "quote": "Tu finis pas ton assiette ?",
-      "powers": [
-        {
-          "name": "Estomac sur pattes",
-          "text": "Se soigne de 1 PV de plus avec chaque carte qui soigne.",
-          "when": "passive",
-          "mods": {"cardHealBonus": 1}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
-          "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
-        },
-        {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
-          "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
-        },
-        {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
-          "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
-        }
-      ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M18 22q-4-12 8-10q2-6 6-6t6 6q12-2 8 10z%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23C68642%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 37q4-4 8 0M35 37q4-4 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cellipse cx=%2234%22 cy=%2248%22 rx=%223.2%22 ry=%222.6%22 fill=%22%23F07C8C%22/%3E%3Cpath d=%22M54 30v22M51 30v6q0 3 3 3t3-3v-6%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
-    },
-    {
-      "id": "debatteur",
-      "name": "Le Débatteur",
-      "hp": 11,
-      "objective": "firstblood",
-      "quote": "Techniquement, j'ai raison.",
-      "powers": [
-        {
-          "name": "Mauvaise foi",
-          "text": "Si son attaque rate, il relance automatiquement une fois.",
-          "when": "passive",
-          "mods": {"rerollMiss": true}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
-          "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
-        },
-        {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
-          "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
-        },
-        {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
-          "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
-        }
-      ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 34q0-22 21-22t21 22q-3-9-9-11q-12 4-24 0q-6 3-9 11z%22 fill=%22%232B2B2B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F1C27D%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 1M35 27l9-3%22 stroke=%22%232B2118%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 46q6 2 12-3%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Crect x=%2218.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2232.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3C/svg%3E"
-    },
-    {
-      "id": "dormeur",
-      "name": "La Marmotte",
-      "hp": 12,
-      "objective": "survive",
-      "quote": "Je ferme juste les yeux deux minutes.",
-      "powers": [
-        {
-          "name": "Sieste",
-          "text": "Au lieu de se déplacer, peut passer son tour pour se soigner de 2 PV.",
-          "when": "insteadOfMove",
-          "log": "{name} fait la sieste.",
-          "do": [{ "type": "heal", "who": "self", "amount": 2 }]
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
-          "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
-        },
-        {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
-          "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
-        },
-        {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
-          "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
-        }
-      ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q2-22 24-20q14 2 19 -6q4 10-3 16q3 4 2 10z%22 fill=%22%234E7BD9%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2255%22 cy=%227%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23FFDBAC%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 36q4 3 8 0M35 36q4 3 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M47 50h6l-6 6h6M54 42h4l-4 4h4%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 fill=%22none%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
-    },
-    {
       "id": "radin",
       "name": "Le Sans-portefeuille",
       "hp": 12,
@@ -610,190 +560,291 @@
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M10 28q4-14 22-14t22 14q-10-4-22-4t-22 4z%22 fill=%22%238A8F6A%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 29q5-4 9-1M35 28q4-3 9 1%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M25 45q3 3 7 0q4 3 7 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ccircle cx=%2253%22 cy=%2252%22 r=%227%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M53 48v8%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M51 50h4M51 54h4%22 stroke=%22%232B2118%22 stroke-width=%221.2%22/%3E%3Cpath d=%22M48 46l10 12%22 stroke=%22%23D9534F%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
-      "id": "perdu",
-      "name": "La Boussole cassée",
-      "hp": 12,
-      "objective": "firstblood",
-      "quote": "C'est par là, j'en suis sûr(e).",
+      "id": "bonvivant",
+      "name": "Le Bon vivant",
+      "hp": 11,
+      "objective": "gueuleton",
+      "quote": "Allez, le dernier pour la route !",
       "powers": [
         {
-          "name": "Perdu(e) sans GPS",
-          "text": "Sur un 7, va dans une pièce au hasard au lieu de choisir.",
-          "when": "passive",
-          "mods": {"randomOnSeven": true}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
+          "name": "Roi de l'apéro",
+          "text": "Une fois révélé : quand tu pioches un Apéro, tu en pioches un deuxième, à donner à qui tu veux ou à détruire.",
           "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+          "when": "draw", "deck": "apero",
+          "do": [{"type": "drawExtra", "offer": true}]
         },
         {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "name": "Alcool mauvais",
+          "text": "Une fois révélé : quand tu pioches une Bouteille, ta prochaine attaque du tour fait +2 dégâts.",
           "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+          "when": "draw", "deck": "bouteille",
+          "do": [{"type": "boostAttack", "who": "self", "bonus": 2}]
         },
         {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "name": "Vin mauvais",
+          "text": "Une fois révélé : la Piquette, tu la fais boire à un joueur de ton aile : il perd 2 PV à ta place.",
+          "camp": "villain",
+          "when": "draw", "tag": "piquette", "target": "wing",
+          "do": [{"type": "discardCard"}, {"type": "damage", "who": "target", "amount": 2}]
+        },
+        {
+          "name": "Gueuleton",
+          "text": "Une fois révélé : choisis ta pièce au lieu de lancer les dés (1 fois, 2 fois à 6 joueurs et plus).",
           "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
+          "when": "turn", "uses": {"4-5": 1, "6+": 2},
+          "do": [{"type": "chooseRoom"}]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M18 22q-4-12 8-10q2-6 6-6t6 6q12-2 8 10z%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23C68642%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 37q4-4 8 0M35 37q4-4 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cellipse cx=%2234%22 cy=%2248%22 rx=%223.2%22 ry=%222.6%22 fill=%22%23F07C8C%22/%3E%3Cpath d=%22M54 30v22M51 30v6q0 3 3 3t3-3v-6%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "parieur",
+      "name": "Le Parieur",
+      "hp": {"base": 8, "die": 4},
+      "objective": "pari",
+      "quote": "Je parie que non.",
+      "powers": [
+        {
+          "name": "Quitte ou double",
+          "text": "Une fois révélé : désigne un joueur et lance le dé. Pair : il perd autant de PV. Impair : c'est toi qui les perds. Une seule fois.",
+          "camp": "hero",
+          "when": "turn", "uses": 1, "target": "other",
+          "do": [{"type": "roll", "on": [2, 4, 6], "then": [{"type": "damage", "who": "target", "amount": "roll"}], "else": [{"type": "damage", "who": "self", "amount": "roll"}]}]
+        },
+        {
+          "name": "Tapis",
+          "text": "Une fois révélé : lance le dé : les blessures d'un joueur de ton aile deviennent égales au résultat (1 fois, 2 fois à 6 joueurs et plus).",
+          "camp": "villain",
+          "when": "turn", "uses": {"4-5": 1, "6+": 2}, "target": "wing",
+          "do": [{"type": "roll", "on": [1, 2, 3, 4, 5, 6], "then": [{"type": "setDamage", "who": "target", "amount": "roll"}]}]
+        },
+        {
+          "name": "Changer de mise",
+          "text": "Une fois révélé : à 6 joueurs et plus, change une fois le joueur sur qui tu as misé.",
+          "camp": "neutral",
+          "when": "turn", "uses": {"4-5": 0, "6+": 1}, "target": "other",
+          "do": [{"type": "designate", "who": "target"}]
         }
       ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 30q0-18 20-18t20 18q-4-6-8-6l-3-5-4 5-5-6-4 6-4-4-3 5q-6 0-9 5z%22 fill=%22%23D9822B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E0AC69%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M25 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5M39 35m-3 0a3 3 0 1 0 3-3a1.6 1.6 0 1 0 1.5 1.5%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 fill=%22none%22/%3E%3Cpath d=%22M25 46q2-2 4 0t4 0t4 0t3 0%22 stroke=%22%232B2118%22 stroke-width=%222%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Ctext x=%2249%22 y=%2218%22 font-family=%22Georgia,serif%22 font-weight=%22700%22 font-size=%2218%22 fill=%22%232B2118%22%3E%3F%3C/text%3E%3Ccircle cx=%2210%22 cy=%2252%22 r=%227%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M7 56l3-8 3 8-3-2z%22 fill=%22%23D9534F%22 stroke=%22%232B2118%22 stroke-width=%221%22/%3E%3C/svg%3E"
     },
     {
-      "id": "rancunier",
-      "name": "Le Rancunier",
+      "id": "bagarreur",
+      "name": "Le Bagarreur",
       "hp": 11,
-      "objective": "survive",
-      "quote": "Je m'en souviendrai.",
+      "objective": "champion",
+      "quote": "Tu veux qu'on en parle dehors ?",
       "powers": [
         {
-          "name": "Rancune tenace",
-          "text": "Quand il survit à une attaque, l'attaquant perd 1 PV.",
-          "when": "attacked",
-          "log": "{name} a la rancune tenace !",
-          "do": [{ "type": "damage", "who": "attacker", "amount": 1 }]
+          "name": "Gros bras",
+          "text": "Attaque avec le dé à 4 seul : de 1 à 4 dégâts, sans jamais rater.",
+          "when": "passive",
+          "mods": {"d4Attack": true}
         },
         {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
+          "name": "Riposte",
+          "text": "Une fois révélé : quand tu survis à une attaque, tu contre-attaques aussitôt (1 fois par tour de table).",
           "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+          "when": "attacked", "uses": 1, "per": "round",
+          "do": [{"type": "counterAttack"}]
         },
         {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "name": "Coup de pression",
+          "text": "Une fois révélé : attaque quelqu'un de l'aile voisine pendant ce tour (1 fois, 2 fois à 6 joueurs et plus).",
           "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+          "when": "turn", "uses": {"4-5": 1, "6+": 2},
+          "do": [{"type": "reach"}]
         },
         {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "name": "Même pas mal",
+          "text": "Une fois révélé : quand on t'attaque, tu peux obliger l'attaquant à relancer les dés (1 fois par tour de table).",
           "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
+          "when": "beforeHurt", "choice": "ask", "uses": 1, "per": "round",
+          "do": [{"type": "rerollAttack"}]
         }
       ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M13 30q1-16 19-16t19 16q-6-6-19-6t-19 6z%22 fill=%22%233A2A1E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23A86B45%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 4M44 28l-9 4%22 stroke=%22%232B2118%22 stroke-width=%222.6%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 48q6-5 12 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M42 12a5 5 0 0 1 8-3a5 5 0 0 1 9 3a4 4 0 0 1-1 8h-15a4 4 0 0 1-1-8z%22 fill=%22%238E97A8%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M50 20l-2 5h3l-2 5%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 fill=%22none%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
     },
     {
-      "id": "paparazzi",
-      "name": "Le Paparazzi",
-      "hp": 12,
-      "objective": "collect",
-      "quote": "Bouge pas, c'est pour la story !",
+      "id": "noctambule",
+      "name": "Le Noctambule",
+      "hp": 11,
+      "objective": "couche_tard",
+      "quote": "La nuit ne fait que commencer.",
       "powers": [
         {
-          "name": "Toujours le téléphone",
-          "text": "Une fois par partie, découvre en secret le camp d'un joueur.",
-          "when": "turn", "uses": 1, "target": "other",
-          "do": [{ "type": "peekCamp", "who": "target" }]
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
+          "name": "Dernier debout",
+          "text": "Une fois révélé : quand un autre joueur tombe KO, tu rejoueras un tour complet juste après le tien.",
           "camp": "hero",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+          "when": "ko",
+          "do": [{"type": "extraTurn"}]
         },
         {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "name": "Vol de vie",
+          "text": "Une fois révélé : chaque attaque qui touche te rend 1 PV (2 à 6 joueurs et plus).",
           "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+          "when": "attackHit",
+          "do": [{"type": "heal", "who": "self", "amount": {"4-5": 1, "6+": 2}}]
         },
         {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "name": "Jamais couché",
+          "text": "Une fois révélé : tu échappes une fois au KO et restes à 1 PV.",
           "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
+          "when": "beforeHurt", "lethal": true, "uses": 1,
+          "do": [{"type": "endure", "hp": 1}]
         }
       ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q1-18 21-18t21 18q-6-6-21-6t-21 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 24q2-4 8-4l2 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F2C9A0%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%2234%22 height=%2215%22 rx=%223%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2219%22 y=%2224%22 width=%228%22 height=%224%22 rx=%221%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2234.5%22 r=%225.5%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2234%22 cy=%2232.5%22 r=%221.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M51 22l3-3M53 27h4M51 32l3 3%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%224.5%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%23B062D9%22 stroke-width=%222%22/%3E%3Cpath d=%22M15 26q0-12 17-12t17 12q-8-5-17-5t-17 5z%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%226%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2249%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M18 32h28v3q0 5-6 5t-7-5h-2q-1 5-7 5t-6-5z%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M21 34l3-1M37 34l3-1%22 stroke=%22%23fff%22 stroke-width=%221.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     },
     {
-      "id": "bricoleur",
-      "name": "Le Bricoleur",
-      "hp": 8,
-      "objective": "firstblood",
-      "quote": "Attends, je peux réparer ça.",
+      "id": "hypocondriaque",
+      "name": "L'Hypocondriaque",
+      "hp": 11,
+      "objective": "malade",
+      "quote": "Je sens que je couve quelque chose.",
       "powers": [
         {
-          "name": "Bleu de travail",
-          "text": "Encaisse 1 dégât de moins à chaque attaque.",
-          "when": "passive",
-          "mods": {"defense": 1}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
+          "name": "Trousse de secours",
+          "text": "Une fois révélé : soigne toutes tes blessures, une seule fois.",
           "camp": "hero",
           "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+          "do": [{"type": "heal", "who": "self", "amount": "full"}]
         },
         {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "name": "Contagieux",
+          "text": "Une fois révélé : quand tu survis à une attaque, tous les autres joueurs de ta pièce perdent 1 PV.",
           "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+          "when": "attacked",
+          "do": [{"type": "damage", "who": "roomOthers", "amount": 1}]
         },
         {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "name": "Sieste préventive",
+          "text": "Une fois révélé : au lieu de te déplacer, fais la sieste et regagne 2 PV.",
           "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
+          "when": "insteadOfMove",
+          "do": [{"type": "heal", "who": "self", "amount": 2}]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q2-22 24-20q14 2 19 -6q4 10-3 16q3 4 2 10z%22 fill=%22%234E7BD9%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2255%22 cy=%227%22 r=%224%22 fill=%22%23fff%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23FFDBAC%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2221%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Ccircle cx=%2243%22 cy=%2242%22 r=%223.5%22 fill=%22%23F08A8A%22 opacity=%22.7%22/%3E%3Cpath d=%22M21 36q4 3 8 0M35 36q4 3 8 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cellipse cx=%2232%22 cy=%2246%22 rx=%223.2%22 ry=%224%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M47 50h6l-6 6h6M54 42h4l-4 4h4%22 stroke=%22%232B2118%22 stroke-width=%221.8%22 fill=%22none%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "altruiste",
+      "name": "L'Altruiste",
+      "hp": 13,
+      "objective": "martyr",
+      "quote": "Non mais laisse, je m'en occupe.",
+      "powers": [
+        {
+          "name": "Sur moi !",
+          "text": "Une fois révélé : quand un joueur de ta pièce va prendre des dégâts, tu peux en encaisser 1 à sa place.",
+          "camp": "hero",
+          "when": "beforeHurt", "whose": "roomOthers", "choice": "ask",
+          "do": [{"type": "takeOver", "amount": 1}]
+        },
+        {
+          "name": "Le cœur sur la main",
+          "text": "Une fois révélé : chaque soin te rend 1 PV de plus.",
+          "camp": "hero",
+          "when": "passive",
+          "mods": {"healBonus": 1}
+        },
+        {
+          "name": "Partage des peines",
+          "text": "Une fois révélé : quand tu prends des dégâts, un joueur de ta pièce en prend autant (1 fois par tour de table).",
+          "camp": "villain",
+          "when": "hurt", "uses": 1, "per": "round", "target": "room",
+          "do": [{"type": "damage", "who": "target", "amount": "same"}]
+        },
+        {
+          "name": "Martyr",
+          "text": "Une fois révélé : chaque fois qu'un autre joueur prend des dégâts, tu en prends 1 aussi.",
+          "camp": "neutral",
+          "when": "hurt", "whose": "others",
+          "do": [{"type": "damage", "who": "self", "amount": 1}]
+        },
+        {
+          "name": "Pas le premier",
+          "text": "Même caché : si quelqu'un tombe KO avant toi, tu es révélé et tu dois survivre jusqu'à la fin.",
+          "camp": "neutral",
+          "when": "ko", "first": true, "hidden": true,
+          "do": [{"type": "reveal"}]
+        }
+      ],
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 34q0-22 21-22t21 22q-3-9-9-11q-12 4-24 0q-6 3-9 11z%22 fill=%22%232B2B2B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F1C27D%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M20 28l9 1M35 27l9-3%22 stroke=%22%232B2118%22 stroke-width=%222.4%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M26 46q6 2 12-3%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Crect x=%2218.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2232.5%22 y=%2230.5%22 width=%2213%22 height=%229%22 rx=%222.5%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3C/svg%3E"
+    },
+    {
+      "id": "vegan",
+      "name": "Le Vegan",
+      "hp": 11,
+      "objective": "regime",
+      "quote": "C'est fait avec du lait, ça ?",
+      "powers": [
+        {
+          "name": "Je te la laisse",
+          "text": "Une fois révélé : tu peux donner une carte animale à un autre joueur au lieu de la subir.",
+          "camp": "hero",
+          "when": "draw", "tag": "animal", "choice": "ask", "target": "other",
+          "do": [{"type": "giveCard", "who": "target"}]
+        },
+        {
+          "name": "Militant",
+          "text": "Une fois révélé : quand un joueur de ta pièce mange une carte animale, il perd 2 PV.",
+          "camp": "villain",
+          "when": "draw", "tag": "animal", "whose": "roomOthers",
+          "do": [{"type": "damage", "who": "drawer", "amount": 2}]
+        },
+        {
+          "name": "Régime strict",
+          "text": "Une fois révélé : quand tu pioches un Apéro, tu peux le détruire et en piocher un autre (1 fois, 2 fois à 6 joueurs et plus).",
+          "camp": "neutral",
+          "when": "draw", "deck": "apero", "choice": "ask", "uses": {"4-5": 1, "6+": 2},
+          "do": [{"type": "discardCard"}, {"type": "drawExtra"}]
+        },
+        {
+          "name": "Intolérant à la viande",
+          "text": "Une carte animale te fait perdre 1 PV au lieu de son effet.",
+          "when": "draw", "tag": "animal",
+          "do": [{"type": "discardCard"}, {"type": "damage", "who": "self", "amount": 1}, {"type": "mark", "name": "viande"}]
+        },
+        {
+          "name": "Ça fait du bien",
+          "text": "Une carte végétale te rend 1 PV de plus.",
+          "when": "draw", "tag": "vegetal",
+          "do": [{"type": "heal", "who": "self", "amount": 1}]
         }
       ],
       "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 28q0-18 20-18t20 18z%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Crect x=%228%22 y=%2226%22 width=%2248%22 height=%225%22 rx=%222.5%22 fill=%22%23F2C14E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M32 10v16%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23E8B98E%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2225%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2239%22 cy=%2235%22 r=%222.6%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M25 44q7 6 14 0%22 stroke=%22%232B2118%22 stroke-width=%222.2%22 fill=%22none%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M22 43q5-4 10 0q5-4 10 0q-5 3-10 0q-5 3-10 0z%22 fill=%22%236B3E26%22 stroke=%22%232B2118%22 stroke-width=%221.6%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E"
     },
     {
-      "id": "dj",
-      "name": "La DJ",
-      "hp": 10,
-      "objective": "survive",
-      "quote": "Allez, une dernière chanson !",
+      "id": "pipelette",
+      "name": "La Pipelette",
+      "hp": 11,
+      "objective": "fuite",
+      "quote": "Tu ne devineras jamais ce qu'on m'a dit.",
       "powers": [
         {
-          "name": "Basses à fond",
-          "text": "Quand son attaque touche, elle inflige 1 dégât de plus.",
-          "when": "passive",
-          "mods": {"attackBonus": 1}
-        },
-        {
-          "name": "Toast de minuit",
-          "text": "Une fois révélé : regagne 4 PV.",
+          "name": "Tournée de potins",
+          "text": "Une fois révélé : donne un Ragot à chaque autre joueur de ta pièce, une seule fois.",
           "camp": "hero",
           "when": "turn", "uses": 1,
-          "do": [{ "type": "heal", "who": "self", "amount": 4 }]
+          "do": [{"type": "dealCard", "who": "roomOthers", "deck": "ragot"}]
         },
         {
-          "name": "Regard vide",
-          "text": "Une fois révélé : ta prochaine attaque de ce tour fait double dégâts.",
+          "name": "Langue de vipère",
+          "text": "Une fois révélé : quand tu pioches un Ragot, tu en pioches un deuxième et donnes les deux.",
           "camp": "villain",
-          "when": "turn", "uses": 1,
-          "do": [{ "type": "boostAttack", "who": "self", "factor": 2 }]
+          "when": "draw", "deck": "ragot",
+          "do": [{"type": "drawExtra"}]
         },
         {
-          "name": "Dans les poches",
-          "text": "Une fois révélé : vole un objet au joueur de ton choix.",
+          "name": "Fuite organisée",
+          "text": "Une fois révélé : quand tu pioches un Ragot, tu en pioches un deuxième et donnes les deux.",
           "camp": "neutral",
-          "when": "turn", "uses": 1, "target": "otherWithItems",
-          "do": [{ "type": "stealItem", "who": "target" }]
+          "when": "draw", "deck": "ragot",
+          "do": [{"type": "drawExtra"}]
         }
       ],
-      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%232B2118%22 stroke-width=%224.5%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M12 32q-2-22 20-22t20 22%22 fill=%22none%22 stroke=%22%23B062D9%22 stroke-width=%222%22/%3E%3Cpath d=%22M15 26q0-12 17-12t17 12q-8-5-17-5t-17 5z%22 fill=%22%232B2118%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%238D5524%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%226%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2249%22 y=%2229%22 width=%229%22 height=%2215%22 rx=%224%22 fill=%22%23B062D9%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M18 32h28v3q0 5-6 5t-7-5h-2q-1 5-7 5t-6-5z%22 fill=%22%232B2118%22/%3E%3Cpath d=%22M21 34l3-1M37 34l3-1%22 stroke=%22%23fff%22 stroke-width=%221.4%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
+      "avatar": "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cpath d=%22M11 32q1-18 21-18t21 18q-6-6-21-6t-21 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M8 24q2-4 8-4l2 6z%22 fill=%22%23C0392B%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2232%22 cy=%2236%22 r=%2221%22 fill=%22%23F2C9A0%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Cpath d=%22M24 43q8 9 16 0z%22 fill=%22%237A2E2E%22 stroke=%22%232B2118%22 stroke-width=%222%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M26 44h12%22 stroke=%22%23fff%22 stroke-width=%222%22/%3E%3Crect x=%2215%22 y=%2227%22 width=%2234%22 height=%2215%22 rx=%223%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Crect x=%2219%22 y=%2224%22 width=%228%22 height=%224%22 rx=%221%22 fill=%22%233B3F46%22 stroke=%22%232B2118%22 stroke-width=%221.6%22/%3E%3Ccircle cx=%2232%22 cy=%2234.5%22 r=%225.5%22 fill=%22%237CC6F2%22 stroke=%22%232B2118%22 stroke-width=%222%22/%3E%3Ccircle cx=%2234%22 cy=%2232.5%22 r=%221.6%22 fill=%22%23fff%22/%3E%3Cpath d=%22M51 22l3-3M53 27h4M51 32l3 3%22 stroke=%22%23F2C14E%22 stroke-width=%222%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"
     }
   ],
   "theme": {

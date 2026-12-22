@@ -1,5 +1,5 @@
 import type { CharacterConfig, GameView } from "../shared/types";
-import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS, hpRange } from "../shared/config";
 import { send } from "./socket";
 import { useState } from "react";
 import { safeUrl, useTheme } from "./theme";
@@ -170,7 +170,7 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
                   <div className="col" style={{ gap: 2 }}>
                     <h4>{c.name}</h4>
                     {c.nickname && <span className="muted small">{c.nickname}</span>}
-                    <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{c.hp} {t("hp")}</span>
+                    <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{hpRange(c.hp)} {t("hp")}</span>
                   </div>
                 </div>
                 {c.powers.map((x, i) => (

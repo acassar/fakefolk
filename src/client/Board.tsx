@@ -15,7 +15,7 @@ import { RevealAnimation } from "./Reveal";
 import { StepQueue, type Step } from "./stepQueue";
 import { OkButton } from "./OkButton";
 import { hasOk, PACE, paceOf } from "../shared/pace";
-import { campGoal } from "../shared/config";
+import { campGoal, maxStartHp } from "../shared/config";
 import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
 import { ATTACK_MS, DRAW_MS } from "../shared/figures";
@@ -295,12 +295,10 @@ export function Board({ view, onError, onLeave }: Props) {
   };
 
   const others = view.players.filter((p) => !p.ko && p.id !== me.id);
-  const attackable = others.filter((p) => {
-    return me.room && wingIdx(p.room) === wingIdx(me.room) && !p.notArrived;
-  });
+  const attackable = others.filter((p) => view.attackable.includes(p.id));
   // Piste des dégâts : tout le monde part de 0 et avance à chaque coup encaissé. Elle ne dit rien du
   // personnage (ses PV max restent secrets), et la dernière case est le KO.
-  const trackTop = Math.max(...cfg.characters.map((c) => c.hp - 1), ...view.players.map((p) => p.damage), 1);
+  const trackTop = Math.max(...cfg.characters.map((c) => maxStartHp(c.hp) - 1), ...view.players.map((p) => p.damage), 1);
 
   // Ciblage en cours lancé depuis le panneau (espionnage, vol d'objet). Remis à zéro à chaque étape.
   // Le mode est rattaché à l'étape où il a été choisi : il disparaît dès qu'elle change, sans attendre un effet.
@@ -788,7 +786,7 @@ function TurnClock({ ms, frozen, mine }: { ms: number; frozen: boolean; mine: bo
 function Dice({ dice }: { dice: DiceState }) {
   return (
     <div className="dice-row" aria-live="polite">
-      <D6 value={dice.d6} rolling={dice.rolling} />
+      {dice.d6 > 0 && <D6 value={dice.d6} rolling={dice.rolling} />}
       <D4 value={dice.d4} rolling={dice.rolling} />
       {!dice.rolling && <DiceResult dice={dice} />}
     </div>
@@ -900,7 +898,7 @@ function AnnounceBox({ a, view, label, children }: { a: Announce; view: GameView
             {who(a.target)}
           </div>
           <div className="announce-result">
-            <span className="announce-dice">{a.d6} · {a.d4}</span>
+            <span className="announce-dice">{a.d6 ? `${a.d6} · ${a.d4}` : a.d4}</span>
             {a.amount > 0 ? (
               <span className="announce-dmg">−{a.amount} {t("damageUnit")}</span>
             ) : (
@@ -1148,6 +1146,9 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
             {view.attackBonus > 0 && <strong style={{ color: "var(--damage)" }}> {t("boostedBy", { amount: view.attackBonus })}</strong>}
           </p>
           {targets(attackable, (p) => act({ type: "attack", target: p.id }), (p) => t("attack", { name: label(p) }), "btn--attack")}
+          {offers.filter((o) => o.power.when === "insteadOfAttack").map((o) => (
+            <button key={o.index} className="btn btn--ghost" onClick={() => use(o)}>{t("powerEndsTurn", { trait: o.power.name })}</button>
+          ))}
           <button className="btn btn--ghost" onClick={() => act({ type: "endTurn" })}>{t("endTurn")}</button>
         </>
       );
@@ -1160,6 +1161,15 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
       {dice && view.phase !== "move" && <Dice dice={dice} />}
       {main}
       {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
+      {view.designation?.picked && (
+        <p className="muted small" style={{ margin: 0 }}>{t("designated", { name: label(view.players.find((p) => p.id === view.designation!.picked)) })}</p>
+      )}
+      {!!view.designation?.targets.length && (
+        <>
+          <span className="label">{t("designate")}</span>
+          {targets(view.players.filter((p) => view.designation!.targets.includes(p.id)), (p) => act({ type: "designate", target: p.id }), (p) => label(p), "btn--small")}
+        </>
+      )}
       <div className="row" style={{ borderTop: "2px solid var(--border)", paddingTop: 12, gap: 8 }}>
         {!me.revealed && (
           <button className="btn btn--reveal btn--small" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>

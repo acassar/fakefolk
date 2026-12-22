@@ -6,7 +6,7 @@ import { validateConfig, MAX_PLAYERS } from "../src/shared/config";
 import type { GameConfig, PawnConfig } from "../src/shared/types";
 
 const config: GameConfig = JSON.parse(
-  readFileSync(new URL("../examples/chalet-maudit.json", import.meta.url), "utf8"),
+  readFileSync(new URL("fixtures/theme-chalet.json", import.meta.url), "utf8"),
 );
 
 const ids = (g: Game) => g.players.map((p) => p.pawnId);

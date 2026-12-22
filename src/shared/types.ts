@@ -71,7 +71,8 @@ export interface CharacterConfig {
   id: string;
   name: string;
   nickname?: string;
-  hp: number;
+  /** PV de départ ; `die` : plus un dé de ce nombre de faces, tiré au lancement. */
+  hp: number | { base: number; die: number };
   quote?: string;
   /** Emoji ou URL d'image. */
   avatar?: string;
@@ -354,6 +355,10 @@ export interface GameView {
   decision: DecisionView | null;
   /** Le joueur dont on attend un choix (tout le monde le sait). */
   deciding: string | null;
+  /** Les joueurs que tu peux attaquer maintenant. */
+  attackable: string[];
+  /** Ta mise secrète : sur qui tu peux la poser, et sur qui elle est. */
+  designation: { targets: string[]; picked: string | null } | null;
   /** Temps qui lui reste pour répondre, s'il n'est pas le joueur actif. */
   decisionRemainingMs: number | null;
   /** Multiplicateur et bonus de la prochaine attaque de ce tour (1 et 0 sans rien). */
@@ -386,6 +391,8 @@ export type Action =
   | { type: "useRoom"; mode?: "hurt" | "heal"; target?: string }
   | { type: "skipRoom" }
   | { type: "choose"; option: string }
+  /** Miser en secret sur un joueur (objectifs qui le demandent). */
+  | { type: "designate"; target: string }
   | { type: "attack"; target: string }
   | { type: "endTurn" }
   | { type: "reveal" }
