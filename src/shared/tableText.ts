@@ -6,7 +6,7 @@
 import { MAX_PLAYERS, MIN_PLAYERS } from "./config";
 import { inRange } from "./powers";
 
-const BY_TABLE = /\{(\d[^{}]*)\}/g;
+const BY_TABLE = /\{(\d+(?:-\d+|\+)?:[^{}]*)\}/g;
 
 const choices = (body: string) => body.split("|").map((part) => {
   const colon = part.indexOf(":");

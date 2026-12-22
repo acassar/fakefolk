@@ -213,7 +213,9 @@ export class Game {
    * Écrit une ligne du journal et, en cours de partie, l'annonce aussi au centre de l'écran.
    * `announce` à faux quand une autre animation montre déjà l'action (attaque, révélation, KO, tour).
    */
-  private say(text: string, to?: string[], announce = true) {
+  private say(raw: string, to?: string[], announce = true) {
+    // Journal et annonces reprennent des textes du thème : on n'y garde que la version de cette table.
+    const text = textAt(raw, this.players.length);
     this.log.push({ t: Date.now(), text, to });
     if (this.log.length > 300) this.log.shift();
     if (announce && this.phase !== "lobby" && this.phase !== "over") this.emit({ kind: "say", text }, to);
@@ -637,7 +639,7 @@ export class Game {
       this.say(
         (this.settings.revealMode ? this.t("logYourCharacter", { name: this.char(pl)!.name }) + " " : "") +
           this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
-          (obj ? " " + this.t("logYourObjective", { name: obj.name, text: textAt(obj.text, this.players.length) }) : ""),
+          (obj ? " " + this.t("logYourObjective", { name: obj.name, text: obj.text }) : ""),
         [pl.id],
         false,
       );
