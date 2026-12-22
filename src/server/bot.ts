@@ -105,7 +105,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       return { type: "choose", option: t.id };
     }
     // Un pouvoir proposé sans cible : le bot accepte, sauf si ça le met KO ou protège quelqu'un d'autre qu'un ami.
-    const offered = character?.powers.find((p) => p.name === v.decision!.power);
+    const offered = v.myPowers.find((p) => p.name === v.decision!.power);
     const effects = offered && "do" in offered ? allEffects(offered.do) : [];
     const cost = effects.reduce((n, e) => {
       const hurtsMe = e.type === "takeOver" || (e.type === "damage" && e.who === "self");

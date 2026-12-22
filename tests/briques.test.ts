@@ -274,13 +274,27 @@ describe("dernières briques", () => {
     }
   });
 
+  it("un ragot donné à plusieurs attend chacun à son tour", () => {
+    const { g, me, rest } = turnOf("pipelette", "hero");
+    rest[0].characterId = "mytho";
+    g.act(me.id, { type: "power", power: power(g, me.id, "Tournée de potins") });
+    const asked: string[] = [];
+    while (g.decision) {
+      asked.push(g.decision.player);
+      g.act(g.decision.player, { type: "choose", option: g.decision.options[0].id });
+    }
+    expect(asked.sort()).toEqual(rest.map((p) => p.id).sort());
+  });
+
   it("annoncer un camp, vrai ou faux, avec la même phrase", () => {
     const lines = (["hero", "villain"] as const).map((camp) => {
       const { g, me, rest } = turnOf("voyante", camp);
       me.revealed = false;
       const target = rest.find((p) => p.camp === "neutral")!;
       g.act(me.id, { type: "power", power: power(g, me.id, "Vision") + (camp === "villain" ? 1 : 0), target: target.id });
-      if (camp === "villain") g.act(me.id, { type: "choose", option: "neutral" });
+      // Dans les deux cas la table attend une confirmation avant la phrase.
+      expect(g.view(target.id).deciding).toBe(me.id);
+      g.act(me.id, { type: "choose", option: camp === "villain" ? "neutral" : "ok" });
       expect(me.revealed).toBe(false);
       return g.view(target.id).log.slice(-2).map((l) => JSON.stringify(l).replace(/"(id|at|time)":\d+,?/g, ""));
     });

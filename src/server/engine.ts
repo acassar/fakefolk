@@ -939,16 +939,16 @@ export class Game {
     }
     const live: LiveCard = { card, gone: false, seen: new Set(extra?.seen), echo: extra?.echo };
     if (extra?.offer) this.offerCard(holder, live);
-    else if (this.config.decks.find((d) => d.id === card.deck)?.keepable) this.offerKeep(holder, live);
-    else this.receiveCard(holder, live);
+    else this.receiveCard(holder, live, this.config.decks.find((d) => d.id === card.deck)?.keepable);
   }
 
+  /** Après les réactions à la pioche : la jouer tout de suite, ou la garder. */
   private offerKeep(holder: Player, live: LiveCard) {
     this.ask({
       player: holder.id, card: live.card, power: null, helps: false, question: "chooseKeepCard",
       options: [{ id: "use", kind: "use" }, { id: "keep", kind: "keep" }],
       resolve: (id) => {
-        if (id !== "keep") return this.receiveCard(holder, live);
+        if (id !== "keep") return this.playCard(holder, live.card, live.echo);
         holder.kept.push(live.card);
         this.say(this.t("logKept", { name: this.label(holder), deck: this.deckName(live.card.deck) }));
       },
@@ -964,11 +964,12 @@ export class Game {
     if (!this.canDrink(me) || !me.kept[index]) throw new GameError("Tu ne peux pas jouer cette carte maintenant.");
     const [card] = me.kept.splice(index, 1);
     this.say(this.t("logDrinkKept", { name: this.label(me), card: card.name }));
-    this.receiveCard(me, { card, gone: false, seen: new Set() });
+    // Les réactions à la pioche ont déjà eu lieu quand elle a été piochée.
+    this.playCard(me, card);
   }
 
   /** La carte arrive chez `holder` : ses pouvoirs de pioche, ceux de ses voisins, puis son effet. */
-  private receiveCard(holder: Player, live: LiveCard) {
+  private receiveCard(holder: Player, live: LiveCard, keepable = false) {
     const { config, deck } = live.card;
     const fits = (p: Extract<TriggeredPower, { when: "draw" }>) =>
       (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
@@ -978,6 +979,7 @@ export class Game {
     this.agenda.next(...reactions, () => {
       if (live.gone) return;
       if (holder.ko) this.discard(live.card);
+      else if (keepable) this.offerKeep(holder, live);
       else this.playCard(holder, live.card, live.echo);
     });
   }
@@ -1020,6 +1022,11 @@ export class Game {
     // Si quelqu'un à la table peut mentir, tout destinataire confirme : une hésitation ne trahit personne.
     const judged = config.secret && target && allEffects(config.do).some((e) => e.type === "ifCamp");
     if (!judged || !this.players.some((p) => this.allPowers(p).some((x) => x.when === "passive" && x.mods.chooseCamp))) return go();
+    // À la suite : une carte donnée à plusieurs ne pose qu'une question à la fois.
+    this.agenda.next(() => this.confirmJudged(card, target, go));
+  }
+
+  private confirmJudged(card: Card, target: Player, go: (claim: CampKind) => void) {
     const liar = this.mods(target).chooseCamp;
     this.ask({
       player: target.id, card, power: null, helps: false, question: liar ? "chooseCardCamp" : undefined,
@@ -1336,11 +1343,13 @@ export class Game {
         const say = (camp: CampKind) => this.say(this.t("logAnnounce", {
           name: `${this.char(by)!.name} (${by.name})`, target: this.label(of), camp: this.config.camps[camp].name,
         }));
-        if (!lie) return say(of.camp!);
+        // Vraie ou fausse, l'annonce se confirme : une attente ne dit pas si l'on peut mentir.
         this.ask({
-          player: by.id, card: null, power: null, helps: false, question: "chooseClaim", about: of.id,
-          options: (["hero", "villain", "neutral"] as const).map((camp) => ({ id: camp, kind: "camp", camp })),
-          resolve: (id) => say((id as CampKind | null) ?? of.camp!),
+          player: by.id, card: null, power: null, helps: false, question: lie ? "chooseClaim" : "confirmClaim", about: of.id,
+          options: lie
+            ? (["hero", "villain", "neutral"] as const).map((camp) => ({ id: camp, kind: "camp", camp }))
+            : [{ id: "ok", kind: "ok" }],
+          resolve: (id) => say(lie && id ? (id as CampKind) : of.camp!),
         });
       },
       copyPowers: (by, of) => {

@@ -191,6 +191,7 @@ export const DEFAULT_TEXTS = {
   logDrinkKept: "{name} sort une carte gardée : {card}.",
   logPicked: "{name} choisit sa carte parmi {count}.",
   chooseCardCamp: "Cette carte me juge en tant que…",
+  confirmClaim: "Tu vas annoncer son camp.",
   chooseClaim: "Tu annonces qu'il est…",
   chooseKeepCard: "Garder pour plus tard ?",
   chooseCard: "Garde une carte",

@@ -649,7 +649,12 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
   const { t, pawn: pawnOf } = useTheme();
   const c = view.config.characters.find((x) => x.id === me.characterId);
   const awake = traitAwake(view, me);
-  const powers = [...powersOf(c, me.camp), ...view.myPowers.slice(c?.powers.length ?? 0)];
+  // Chaque pouvoir avec sa position, celle que désigne `view.spent` : les siens, puis les copiés.
+  const own = c?.powers.length ?? 0;
+  const powers = [
+    ...powersOf(c, me.camp).map((x) => ({ ...x, index: c!.powers.indexOf(x) })),
+    ...view.myPowers.slice(own).map((x, i) => ({ ...x, index: own + i })),
+  ];
   return (
     <section className={`my-card ${myTurn ? "my-card--turn" : ""} ${hit ? "player--hit" : ""} ${healed ? "player--healed" : ""} ${me.ko ? "player--ko" : ""}`} aria-label={t("yourCard")}>
       {floats.map((f) => <span key={f.id} className={`float float--${f.kind}`}>{f.kind === "damage" ? "−" : "+"}{f.amount}</span>)}
@@ -670,7 +675,7 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
         <div className="my-slot">
           <span className="label">{t("personalPower")}</span>
           <Tip className="my-power" up tip={<><PowerTexts powers={powers} />{!awake && <em className="muted"><br />{t("traitAsleepLong")}</em>}</>}>
-            {powers.map((x) => (view.spent.includes(view.myPowers.indexOf(x)) ? `${x.name} (${t("used")})` : x.name)).join(" · ")}
+            {powers.map((x) => (view.spent.includes(x.index) ? `${x.name} (${t("used")})` : x.name)).join(" · ")}
           </Tip>
           {!awake && <span className="asleep">{t("asleep")}</span>}
         </div>
@@ -1043,7 +1048,10 @@ function DecisionPanel({ view, label, act, boardPick }: {
       {!question && !power && !giving && options.some((o) => o.player) && <span className="label">{t("chooseTarget")}</span>}
       <div className="targets">
         {options.map((o) => (
-          <button key={o.id} className={`btn ${o.kind === "no" ? "btn--ghost" : ""}`} title={o.card?.text} onClick={() => act({ type: "choose", option: o.id })}>{text(o)}</button>
+          <button key={o.id} className={`btn ${o.kind === "no" ? "btn--ghost" : ""}`} onClick={() => act({ type: "choose", option: o.id })}>
+            {text(o)}
+            {o.card && <small className="btn-note">{o.card.text}</small>}
+          </button>
         ))}
       </div>
       {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
@@ -1170,8 +1178,9 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
       {main}
       {boardPick && <p className="muted small" style={{ margin: 0 }}>{t("boardPickHint")}</p>}
       {view.canDrink && view.kept.map((card, i) => (
-        <button key={i} className="btn btn--ghost btn--small" title={card.text} onClick={() => act({ type: "drink", card: i })}>
+        <button key={i} className="btn btn--ghost btn--small" onClick={() => act({ type: "drink", card: i })}>
           {t("drinkKept", { card: card.name })}
+          <small className="btn-note">{card.text}</small>
         </button>
       ))}
       {view.designation?.picked && (
