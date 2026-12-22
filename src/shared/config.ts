@@ -63,10 +63,8 @@ export function validateConfig(raw: unknown): string[] {
   for (const k of CAMPS) {
     const camp = c.camps?.[k];
     if (!camp?.name) errors.push(`Camp « ${k} » manquant ou sans nom.`);
-    else if (!["healFull", "heal", "doubleAttack", "stealItem"].includes(camp.power?.effect))
-      errors.push(`Pouvoir du camp « ${k} » invalide.`);
-    else if (camp.power.effect === "heal" && !posInt(camp.power.amount))
-      errors.push(`Pouvoir du camp « ${k} » : « amount » doit être un entier positif.`);
+    else if ("power" in camp)
+      errors.push(`Camp « ${k} » : les pouvoirs de camp n'existent plus, donne un pouvoir avec « camp » aux personnages.`);
   }
 
   if (!Array.isArray(c.rooms) || c.rooms.length !== 6) {

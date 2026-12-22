@@ -108,13 +108,13 @@ describe("bots", () => {
   });
 });
 
-describe("bots et pouvoirs de camp personnalisés", () => {
-  it("un bot utilise le pouvoir que le fichier donne à son camp, quel qu'il soit", () => {
+describe("bots et pouvoirs de personnage", () => {
+  it("un bot utilise les pouvoirs que le fichier donne à son camp, quels qu'ils soient", () => {
     // Pouvoirs échangés entre camps : le bot ne doit pas supposer « méchant = double attaque ».
     const custom: GameConfig = structuredClone(config);
-    const { hero, villain, neutral } = custom.camps;
-    [hero.power, villain.power, neutral.power] = [villain.power, neutral.power, hero.power];
-    let used = 0;
+    const next = { hero: "villain", villain: "neutral", neutral: "hero" } as const;
+    for (const power of custom.characters.flatMap((c) => c.powers)) if (power.camp) power.camp = next[power.camp];
+    const used = new Set<string>();
     for (let seed = 1; seed <= 20; seed++) {
       const g = new Game("BOTS", custom, seeded(seed));
       g.join("me", "Adrien");
@@ -124,9 +124,12 @@ describe("bots et pouvoirs de camp personnalisés", () => {
       let steps = 0;
       while (g.phase !== "over" && steps++ < 5000) expect(playBotStep(g, seeded(seed * 7 + steps))).toBe(true);
       expect(g.phase).toBe("over");
-      used += g.players.filter((p) => p.campPowerUsed).length;
+      for (const p of g.players) {
+        const powers = custom.characters.find((c) => c.id === p.characterId)!.powers;
+        p.uses.forEach((n, i) => n && used.add((powers[i] as { do: { type: string }[] }).do[0].type));
+      }
     }
-    expect(used).toBeGreaterThan(0);
+    for (const type of ["heal", "boostAttack", "stealItem"]) expect(used).toContain(type);
   });
 
   it("un bot coincé passe son tour au lieu de bloquer la partie", () => {

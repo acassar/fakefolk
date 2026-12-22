@@ -63,7 +63,7 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | Clé | Contenu |
 | --- | --- |
 | `name`, `description` | Titre et accroche de l'univers |
-| `camps.hero / villain / neutral` | Nom du camp + pouvoir une fois révélé (`heal` + `amount`, `healFull`, `doubleAttack`, `stealItem`). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
+| `camps.hero / villain / neutral` | Nom du camp et but (les camps n'ont pas de pouvoir : ils sont sur les personnages). Dans `description`, `{kos}` est remplacé par le nombre de KO qui fait gagner les méchants |
 | `objectives` | Objectifs secrets des neutres (`survive`, `collect` + `count`, `koOnOwnTurn`) |
 | `rooms` | Exactement 6 pièces ; `dice` couvre 2 à 10 sauf 7 (7 = au choix). Effet : `draw` (pioche), `heal`, `hurtOrHeal`. `image` (facultatif) : illustration de la pièce sur le plateau, URL https ou `data:` (SVG en couleurs accepté) |
 | `wings` | Noms des 3 ailes, affichées l'une au-dessus de l'autre, du haut vers le bas (les pièces y sont réparties au hasard à chaque partie) |
@@ -92,8 +92,11 @@ ou l'attaquant).
 
 - `mods` : `attackBonus`, `defense`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
   `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
-- `do` : liste d'effets `heal` + `amount`, `damage` + `amount`, `peekCamp`. Chacun a un `who` : `self`,
-  `target` (si `"target": "other"`) ou `attacker` (avec `attacked`).
+- `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
+  Chacun ne voit que la version qui le concerne.
+- `do` : liste d'effets `heal` + `amount` (ou `"full"`), `damage` + `amount`, `peekCamp`, `boostAttack` +
+  `factor`, `stealItem`. Chacun a un `who` : `self`, `target` ou `attacker` (avec `attacked`).
+- `target` : `other` (un autre joueur) ou `otherWithItems` (un autre joueur qui a un objet).
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
 
 ```json
