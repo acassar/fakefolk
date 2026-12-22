@@ -81,7 +81,7 @@ export function targetsOf(s: Sight, kind: TargetKind): PlayerView[] {
   const { me } = s;
   const ok: Record<TargetKind, (x: PlayerView) => boolean> = {
     other: () => true,
-    otherWithItems: (x) => x.items.length > 0,
+    otherWithItems: (x) => x.items.length + x.kept.length > 0,
     room: (x) => !!me.room && x.room === me.room,
     roomAndSelf: (x) => x.id === me.id || (!!me.room && x.room === me.room),
     wing: (x) => !!me.room && wingOf(s, x.room) === wingOf(s, me.room),

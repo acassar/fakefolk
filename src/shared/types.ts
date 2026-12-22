@@ -269,8 +269,8 @@ export interface PlayerView {
   /** null si le personnage est caché (mode révélation) : ses PV le trahiraient. */
   hp: number | null;
   maxHp: number | null;
-  /** Nombre de cartes gardées. */
-  kept: number;
+  /** La pioche de chaque carte gardée : ce qu'elles sont reste secret. */
+  kept: string[];
   /** Dégâts encaissés (toujours visibles). */
   damage: number;
   room: string | null;
