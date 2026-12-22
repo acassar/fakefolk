@@ -382,7 +382,7 @@
           "when": "draw",
           "tag": "vivres",
           "whose": "roomOthers",
-          "optional": true,
+          "choice": "ask",
           "uses": 2,
           "do": [{"type": "giveCard", "who": "self"}]
         },
@@ -418,6 +418,10 @@
           }
         }
       ]
-    }
+    },
+    {"id": "lambda", "name": "Lambda", "hp": 10, "powers": [{"name": "Bouclier humain", "text": "test", "when": "beforeHurt", "whose": "roomOthers", "choice": "ask", "do": [{"type": "takeOver", "amount": 1}]}]},
+    {"id": "mu", "name": "Mu", "hp": 10, "powers": [{"name": "Increvable", "text": "test", "when": "beforeHurt", "lethal": true, "uses": 1, "do": [{"type": "endure", "hp": 1}]}, {"name": "Représailles", "text": "test", "when": "attacked", "uses": 1, "per": "round", "do": [{"type": "counterAttack"}]}]},
+    {"id": "nu", "name": "Nu", "hp": 10, "powers": [{"name": "Pas si vite", "text": "test", "when": "beforeHurt", "choice": "ask", "uses": 1, "do": [{"type": "rerollAttack"}]}, {"name": "Siphon", "text": "test", "when": "attackHit", "do": [{"type": "heal", "who": "self", "amount": "same"}]}]},
+    {"id": "xi", "name": "Xi", "hp": 10, "powers": [{"name": "Partage", "text": "test", "when": "hurt", "target": "room", "uses": 1, "per": "round", "do": [{"type": "damage", "who": "target", "amount": "same"}]}, {"name": "Empathie", "text": "test", "when": "hurt", "whose": "others", "do": [{"type": "damage", "who": "self", "amount": 1}]}]}
   ]
 }

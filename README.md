@@ -95,14 +95,21 @@ l'attaquant ou le piocheur).
 | `passive` | En permanence | `mods` |
 | `turn` | Bouton pendant son tour, une fois par tour | `do`, `uses`, `target` |
 | `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
-| `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do`, `uses`, `target`, `optional` |
+| `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do`, `uses`, `per`, `target`, `choice` |
+| `attackHit` | Après une de ses attaques qui a fait des dégâts | idem |
+| `beforeHurt` | Avant des dégâts, qu'on peut encore changer | idem, plus `whose` (`self` ou `roomOthers`) et `lethal` |
+| `hurt` | Après des dégâts | idem, plus `whose` (`self`, `roomOthers` ou `others`) |
 | `draw` | Quand une carte est piochée, avant qu'elle agisse | idem, plus `deck`, `tag`, `whose` (`self` ou `roomOthers`) |
 
 - `mods` : `attackBonus`, `defense`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
   `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
 - `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
   Chacun ne voit que la version qui le concerne.
-- `optional: true` : la réaction est proposée au joueur, qui peut refuser.
+- `choice` : `"auto"` (par défaut), la réaction part toute seule ; `"ask"`, le joueur décide. Hors de son tour, il a
+  15 s (`reactionSeconds` à la racine du fichier), puis c'est « non », et le chrono du tour l'attend.
+- `per: "round"` : `uses` se recharge au début de chacun de ses tours.
+- `lethal: true` : la réaction `beforeHurt` ne part que si les dégâts mettraient KO.
+- Les dégâts causés par une réaction à des dégâts n'en déclenchent pas d'autres.
 - `target` : `other`, `otherWithItems`, `room` ou `wing`.
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
 
@@ -110,7 +117,11 @@ l'attaquant ou le piocheur).
 
 | `type` | Ce qu'il fait |
 | --- | --- |
-| `heal`, `damage` | `amount` PV (`heal` accepte `"full"`) |
+| `heal`, `damage` | `amount` PV (`heal` accepte `"full"` ; en réaction à des dégâts, `"same"` : autant qu'eux) |
+| `takeOver` | Prend `amount` dégâts à la place d'un voisin (`beforeHurt`, `whose: "roomOthers"`) |
+| `endure` | Reste à `hp` PV (`beforeHurt` sur soi) |
+| `rerollAttack` | L'attaquant relance ses dés (`beforeHurt` sur soi) |
+| `counterAttack` | Attaque aussitôt son attaquant (`attacked`) |
 | `peekCamp` | Découvre en secret le camp du joueur visé |
 | `boostAttack` | Prochaine attaque du tour : `factor` (multiplie) ou `bonus` (ajoute) ; `who` : `self` |
 | `stealItem` | Prend un objet au joueur visé ; `else` : effets s'il n'en a pas |
@@ -121,7 +132,8 @@ l'attaquant ou le piocheur).
 | `drawExtra` | Pioche une carte de plus ; `offer: true` : la donner à quelqu'un ou la détruire (réaction `draw`) |
 | `discardCard`, `giveCard` | Détruit la carte piochée, ou la fait passer au joueur visé (réaction `draw`) |
 
-Les effets qui visent un joueur ont un `who` : `self`, `target`, `attacker` (réaction `attacked`), `drawer`
+Les effets qui visent un joueur ont un `who` : `self`, `target`, `attacker` (réaction `attacked`), `victim` (réactions `attackHit`, `beforeHurt`,
+`hurt`), `drawer`
 (réaction `draw`), `room`, `roomOthers` ou `wingOthers`. Chacun accepte un `log` qui remplace la phrase du journal
 (`{name}` : qui subit, `{self}`, `{amount}`, `{roll}`, `{card}`).
 

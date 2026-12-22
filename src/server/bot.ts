@@ -41,7 +41,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
       // Au pire : toutes les branches comptent.
-      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" && e.amount !== "same" ? amountFor(e.amount, v.players.length) : 0), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
@@ -79,7 +79,16 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       const t = helps ? pick(allies.length ? allies : players) : hostileTarget(players) ?? pick(players);
       return { type: "choose", option: t.id };
     }
-    // Un pouvoir proposé sans cible : le bot accepte.
+    // Un pouvoir proposé sans cible : le bot accepte, sauf si ça le met KO ou protège quelqu'un d'autre qu'un ami.
+    const offered = character?.powers.find((p) => p.name === v.decision!.power);
+    const effects = offered && "do" in offered ? allEffects(offered.do) : [];
+    const cost = effects.reduce((n, e) => {
+      const hurtsMe = e.type === "takeOver" || (e.type === "damage" && e.who === "self");
+      return n + (hurtsMe && e.amount !== "same" ? amountFor(e.amount, v.players.length) : 0);
+    }, 0);
+    const stranger = effects.some((e) => e.type === "takeOver") && !others.some((p) => p.id === v.decision!.about && ally(p));
+    const no = options.find((o) => o.kind === "no");
+    if (no && (stranger || (cost > 0 && cost >= hpOf(me)))) return { type: "choose", option: no.id };
     return { type: "choose", option: (options.find((o) => o.kind === "yes") ?? options[0]).id };
   }
   switch (v.phase) {

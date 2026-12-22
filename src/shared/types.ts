@@ -206,6 +206,8 @@ export interface GameConfig {
   characters: CharacterConfig[];
   /** Nombre de [héros, méchants, neutres] par nombre de joueurs. */
   distribution?: Record<string, [number, number, number]>;
+  /** Secondes pour répondre à un choix hors de son tour (15 par défaut). */
+  reactionSeconds?: number;
   /** Nombre de personnages hors des méchants à mettre KO pour leur victoire, par nombre de joueurs. */
   villainKoGoal?: Record<string, number>;
 }
@@ -237,6 +239,8 @@ export interface DecisionView {
   options: { id: string; kind: "player" | "yes" | "no" | "destroy"; /** Le joueur visé. */ player?: string }[];
   /** Choisir ce joueur lui fait du bien (pour les bots). */
   helps: boolean;
+  /** Le joueur dont il est question (celui qui subit, pioche ou attaque), si ce n'est pas un simple choix. */
+  about?: string;
 }
 
 export interface PlayerView {
@@ -350,6 +354,8 @@ export interface GameView {
   decision: DecisionView | null;
   /** Le joueur dont on attend un choix (tout le monde le sait). */
   deciding: string | null;
+  /** Temps qui lui reste pour répondre, s'il n'est pas le joueur actif. */
+  decisionRemainingMs: number | null;
   /** Multiplicateur et bonus de la prochaine attaque de ce tour (1 et 0 sans rien). */
   attackFactor: number;
   attackBonus: number;

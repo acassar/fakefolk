@@ -274,3 +274,164 @@ describe("briques de cartes", () => {
     expect(powerErrors("X", { ...base, when: "turn", do: [{ type: "ifCamp", who: "room", camp: "hero", then }] })).toHaveLength(1);
   });
 });
+
+/** Six joueurs dans la même pièce ; `p0` porte le personnage `who`, et `p1` est au tour d'attaquer. */
+function ambush(who: string) {
+  const t = turnOf(who, 6);
+  const { g, me, other } = t;
+  for (const p of g.players) {
+    p.room = g.wings[0][0];
+    p.hasPlayed = true;
+  }
+  g.currentIdx = g.order.indexOf(other.id);
+  g.phase = "attack";
+  return t;
+}
+
+/** `by` attaque jusqu'à toucher (les dés peuvent rater). */
+function hit(g: Game, by: { id: string }, target: { id: string; hp: number }) {
+  const before = target.hp;
+  for (let k = 0; k < 30 && target.hp === before && !g.decision; k++) {
+    g.currentIdx = g.order.indexOf(by.id);
+    g.phase = "attack";
+    g.act(by.id, { type: "attack", target: target.id });
+  }
+}
+
+describe("réactions hors de son tour", () => {
+  it("prendre une partie des dégâts à la place d'un voisin, au choix", () => {
+    for (const answer of ["yes", "no"]) {
+      const { g, me, other } = ambush("lambda");
+      const victim = g.players[2];
+      victim.hp = me.hp = 10;
+      hit(g, other, victim);
+      expect(g.view(me.id).decision?.power).toBe("Bouclier humain");
+      expect(victim.hp).toBe(10);
+      g.act(me.id, { type: "choose", option: answer });
+      const taken = answer === "yes" ? 1 : 0;
+      expect(me.hp).toBe(10 - taken);
+      expect(victim.hp).toBeLessThanOrEqual(10);
+      expect(g.decision).toBeNull();
+      expect(g.current!.id).not.toBe(other.id);
+    }
+  });
+
+  it("sans réponse au bout du délai, c'est non, et le chrono du tour n'a pas bougé", () => {
+    let clock = 0;
+    const g = new Game("T", orbit, seeded(3), () => clock);
+    ["lambda", "alpha", "beta", "delta"].forEach((_, i) => g.join(`p${i}`, `J${i}`));
+    g.setRevealMode("p0", false);
+    ["lambda", "alpha", "beta", "delta"].forEach((id, i) => g.pickCharacter(`p${i}`, id));
+    g.setTurnSeconds("p0", 60);
+    g.start("p0");
+    const [me, other, victim] = g.players;
+    for (const p of g.players) p.room = g.wings[0][0], (p.hasPlayed = true);
+    clock = 100_000;
+    g.tick();
+    g.currentIdx = g.order.indexOf(other.id);
+    g.phase = "attack";
+    (g as unknown as { turnDeadline: number }).turnDeadline = clock + 40_000;
+    hit(g, other, victim);
+    expect(g.decision?.player).toBe(me.id);
+    const left = g.view(other.id).turnRemainingMs!;
+    clock += 10_000;
+    expect(g.tick()).toBe(false);
+    expect(g.view(other.id).turnRemainingMs).toBe(left);
+    const hp = me.hp;
+    clock += 60_000;
+    expect(g.tick()).toBe(true);
+    expect(g.decision).toBeNull();
+    expect(me.hp).toBe(hp);
+    expect(victim.hp).toBeLessThan(victim.maxHp);
+  });
+
+  it("rester debout une fois au lieu de tomber", () => {
+    const { g, me, other } = ambush("mu");
+    me.hp = 1;
+    for (let k = 0; k < 30 && !g.view(me.id).log.some((l) => l.text.includes("tient bon")); k++) {
+      g.currentIdx = g.order.indexOf(other.id);
+      g.phase = "attack";
+      g.act(other.id, { type: "attack", target: me.id });
+    }
+    expect([me.ko, me.hp]).toEqual([false, 1]);
+    hit(g, other, me);
+    expect(me.ko).toBe(true);
+  });
+
+  it("riposter une seule fois entre deux de ses tours", () => {
+    const { g, me, other } = ambush("mu");
+    me.hp = me.maxHp = 30;
+    const riposte = () => g.view(me.id).log.filter((l) => l.text.includes("riposte contre")).length;
+    hit(g, other, me);
+    hit(g, other, me);
+    expect(riposte()).toBe(1);
+  });
+
+  it("faire relancer l'attaquant, et se soigner de ce qu'on inflige", () => {
+    const { g, me, other } = ambush("nu");
+    hit(g, other, me);
+    expect(g.view(me.id).decision?.power).toBe("Pas si vite");
+    g.act(me.id, { type: "choose", option: "yes" });
+    expect(g.view(me.id).log.some((l) => l.text.includes("fait relancer les dés"))).toBe(true);
+    me.hp = 2;
+    const theirs = other.hp;
+    hit(g, me, other);
+    expect(me.hp - 2).toBe(Math.min(theirs - other.hp, me.maxHp - 2));
+  });
+
+  it("des réactions à des dégâts ne s'enchaînent pas sans fin", () => {
+    const { g, me, other } = ambush("xi");
+    const victim = g.players[2];
+    const hp = me.hp;
+    hit(g, other, me);
+    // « Partage » demande une cible ; l'autre joueur perd autant, sans déclencher « Empathie ».
+    expect(g.view(me.id).decision?.power).toBe("Partage");
+    const lost = hp - me.hp;
+    const theirs = victim.hp;
+    g.act(me.id, { type: "choose", option: victim.id });
+    expect(victim.hp).toBe(theirs - lost);
+    expect(me.hp).toBe(hp - lost);
+    expect(g.decision).toBeNull();
+    hit(g, other, victim);
+    expect(me.hp).toBe(hp - lost - 1);
+  });
+
+  it("refuse les réactions mal écrites", () => {
+    const base = { name: "P", text: "" };
+    const heal = [{ type: "heal", who: "self", amount: "same" }];
+    expect(powerErrors("X", { ...base, when: "hurt", do: heal })).toEqual([]);
+    for (const bad of [
+      { ...base, when: "turn", do: heal },
+      { ...base, when: "attacked", choice: "peut-être", do: heal },
+      { ...base, when: "attacked", whose: "self", do: heal },
+      { ...base, when: "beforeHurt", do: [{ type: "takeOver", amount: 1 }] },
+      { ...base, when: "attacked", do: [{ type: "endure", hp: 1 }] },
+    ])
+      expect(powerErrors("X", bad), JSON.stringify(bad)).toHaveLength(1);
+  });
+
+  it("protéger un voisin sur le point de tomber, même avec plus de PV que le coup", () => {
+    const custom = structuredClone(orbit);
+    const shield = custom.characters.find((c) => c.id === "lambda")!.powers[0] as { lethal?: boolean; choice?: string };
+    shield.lethal = true;
+    (custom.characters.find((c) => c.id === "lambda")!.powers[0] as { do: { amount: string }[] }).do[0].amount = "same";
+    const g = new Game("T", custom, seeded(3));
+    ["lambda", "alpha", "beta", "delta"].forEach((_, i) => g.join(`p${i}`, `J${i}`));
+    g.setRevealMode("p0", false);
+    ["lambda", "alpha", "beta", "delta"].forEach((id, i) => g.pickCharacter(`p${i}`, id));
+    g.start("p0");
+    const [me, other, victim] = g.players;
+    for (const p of g.players) p.room = g.wings[0][0], (p.hasPlayed = true);
+    victim.hp = 1;
+    hit(g, other, victim);
+    expect(g.view(me.id).decision?.power).toBe("Bouclier humain");
+    expect(g.view(me.id).decision?.about).toBe(victim.id);
+    g.act(me.id, { type: "choose", option: "yes" });
+    expect([victim.ko, victim.hp]).toEqual([false, 1]);
+  });
+
+  it("refuse l'ancien « optional »", () => {
+    const power = { name: "P", text: "", when: "attacked", optional: true, do: [{ type: "heal", who: "self", amount: 1 }] };
+    expect(powerErrors("X", power).join()).toMatch(/choice/);
+  });
+});
