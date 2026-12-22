@@ -162,8 +162,18 @@ export type SoundKey =
 export interface PawnConfig {
   id: string;
   name: string;
-  /** Silhouette : SVG en ligne (affiché à la couleur du texte sur la couleur du pion) ou image https/data. */
-  icon: ImageRef;
+  /**
+   * Figurine entière, debout, de proportions 2:3 (pieds en bas) : SVG en ligne en couleurs, où `currentColor`
+   * devient la couleur du pion, ou image https/data (PNG transparent par exemple).
+   */
+  figure?: ImageRef;
+  /** La même en marche, tournée vers la gauche (SVG animé, GIF…). Sans elle, `figure` sautille. */
+  walk?: ImageRef;
+  /** Gestes joués une fois, tournés vers la gauche. `DECK` y prend la couleur de la pioche. Sans eux, `figure`. */
+  attack?: ImageRef;
+  draw?: ImageRef;
+  /** Sans `figure` : silhouette (SVG en ligne ou image https/data) portée par une figurine neutre. */
+  icon?: ImageRef;
 }
 
 export interface ThemeConfig {

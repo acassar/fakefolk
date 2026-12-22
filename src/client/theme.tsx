@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { CampKind, GameConfig, PawnConfig, ThemeColors, ThemeMode } from "../shared/types";
 import { pawnsOf } from "../shared/pawns";
+import { DECK, PLAIN_FIGURE } from "../shared/figures";
 import { makeT } from "../shared/texts";
 import { setThemeSounds } from "./sound";
 
@@ -33,6 +34,39 @@ const DEFAULT_PAWN_COLORS = ["#ff8a70", "#4fd1b5", "#efe36b", "#b3a5f5", "#f5a3c
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
 const safeUrl = (u?: string) => (u && /^(https:|data:image\/)/.test(u) ? u : undefined);
 
+/** SVG en ligne transformé en adresse d'image, `currentColor` remplacé par la couleur donnée. */
+const svgUri = (svg: string, color: string) => {
+  const markup = svg.includes("xmlns") ? svg : svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+  return `data:image/svg+xml;utf8,${encodeURIComponent(markup.replace(/currentColor/g, color))}`;
+};
+const isSvg = (s: string) => s.trimStart().startsWith("<svg");
+
+/** Un pion prêt à afficher, dans le mode de couleurs actuel. */
+export interface PawnLook extends PawnConfig {
+  color: string;
+  /** Adresse de l'image de la figurine. */
+  art: string;
+  /** Image de la figurine en marche, si elle en a une. */
+  walkArt?: string;
+  /** Image d'un geste, rejouée depuis le début à chaque nouvelle `key`. */
+  gesture: (kind: "attack" | "draw", key: number, deckColor?: string) => string | undefined;
+  /** Le thème ne donne qu'une silhouette : la figurine neutre la porte sur le ventre. */
+  plain: boolean;
+}
+
+const lookOf = (p: PawnConfig, color: string): PawnLook => {
+  const image = (ref?: string) => ref && (isSvg(ref) ? svgUri(ref.trim(), color) : safeUrl(ref));
+  const own = image(p.figure);
+  const art = own || svgUri(PLAIN_FIGURE.figure, color);
+  // La silhouette d'un thème reste posée sur la figurine neutre : elle sautille, sans marche dessinée.
+  const gesture = (kind: "attack" | "draw", key: number, deckColor = color) => {
+    const ref = p[kind];
+    // Le commentaire rend chaque adresse unique : sans lui, le navigateur ne relancerait pas l'animation.
+    return own && ref ? image(isSvg(ref) ? `${ref.replaceAll(DECK, deckColor)}<!--${key}-->` : ref) : undefined;
+  };
+  return { ...p, color, art, walkArt: own ? image(p.walk) : undefined, gesture, plain: !own };
+};
+
 export interface Theme {
   t: ReturnType<typeof makeT>;
   mode: ThemeMode;
@@ -41,9 +75,9 @@ export interface Theme {
   campColor: (k: CampKind) => string;
   deckColor: (deckId: string) => string;
   /** Pions proposés, avec leur couleur dans le mode actuel. */
-  pawns: (PawnConfig & { color: string })[];
+  pawns: PawnLook[];
   /** Le pion d'un joueur (le premier si l'id est inconnu). */
-  pawn: (pawnId: string) => PawnConfig & { color: string };
+  pawn: (pawnId: string) => PawnLook;
   icon: (kind: "camps" | "decks" | "actions", id: string) => string | undefined;
   logo?: string;
 }
@@ -71,7 +105,6 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
     root.setProperty("--bg-image", bg ? `url("${bg.replace(/"/g, "%22")}")` : "none");
     for (const k of ["hero", "villain", "neutral"] as CampKind[])
       root.setProperty(`--camp-${k}`, mode.camps?.[k] ?? DEFAULT_CAMPS[k]);
-    for (let i = 0; i < 10; i++) root.setProperty(`--pawn-${i + 1}`, mode.pawns?.[i] ?? DEFAULT_PAWN_COLORS[i]);
   }, [mode, th]);
 
   useEffect(() => setThemeSounds(th?.sounds), [th?.sounds]);
@@ -89,10 +122,7 @@ export function ThemeProvider({ config, children }: { config: GameConfig | null;
 
   const value = useMemo<Theme>(() => {
     const deckIds = config?.decks.map((d) => d.id) ?? [];
-    const pawns = pawnsOf(config ?? {}).map((x, i) => ({
-      ...x,
-      color: mode.pawns?.[i] ?? DEFAULT_PAWN_COLORS[i % DEFAULT_PAWN_COLORS.length],
-    }));
+    const pawns = pawnsOf(config ?? {}).map((x, i) => lookOf(x, mode.pawns?.[i] ?? DEFAULT_PAWN_COLORS[i % DEFAULT_PAWN_COLORS.length]));
     return {
       t: makeT(th?.texts),
       mode,
@@ -132,9 +162,8 @@ const DEFAULT_ICONS: Record<string, Record<string, string>> = {
 export function Icon({ src, size = 20, style }: { src?: string; size?: number; style?: CSSProperties }) {
   if (!src) return null;
   const s = src.trim();
-  if (s.startsWith("<svg")) {
-    const markup = s.includes("xmlns") ? s : s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
-    const url = `url("data:image/svg+xml;utf8,${encodeURIComponent(markup.replace(/currentColor/g, "black"))}")`;
+  if (isSvg(s)) {
+    const url = `url("${svgUri(s, "black")}")`;
     return (
       <span
         aria-hidden
@@ -148,24 +177,3 @@ export function Icon({ src, size = 20, style }: { src?: string; size?: number; s
 }
 
 export { safeUrl };
-
-/** Un pion du plateau : silhouette choisie dans le salon, sur sa couleur. */
-export function Pawn({ id, size = 26, className = "", label, children }: {
-  id: string; size?: number; className?: string; label?: string; children?: React.ReactNode;
-}) {
-  const { pawn } = useTheme();
-  const p = pawn(id);
-  return (
-    <span
-      className={`pawn ${className}`}
-      role={label ? "img" : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      title={label}
-      style={{ background: p.color, width: size, height: size }}
-    >
-      <Icon src={p.icon} size={Math.round(size * 0.62)} />
-      {children}
-    </span>
-  );
-}

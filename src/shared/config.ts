@@ -153,8 +153,10 @@ export function pawnErrors(pawns: unknown): string[] {
   const errors: string[] = [];
   const ids = new Set<string>();
   pawns.forEach((p: Partial<PawnConfig>, i) => {
-    if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || !p.name || typeof p.icon !== "string" || !p.icon)
-      errors.push(`Pion n° ${i + 1} : « id », « name » et « icon » sont obligatoires.`);
+    if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || !p.name)
+      errors.push(`Pion n° ${i + 1} : « id » et « name » sont obligatoires.`);
+    else if (![p.figure, p.icon].some((x) => typeof x === "string" && x))
+      errors.push(`Pion « ${p.id} » : il faut une « figure » (ou au moins une « icon »).`);
     else if (ids.has(p.id)) errors.push(`Pion « ${p.id} » en double.`);
     else ids.add(p.id);
   });
