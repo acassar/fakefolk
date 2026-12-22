@@ -169,7 +169,7 @@ export interface PawnConfig {
   figure?: ImageRef;
   /** La même en marche, tournée vers la gauche (SVG animé, GIF…). Sans elle, `figure` sautille. */
   walk?: ImageRef;
-  /** Gestes joués une fois, tournés vers la gauche. `DECK` y prend la couleur de la pioche. Sans eux, `figure`. */
+  /** Gestes joués une fois (SVG en ligne seulement), tournés vers la gauche. `DECK` y prend la couleur de la pioche. Sans eux, `figure`. */
   attack?: ImageRef;
   draw?: ImageRef;
   /** Sans `figure` : silhouette (SVG en ligne ou image https/data) portée par une figurine neutre. */

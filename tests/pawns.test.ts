@@ -63,6 +63,10 @@ describe("pions", () => {
     expect(validateConfig({ ...themed, theme: { pawns: [{ id: "x", name: "X" }, ...own.slice(1)] } })[0]).toMatch(/figure/);
     const figures = own.map(({ id, name }) => ({ id, name, figure: "https://exemple.fr/p.png" }));
     expect(validateConfig({ ...themed, theme: { pawns: figures } })).toEqual([]);
+    const withFirst = (extra: Partial<PawnConfig>) =>
+      validateConfig({ ...themed, theme: { pawns: [{ ...figures[0], ...extra }, ...figures.slice(1)] } });
+    expect(withFirst({ figure: "images/pion.png" })[0]).toMatch(/figure/);
+    expect(withFirst({ attack: "https://exemple.fr/coup.gif" })[0]).toMatch(/SVG en ligne/);
   });
 
   it("les pions par défaut couvrent une table pleine, sans doublon", () => {

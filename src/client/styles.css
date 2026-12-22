@@ -164,6 +164,8 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .piece:disabled { cursor: default; opacity: 1; }
 .piece--target { --ring: var(--accent); animation: target-pulse 1.2s ease-in-out infinite; transform-origin: bottom; }
 .piece--danger { --ring: var(--damage); }
+/* Une cible qui encaisse tremble quand même : la secousse passe devant la pulsation. */
+.piece--target.piece--hit { animation: hit .5s ease; }
 .piece--target:hover, .piece--target:focus-visible { transform: scale(1.25); }
 @keyframes target-pulse { 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { .piece--target, .piece--active .figurine { animation: none; } }

@@ -62,7 +62,7 @@ const lookOf = (p: PawnConfig, color: string): PawnLook => {
   const gesture = (kind: "attack" | "draw", key: number, deckColor = color) => {
     const ref = p[kind];
     // Le commentaire rend chaque adresse unique : sans lui, le navigateur ne relancerait pas l'animation.
-    return own && ref ? image(isSvg(ref) ? `${ref.replaceAll(DECK, deckColor)}<!--${key}-->` : ref) : undefined;
+    return own && ref ? image(`${ref.replaceAll(DECK, deckColor)}<!--${key}-->`) : undefined;
   };
   return { ...p, color, art, walkArt: own ? image(p.walk) : undefined, gesture, plain: !own };
 };
