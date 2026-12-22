@@ -103,8 +103,15 @@ export const DEFAULT_TEXTS = {
   hurtTarget: "{amount} dégâts à {name}",
   healMe: "Me soigner de {amount} {hp}",
   chooseTarget: "Choisis la cible :",
+  useOptional: "Utiliser {power} ?",
+  yes: "Oui",
+  no: "Non merci",
+  destroyCard: "Détruire la carte",
+  giveCardTo: "Donner à {name}",
+  waitingChoice: "On attend le choix de {name}…",
   attackQuestion: "Attaquer quelqu'un dans ton aile ?",
   boosted: "Dégâts ×{factor} !",
+  boostedBy: "+{amount} dégâts !",
   attack: "Attaquer {name}",
   nobodyInRange: "Personne à portée.",
   endTurn: "Finir le tour",
@@ -155,19 +162,10 @@ export const DEFAULT_TEXTS = {
   logDraw: "{name} pioche {card} : {text}",
   logNoTarget: "Personne à cibler, la carte est défaussée.",
   logKeepItem: "{name} garde l'objet {card}.",
-  logHealed: "{name} est soigné(e) de {amount} {hp}.",
-  logAim: "{name} vise {target}.",
-  logRiskyFail: "Dé : {roll}. Ça lui revient dans la figure !",
-  logRiskyOk: "Dé : {roll}. {target} prend {amount} dégâts.",
-  logGambleOk: "Dé : {roll}. Bonne pioche !",
-  logGambleKo: "Dé : {roll}. Aïe.",
   logPulled: "{name} est attiré(e) dans : {room}.",
-  logRagotSent: "{name} glisse une carte {deck} à {target}.",
-  logRagotReceived: "Carte reçue de {name} : {card} — {text}",
-  logRagotNothing: "{name} n'est pas concerné(e).",
-  logRagotHeal: "{name} récupère {amount} {hp}.",
-  logRagotGive: "{target} donne {card} à {name}.",
-  logRagotDamage: "{name} perd {amount} {hp}.",
+  logSecretSent: "{name} glisse une carte {deck} à {target}.",
+  logSecretReceived: "Carte reçue de {name} : {card} — {text}",
+  logNotConcerned: "{name} n'est pas concerné(e).",
   logSteal: "{name} chipe {card} à {target}.",
   logRerollMiss: "{name} rate, mais relance les dés !",
   logQuote: "{name} : « {quote} »",
@@ -175,6 +173,9 @@ export const DEFAULT_TEXTS = {
   logAttack: "{name} attaque {target} : {amount} {damageUnit} ({d6} et {d4}).",
   logReveal: "{name} se révèle : {camp} !",
   logPower: "{name} utilise {power}.",
+  logBonus: "{name} : +{amount} à sa prochaine attaque ce tour ({power}).",
+  logDestroyed: "La carte {card} est détruite.",
+  logDestroyedSecret: "Une carte {deck} est détruite.",
   logBoost: "{name} : sa prochaine attaque ce tour fera des dégâts ×{factor} ({power}).",
   logSpy: "{name} espionne {target}…",
   logSpyResult: "{target} est : {camp}.",
@@ -240,8 +241,8 @@ export function makeT(overrides?: Partial<Record<string, string>>) {
     const o = overrides?.[k];
     return typeof o === "string" ? o : DEFAULT_TEXTS[k as TextKey];
   };
-  return (key: TextKey, vars: Record<string, string | number> = {}) => {
-    const tpl = get(key);
+  /** Remplit une phrase libre du thème, comme les textes du jeu. */
+  const fill = (tpl: string, vars: Record<string, string | number> = {}) => {
     // Sans lookbehind : les vieux Safari (iOS < 16.4) refuseraient de charger le jeu.
     return tpl.replace(/(?:(^|[\s(«'’])(de|De|à|À) )?\{(\w+)\}/g, (_, lead: string | undefined, prep: string | undefined, k: string) => {
       const value = k in vars ? String(vars[k]) : k in DEFAULT_TEXTS ? get(k) : `{${k}}`;
@@ -251,4 +252,5 @@ export function makeT(overrides?: Partial<Record<string, string>>) {
       return (lead ?? "") + (merged ? `${merged} ${m[2]}` : `${prep} ${value}`);
     });
   };
+  return Object.assign((key: TextKey, vars?: Record<string, string | number>) => fill(get(key), vars), { fill });
 }

@@ -1,6 +1,6 @@
 import { Game, GameError } from "./engine";
 import type { Action } from "../shared/types";
-import { amountFor, powersOf, type ActivePower, type Effect, type PowerConfig, type Who } from "../shared/powers";
+import { allEffects, amountFor, powersOf, type ActivePower, type Effect, type PowerConfig, type Who } from "../shared/powers";
 
 /**
  * Cerveau des bots. Un bot ne voit que ce qu'un joueur humain verrait à sa place (`game.view`) :
@@ -32,7 +32,7 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   // Hors mode révélation, seuls les pouvoirs de camp attendent la révélation.
   const dormant = me.revealed ? [] : powersOf(character, myCamp).filter((p) => v.settings.revealMode || p.camp);
   const sleepingPower = dormant.length > 0;
-  const has = (p: PowerConfig, type: Effect["type"]) => "do" in p && p.do.some((e) => e.type === type);
+  const has = (p: PowerConfig, type: Effect["type"]) => "do" in p && allEffects(p.do).some((e) => e.type === type);
   /** Un pouvoir de ce genre m'attend-il derrière ma révélation ? */
   const sleeping = (type: Effect["type"]) => dormant.some((p) => has(p, type));
 
@@ -40,12 +40,13 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const usePower = (): Action | null => {
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
-      const cost = power.do.reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+      // Au pire : toutes les branches comptent.
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
       // Ce qui compte, c'est qui reçoit quoi : on ne soigne pas un ennemi et on ne se blesse pas pour rien.
-      const does = (type: Effect["type"], who: Who) => power.do.some((e) => e.type === type && e.who === who);
+      const does = (type: Effect["type"], who: Who) => allEffects(power.do).some((e) => e.type === type && "who" in e && e.who === who);
       let wanted: boolean;
       let aim = hostileTarget;
       if (does("heal", "self") && !does("damage", "target")) wanted = lowHp;
@@ -68,6 +69,19 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     }
     return null;
   };
+  if (v.decision) {
+    const { options, helps } = v.decision;
+    const players = others.filter((p) => options.some((o) => o.player === p.id));
+    if (players.length) {
+      const allies = players.filter(ally);
+      // Un cadeau sans ami à qui le faire : on le détruit plutôt que d'aider un adversaire.
+      if (helps && !allies.length && options.some((o) => o.kind === "destroy")) return { type: "choose", option: "destroy" };
+      const t = helps ? pick(allies.length ? allies : players) : hostileTarget(players) ?? pick(players);
+      return { type: "choose", option: t.id };
+    }
+    // Un pouvoir proposé sans cible : le bot accepte.
+    return { type: "choose", option: (options.find((o) => o.kind === "yes") ?? options[0]).id };
+  }
   switch (v.phase) {
     case "move": {
       const use = usePower();
@@ -92,17 +106,6 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       }
       return { type: "useRoom" };
     }
-    case "cardTarget": {
-      const pc = v.pendingCard!;
-      const ts = v.players.filter((p) => pc.targets.includes(p.id));
-      const card = config.decks.flatMap((d) => d.cards).find((c) => c.id === pc.id)!;
-      if (card.effect.type === "healTargetAndSelf") {
-        const a = ts.filter(ally);
-        return { type: "cardTarget", target: (a.length ? pick(a) : pick(ts)).id };
-      }
-      const t = hostileTarget(ts) ?? pick(ts);
-      return { type: "cardTarget", target: t.id };
-    }
     case "attack": {
       const t = hostileTarget(inWing);
       if (!t) return { type: "endTurn" };
@@ -123,18 +126,17 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
 }
 
 /**
- * Fait jouer une action au joueur dont c'est le tour. Si le choix du bot est refusé par le moteur,
+ * Fait jouer une action à celui qu'on attend (tour ou choix). Si le choix du bot est refusé par le moteur,
  * il se rabat sur une action sûre pour que la partie ne reste jamais bloquée.
  * Renvoie vrai si une action a été jouée.
  */
 export function playBotStep(g: Game, rnd: () => number = Math.random): boolean {
-  const id = g.current?.id;
+  const id = g.actor?.id;
   if (!id) return false;
-  const fallbacks: Action[] = [botAction(g, id, rnd), { type: "endTurn" }, { type: "roll" }, { type: "skipRoom" }, { type: "useRoom" }];
-  if (g.pendingCard) {
-    const v = g.view(id);
-    if (v.pendingCard?.targets.length) fallbacks.push({ type: "cardTarget", target: v.pendingCard.targets[0] });
-  }
+  const fallbacks: Action[] = [botAction(g, id, rnd)];
+  const options = g.view(id).decision?.options;
+  if (options) fallbacks.push({ type: "choose", option: options[options.length - 1].id });
+  else fallbacks.push({ type: "endTurn" }, { type: "roll" }, { type: "skipRoom" }, { type: "useRoom" });
   for (const a of fallbacks) {
     try {
       g.act(id, a);
@@ -144,5 +146,5 @@ export function playBotStep(g: Game, rnd: () => number = Math.random): boolean {
     }
   }
   // Dernier recours : on passe le tour plutôt que de bloquer la table.
-  return g.skipTurn(id);
+  return g.skipTurn(g.current!.id);
 }

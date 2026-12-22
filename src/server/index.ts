@@ -65,7 +65,7 @@ function scheduleBot(game: Game) {
   // Recalculé à chaque changement : un « OK » de tous les joueurs raccourcit l'attente.
   const pending = botTimers.get(game.code);
   clearTimeout(pending?.timer);
-  const cur = game.current;
+  const cur = game.actor;
   if (!cur?.bot || game.waitingFor.length) return void botTimers.delete(game.code);
   // Le bot attend que les annonces en cours (« A attaque B », dégâts, cartes…) aient été lues, puis
   // marque encore une petite pause. Mode révélation : on attend aussi la fin de la distribution des cartes.
@@ -77,7 +77,7 @@ function scheduleBot(game: Game) {
   const timer = setTimeout(() => {
     botTimers.delete(game.code);
     // Salon fermé, ou partie mise en pause (déconnexion) pendant l'attente : rien à jouer.
-    if (games.get(game.code)?.game !== game || game.waitingFor.length || !game.current?.bot) return;
+    if (games.get(game.code)?.game !== game || game.waitingFor.length || !game.actor?.bot) return;
     try {
       if (playBotStep(game)) games.get(game.code)!.touched = Date.now();
       else console.error(`Bot bloqué dans ${game.code} (phase ${game.phase})`);

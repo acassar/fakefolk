@@ -62,7 +62,7 @@ describe("Annonces au centre de l'écran", () => {
       if (v.phase === "move") g.act(id, { type: "roll" });
       else if (v.phase === "chooseRoom") g.act(id, { type: "chooseRoom", room: config.rooms[0].id });
       else if (v.phase === "room") g.act(id, { type: "skipRoom" });
-      else if (v.phase === "cardTarget") g.act(id, { type: "cardTarget", target: v.pendingCard!.targets[0] });
+      else if (v.decision) g.act(id, { type: "choose", option: v.decision.options[0].id });
     }
     const evs = g.view("player-0").events;
     const atk = evs.map((e) => e.kind).lastIndexOf("attack");

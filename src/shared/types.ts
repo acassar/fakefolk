@@ -1,4 +1,4 @@
-import type { Mods, PowerConfig, PowerOffer } from "./powers";
+import type { Effect, Mods, PowerConfig, PowerOffer, TargetKind } from "./powers";
 
 // ---------------------------------------------------------------------------
 // Fichier de configuration d'une partie (fourni à la création du salon).
@@ -39,34 +39,25 @@ export interface RoomConfig {
   image?: ImageRef;
 }
 
-export type CampCondition = CampKind | `not-${CampKind}`;
-
-export type CardEffect =
-  | { type: "healSelf"; amount: number }
-  | { type: "damageSelf"; amount: number }
-  | { type: "healRoom"; amount: number }
-  | { type: "healTargetAndSelf"; target: number; self: number }
-  | { type: "damageWing"; amount: number }
-  | { type: "damageTarget"; amount: number; range: "any" | "wing" }
-  | { type: "risky"; amount: number; failOn: number[] }
-  | { type: "gamble"; heal: number; damage: number }
-  | { type: "stealItem" }
-  | { type: "pullToMyRoom" }
-  | { type: "item"; mods: Mods }
-  | {
-      type: "ragot";
-      condition: CampCondition;
-      action: "damage" | "heal" | "giveItemOrDamage";
-      amount: number;
-    };
-
-export interface CardConfig {
+export type CardConfig = {
   id: string;
   name: string;
   text: string;
   copies?: number;
-  effect: CardEffect;
-}
+  /** Étiquettes libres, que des pouvoirs peuvent viser (ex. "animal"). */
+  tags?: string[];
+} & (
+  /** Un objet que l'on garde : ses modificateurs. */
+  | { item: Mods; do?: never; target?: never; secret?: never }
+  | {
+      item?: never;
+      /** Le porteur choisit un joueur, que les effets désignent par `target`. */
+      target?: TargetKind;
+      /** Carte donnée en secret à la cible : les autres ne voient pas ce qu'elle dit. */
+      secret?: boolean;
+      do: Effect[];
+    }
+);
 
 export interface DeckConfig {
   id: string;
@@ -228,7 +219,6 @@ export type Phase =
   | "move"
   | "chooseRoom"
   | "room"
-  | "cardTarget"
   | "attack"
   | "over";
 
@@ -237,6 +227,16 @@ export interface CardView {
   id: string;
   name: string;
   text: string;
+}
+
+/** Un choix que le serveur attend d'un joueur (cible d'une carte, pouvoir proposé…). */
+export interface DecisionView {
+  /** Ce qu'on demande : la carte concernée ou le nom du pouvoir. */
+  card: CardView | null;
+  power: string | null;
+  options: { id: string; kind: "player" | "yes" | "no" | "destroy"; /** Le joueur visé. */ player?: string }[];
+  /** Choisir ce joueur lui fait du bien (pour les bots). */
+  helps: boolean;
 }
 
 export interface PlayerView {
@@ -346,9 +346,13 @@ export interface GameView {
   current: string | null;
   wings: string[][];
   lastRoll: { d6: number; d4: number } | null;
-  pendingCard: (CardView & { targets: string[] }) | null;
-  /** Multiplicateur des dégâts de la prochaine attaque de ce tour (1 sans bonus). */
+  /** Le choix qu'on attend de toi, ou null. */
+  decision: DecisionView | null;
+  /** Le joueur dont on attend un choix (tout le monde le sait). */
+  deciding: string | null;
+  /** Multiplicateur et bonus de la prochaine attaque de ce tour (1 et 0 sans rien). */
   attackFactor: number;
+  attackBonus: number;
   /** Tes pouvoirs utilisables maintenant (boutons). */
   offers: PowerOffer[];
   /** Tes pouvoirs qui n'ont plus d'utilisation (positions dans la liste du personnage). */
@@ -377,7 +381,7 @@ export type Action =
   | { type: "chooseRoom"; room: string }
   | { type: "useRoom"; mode?: "hurt" | "heal"; target?: string }
   | { type: "skipRoom" }
-  | { type: "cardTarget"; target: string }
+  | { type: "choose"; option: string }
   | { type: "attack"; target: string }
   | { type: "endTurn" }
   | { type: "reveal" }

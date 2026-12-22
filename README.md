@@ -72,32 +72,58 @@ l'accueil via « utiliser l'exemple »). Le schéma est décrit dans
 | `distribution` | Facultatif : `{ "5": [héros, méchants, neutres], … }` |
 | `villainKoGoal` | Facultatif : `{ "9": 4, … }`, nombre de personnages hors méchants à mettre KO pour que les méchants gagnent (par défaut 3, et 4 à partir de 9 joueurs) |
 
-Effets de cartes : `healSelf`, `damageSelf`, `healRoom`, `healTargetAndSelf`, `damageWing`,
-`damageTarget` (`range`: `any` ou `wing`), `risky`, `gamble`, `stealItem`, `pullToMyRoom`,
-`item` (`mods`: `attackBonus`, `defense`, `maxHp`, `missToOne`) et `ragot` (carte donnée en secret :
-`condition` = `hero`, `villain`, `neutral` ou `not-…` ; `action` = `damage`, `heal`, `giveItemOrDamage`).
+### Cartes
+
+Une carte a un `name`, un `text`, au besoin des `copies` et des `tags` (étiquettes libres, ex. `"animal"`, que des
+pouvoirs peuvent viser). Elle a ensuite soit `item` (un objet qu'on garde : ses modificateurs), soit `do` (des
+effets, voir plus bas). Avec `do`, `target` fait choisir un joueur (`other`, `otherWithItems`, `room` ou `wing`),
+et `secret: true` la donne en secret à cette cible : ses dégâts ne sont imputés à personne.
+
+```json
+{ "id": "fondue", "name": "Fondue partagée", "text": "2 PV à un joueur, 1 à toi.", "target": "other",
+  "do": [{ "type": "heal", "who": "target", "amount": 2 }, { "type": "heal", "who": "self", "amount": 1 }] }
+```
 
 ### Pouvoirs des personnages
 
 Un personnage a une liste `powers`, faite de briques à combiner. Chaque pouvoir a un `name`, un `text` (affiché
-au joueur), un `when` et, au besoin, une phrase de journal `log` (`{name}` : le porteur, `{target}` : la cible
-ou l'attaquant).
+au joueur), un `when` et, au besoin, une phrase de journal `log` (`{name}` : le porteur, `{target}` : la cible,
+l'attaquant ou le piocheur).
 
 | `when` | Quand il agit | Champs |
 | --- | --- | --- |
 | `passive` | En permanence | `mods` |
 | `turn` | Bouton pendant son tour, une fois par tour | `do`, `uses`, `target` |
 | `insteadOfMove` | Bouton à la place du déplacement, le tour se termine | `do`, `uses`, `target` |
-| `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do` |
+| `attacked` | Après avoir survécu à une attaque qui a fait des dégâts | `do`, `uses`, `target`, `optional` |
+| `draw` | Quand une carte est piochée, avant qu'elle agisse | idem, plus `deck`, `tag`, `whose` (`self` ou `roomOthers`) |
 
 - `mods` : `attackBonus`, `defense`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
   `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn` (`true`). Les objets utilisent les mêmes, plus `maxHp`.
 - `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
   Chacun ne voit que la version qui le concerne.
-- `do` : liste d'effets `heal` + `amount` (ou `"full"`), `damage` + `amount`, `peekCamp`, `boostAttack` +
-  `factor`, `stealItem`. Chacun a un `who` : `self`, `target` ou `attacker` (avec `attacked`).
-- `target` : `other` (un autre joueur) ou `otherWithItems` (un autre joueur qui a un objet).
+- `optional: true` : la réaction est proposée au joueur, qui peut refuser.
+- `target` : `other`, `otherWithItems`, `room` ou `wing`.
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.
+
+### Effets (cartes et pouvoirs)
+
+| `type` | Ce qu'il fait |
+| --- | --- |
+| `heal`, `damage` | `amount` PV (`heal` accepte `"full"`) |
+| `peekCamp` | Découvre en secret le camp du joueur visé |
+| `boostAttack` | Prochaine attaque du tour : `factor` (multiplie) ou `bonus` (ajoute) ; `who` : `self` |
+| `stealItem` | Prend un objet au joueur visé ; `else` : effets s'il n'en a pas |
+| `pull` | Attire le joueur dans ta pièce |
+| `roll` | Un d6 : `then` si la face est dans `on`, sinon `else` |
+| `ifCamp` | `then` si le joueur visé est du `camp` (`hero`, `not-villain`…), sinon `else` |
+| `dealCard` | Une carte de la pioche `deck` est donnée au joueur visé, qui la subit |
+| `drawExtra` | Pioche une carte de plus ; `offer: true` : la donner à quelqu'un ou la détruire (réaction `draw`) |
+| `discardCard`, `giveCard` | Détruit la carte piochée, ou la fait passer au joueur visé (réaction `draw`) |
+
+Les effets qui visent un joueur ont un `who` : `self`, `target`, `attacker` (réaction `attacked`), `drawer`
+(réaction `draw`), `room`, `roomOthers` ou `wingOthers`. Chacun accepte un `log` qui remplace la phrase du journal
+(`{name}` : qui subit, `{self}`, `{amount}`, `{roll}`, `{card}`).
 
 ```json
 { "name": "Décharge", "text": "Deux fois : 1 dégât à qui tu veux, et tu te soignes de 1.",
@@ -106,7 +132,7 @@ ou l'attaquant).
 ```
 
 Une mécanique qui n'existe pas encore s'ajoute comme une brique générale (`src/shared/powers.ts` et
-`src/server/effects.ts`), jamais pour un personnage en particulier. Un second thème de test
+`src/server/effects.ts`), jamais pour un personnage ou une carte en particulier. Un second thème de test
 ([`tests/fixtures/theme-orbite.json`](tests/fixtures/theme-orbite.json)) vérifie que le moteur reste neutre.
 
 Le fichier est vérifié au chargement : en cas d'erreur, la liste des problèmes s'affiche.

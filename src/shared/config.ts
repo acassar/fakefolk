@@ -1,6 +1,6 @@
 import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
-import type { CampKind, CardEffect, GameConfig, PawnConfig, RoomEffect } from "./types";
-import { modsErrors, powerErrors } from "./powers";
+import type { CampKind, CardConfig, GameConfig, PawnConfig, RoomEffect } from "./types";
+import { effectListErrors, modsErrors, powerErrors, TARGETS } from "./powers";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "4": [2, 2, 0],
@@ -23,34 +23,28 @@ export const DEFAULT_VILLAIN_KO_GOAL: Record<string, number> = {
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 10;
 
-const CARD_TYPES = new Set([
-  "healSelf", "damageSelf", "healRoom", "healTargetAndSelf", "damageWing",
-  "damageTarget", "risky", "gamble", "stealItem", "pullToMyRoom", "item", "ragot",
-]);
 const CAMPS: CampKind[] = ["hero", "villain", "neutral"];
 
 const posInt = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
 
-/** Champs numériques obligatoires de chaque effet. */
-function numericErrors(where: string, e: CardEffect | RoomEffect): string[] {
-  const need: Record<string, string[]> = {
-    healSelf: ["amount"], damageSelf: ["amount"], healRoom: ["amount"], damageWing: ["amount"],
-    damageTarget: ["amount"], risky: ["amount"], healTargetAndSelf: ["target", "self"],
-    gamble: ["heal", "damage"], ragot: ["amount"], heal: ["amount"], hurtOrHeal: ["damage", "heal"],
-  };
-  const errors = (need[e.type] ?? [])
+/** Champs numériques obligatoires de chaque effet de pièce. */
+function numericErrors(where: string, e: RoomEffect): string[] {
+  const need: Record<string, string[]> = { heal: ["amount"], hurtOrHeal: ["damage", "heal"] };
+  return (need[e.type] ?? [])
     .filter((k) => !posInt((e as unknown as Record<string, unknown>)[k]))
     .map((k) => `${where} : « ${k} » doit être un entier positif.`);
-  if (e.type === "risky" && !(Array.isArray(e.failOn) && e.failOn.every((n) => posInt(n) && n <= 6)))
-    errors.push(`${where} : « failOn » doit être une liste de faces de 1 à 6.`);
-  if (e.type === "damageTarget" && e.range !== "any" && e.range !== "wing")
-    errors.push(`${where} : « range » doit valoir "any" ou "wing".`);
-  if (e.type === "ragot") {
-    if (!/^(not-)?(hero|villain|neutral)$/.test(e.condition)) errors.push(`${where} : « condition » invalide.`);
-    if (!["damage", "heal", "giveItemOrDamage"].includes(e.action)) errors.push(`${where} : « action » invalide.`);
-  }
-  if (e.type === "item") errors.push(...modsErrors(where, e.mods));
-  return errors;
+}
+
+function cardErrors(card: CardConfig, decks: string[]): string[] {
+  const where = `Carte « ${card.id} »`;
+  if ("effect" in card) return [`${where} : ancien format (« effect »). Une carte a maintenant « do » ou « item ».`];
+  if (card.tags !== undefined && !(Array.isArray(card.tags) && card.tags.every((t) => typeof t === "string")))
+    return [`${where} : « tags » doit être une liste de textes.`];
+  if (card.item !== undefined) return card.do === undefined ? modsErrors(where, card.item) : [`${where} : « item » ou « do », pas les deux.`];
+  if (card.target !== undefined && !TARGETS.includes(card.target)) return [`${where} : « target » invalide.`];
+  if (card.secret && !card.target) return [`${where} : une carte secrète demande un « target ».`];
+  const who = ["self", "room", "roomOthers", "wingOthers", ...(card.target ? ["target" as const] : [])] as const;
+  return effectListErrors(where, card.do, { who: [...who], drawn: false, decks, target: card.target, canBoost: true });
 }
 
 /** Vérifie un fichier de configuration. Renvoie la liste des erreurs (vide si OK). */
@@ -93,12 +87,11 @@ export function validateConfig(raw: unknown): string[] {
       if (!covered.has(d)) errors.push(`Aucune pièce pour le total ${d}.`);
   }
 
+  const deckIds = (Array.isArray(c.decks) ? c.decks : []).map((d) => d.id);
   if (!Array.isArray(c.decks) || c.decks.length === 0) errors.push("Il faut au moins une pioche.");
   for (const deck of c.decks ?? []) {
     if (!deck.cards?.length) errors.push(`La pioche « ${deck.id} » est vide.`);
-    for (const card of deck.cards ?? [])
-      if (!CARD_TYPES.has(card.effect?.type)) errors.push(`Carte « ${card.id} » : effet inconnu.`);
-      else errors.push(...numericErrors(`Carte « ${card.id} »`, card.effect));
+    for (const card of deck.cards ?? []) errors.push(...cardErrors(card, deckIds));
   }
 
   if (!Array.isArray(c.characters) || c.characters.length < 4)
@@ -110,7 +103,7 @@ export function validateConfig(raw: unknown): string[] {
     ids.add(ch.id);
     if (!(ch.hp > 0)) errors.push(`Personnage « ${ch.id} » : PV invalides.`);
     if (!Array.isArray(ch.powers)) errors.push(`Personnage « ${ch.id} » : « powers » doit être une liste de pouvoirs.`);
-    else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p)));
+    else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p, deckIds)));
   }
 
   if (!Array.isArray(c.objectives) || c.objectives.length === 0)
