@@ -40,7 +40,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const usePower = (): Action | null => {
     for (const o of v.offers) {
       const power = character!.powers[o.index] as ActivePower;
-      const cost = power.do.reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+      // Au pire : toutes les branches comptent.
+      const cost = allEffects(power.do).reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
       if (cost >= hpOf(me)) continue;
       let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
       if (o.targets && !targets!.length) continue;
@@ -73,6 +74,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     const players = others.filter((p) => options.some((o) => o.player === p.id));
     if (players.length) {
       const allies = players.filter(ally);
+      // Un cadeau sans ami à qui le faire : on le détruit plutôt que d'aider un adversaire.
+      if (helps && !allies.length && options.some((o) => o.kind === "destroy")) return { type: "choose", option: "destroy" };
       const t = helps ? pick(allies.length ? allies : players) : hostileTarget(players) ?? pick(players);
       return { type: "choose", option: t.id };
     }

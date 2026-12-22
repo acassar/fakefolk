@@ -206,6 +206,8 @@ export function modsErrors(where: string, mods: unknown): string[] {
   });
 }
 
+const GROUPS: Who[] = ["room", "roomOthers", "wingOthers"];
+
 /** Ce que le contexte d'une liste d'effets permet de désigner. */
 export interface EffectScope {
   who: Who[];
@@ -214,6 +216,8 @@ export interface EffectScope {
   decks: string[];
   /** Comment la cible est choisie. */
   target?: unknown;
+  /** La liste peut agir pendant le tour du porteur, avant son attaque. */
+  canBoost: boolean;
 }
 
 /** Ce que chaque effet demande, en plus de `who`. Oublier un effet ici est une erreur de compilation. */
@@ -238,11 +242,14 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
   const spec = EFFECTS[type];
   const full = type === "heal" && e.amount === "full";
   const errors = full ? [] : (spec.amounts ?? []).flatMap((k) => amountErrors(where, k, e[k]));
-  if (spec.who && !scope.who.includes(e.who as Who)) errors.push(`${where} : « who » doit valoir ${quoted(scope.who)}.`);
+  // `ifCamp` juge un joueur à la fois : sa branche ne saurait pas lequel d'un groupe a été retenu.
+  const allowed = type === "ifCamp" ? scope.who.filter((w) => !GROUPS.includes(w)) : scope.who;
+  if (spec.who && !allowed.includes(e.who as Who)) errors.push(`${where} : « who » doit valoir ${quoted(allowed)}.`);
   if (spec.drawn && !scope.drawn) errors.push(`${where} : « ${type} » n'a de sens que sur une carte qui vient d'être piochée.`);
   if (e.log !== undefined && typeof e.log !== "string") errors.push(`${where} : « log » doit être un texte.`);
   if (type === "boostAttack") {
     if (e.who !== "self") errors.push(`${where} : « boostAttack » demande « who » : "self".`);
+    else if (!scope.canBoost) errors.push(`${where} : « boostAttack » ne sert que pendant le tour de son porteur.`);
     const set = ["factor", "bonus"].filter((k) => e[k] !== undefined);
     if (!set.length) errors.push(`${where} : « boostAttack » demande « factor » ou « bonus ».`);
     errors.push(...set.flatMap((k) => amountErrors(where, k, e[k])));
@@ -279,7 +286,8 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   }
   if (!WHEN.includes(String(raw.when))) return [`${at} : « when » doit valoir ${quoted(WHEN)}.`];
   const errors: string[] = [];
-  const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers"], drawn: false, decks, target: raw.target };
+  const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers"], drawn: false, decks, target: raw.target, canBoost: false };
+  scope.canBoost = raw.when === "turn" || (raw.when === "draw" && raw.whose !== "roomOthers");
   if (raw.uses !== undefined) errors.push(...amountErrors(at, "uses", raw.uses));
   if (raw.optional !== undefined && typeof raw.optional !== "boolean") errors.push(`${at} : « optional » doit valoir true ou false.`);
   if (raw.target !== undefined) {

@@ -850,7 +850,9 @@ export class Game {
     const { config, deck } = live.card;
     const fits = (p: PowerConfig): p is Extract<PowerConfig, { when: "draw" }> =>
       p.when === "draw" && (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
-    const watchers = [holder, ...this.alive().filter((x) => x !== holder && x.room && x.room === holder.room)];
+    // Une carte secrète ne se montre à personne : les voisins ne peuvent pas y réagir.
+    const neighbours = config.secret ? [] : this.alive().filter((x) => x !== holder && x.room && x.room === holder.room);
+    const watchers = [holder, ...neighbours];
     const reactions = watchers.flatMap((owner) =>
       this.powers(owner).filter(fits)
         .filter((p) => (p.whose ?? "self") === (owner === holder ? "self" : "roomOthers"))
@@ -879,11 +881,11 @@ export class Game {
       this.say(this.t("logNoTarget"));
       return this.discard(card);
     }
-    this.decision = {
+    this.ask({
       player: holder.id, card, power: null, helps: helpsTarget(config.do),
       options: targets.map((id) => ({ id, kind: "player", player: id })),
       resolve: (id) => (id ? this.resolveCard(holder, card, this.p(id)) : this.discard(card)),
-    };
+    });
   }
 
   private resolveCard(holder: Player, card: Card, target?: Player) {
@@ -901,13 +903,26 @@ export class Game {
     const others = this.alive().filter((x) => x !== owner).map((x) => x.id);
     const destroy = () => {
       this.discard(live.card);
-      this.say(this.t("logDestroyed", { card: live.card.name }));
+      this.sayDestroyed(live.card);
     };
-    this.decision = {
-      player: owner.id, card: live.card, power: null, helps: false,
+    const { item, do: effects } = live.card.config;
+    this.ask({
+      player: owner.id, card: live.card, power: null,
+      helps: !!item || !!effects?.every((e) => e.type === "heal"),
       options: [...others.map((id) => ({ id, kind: "player" as const, player: id })), { id: "destroy", kind: "destroy" }],
       resolve: (id) => (id && id !== "destroy" ? this.receiveCard(this.p(id), live) : destroy()),
-    };
+    });
+  }
+
+  /** Attend le choix d'un joueur ; s'il ne peut plus en faire (KO, parti), il renonce tout de suite. */
+  private ask(decision: Decision) {
+    const player = this.p(decision.player);
+    if (player.ko || player.away) decision.resolve(null);
+    else this.decision = decision;
+  }
+
+  private sayDestroyed(card: Card) {
+    this.say(card.config.secret ? this.t("logDestroyedSecret", { deck: this.deckName(card.deck) }) : this.t("logDestroyed", { card: card.name }));
   }
 
   private targets(me: Player, kind: TargetKind): string[] {
@@ -1054,20 +1069,18 @@ export class Game {
     if (owner.ko || this.spent(owner, power, index)) return;
     const targets = power.target ? this.targets(owner, power.target) : null;
     if (targets && !targets.length) return;
-    // Un joueur absent ne choisit rien : une réaction facultative est laissée de côté.
-    if ((power.optional || targets) && owner.away) return;
     if (!power.optional && !targets) return this.fire(owner, power, roles, "logPower");
     const options: Decision["options"] = targets
       ? targets.map((id) => ({ id, kind: "player", player: id }))
       : [{ id: "yes", kind: "yes" }];
     if (power.optional) options.push({ id: "no", kind: "no" });
-    this.decision = {
+    this.ask({
       player: owner.id, card: roles.card?.card ?? null, power: power.name, options, helps: helpsTarget(power.do),
       resolve: (id) => {
         if (!id || id === "no") return;
         this.fire(owner, power, { ...roles, target: targets ? this.p(id) : undefined }, "logPower");
       },
-    };
+    });
   }
 
   /** Pouvoirs qui répondent à une attaque encaissée. */
@@ -1157,7 +1170,7 @@ export class Game {
         if (live.gone) return;
         live.gone = true;
         this.discard(live.card);
-        this.say(this.t("logDestroyed", { card: live.card.name }));
+        this.sayDestroyed(live.card);
       },
       giveCard: (live, to) => {
         if (live.gone) return;

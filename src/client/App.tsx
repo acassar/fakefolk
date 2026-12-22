@@ -49,7 +49,7 @@ export function App() {
   const name = (view?.config ?? draft)?.name ?? "Fakefolk";
   const running = !!view && view.phase !== "lobby" && view.phase !== "over";
   const paused = running && view.waitingFor.length > 0;
-  const myTurn = running && view.current === view.you;
+  const myTurn = running && (view.current === view.you || !!view.decision);
   useEffect(() => {
     const t = makeT((view?.config ?? draft)?.theme?.texts);
     document.title = (paused ? `⏸ ${t("paused")} · ` : myTurn ? `▶ ${t("yourTurn")} · ` : "") + name;

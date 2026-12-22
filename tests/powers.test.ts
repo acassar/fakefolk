@@ -255,4 +255,22 @@ describe("briques de cartes", () => {
     ])
       expect(card(bad), JSON.stringify(bad)).toHaveLength(1);
   });
+
+  it("un joueur parti ou KO n'est jamais attendu", () => {
+    for (const state of ["away", "ko"] as const) {
+      const { g, me, other } = turnOf("iota");
+      g.currentIdx = g.order.indexOf(other.id);
+      me[state] = true;
+      me.room = orbit.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === "caisses")!.id;
+      drawNow(g, "ration");
+      expect(g.decision).toBeNull();
+    }
+  });
+
+  it("refuse un bonus d'attaque hors de son tour et un « ifCamp » sur un groupe", () => {
+    const base = { name: "P", text: "" };
+    expect(powerErrors("X", { ...base, when: "attacked", do: [{ type: "boostAttack", who: "self", bonus: 1 }] })).toHaveLength(1);
+    const then = [{ type: "heal", who: "self", amount: 1 }];
+    expect(powerErrors("X", { ...base, when: "turn", do: [{ type: "ifCamp", who: "room", camp: "hero", then }] })).toHaveLength(1);
+  });
 });

@@ -174,6 +174,7 @@ export const DEFAULT_TEXTS = {
   logPower: "{name} utilise {power}.",
   logBonus: "{name} : +{amount} à sa prochaine attaque ce tour ({power}).",
   logDestroyed: "La carte {card} est détruite.",
+  logDestroyedSecret: "Une carte {deck} est détruite.",
   logBoost: "{name} : sa prochaine attaque ce tour fera des dégâts ×{factor} ({power}).",
   logSpy: "{name} espionne {target}…",
   logSpyResult: "{target} est : {camp}.",

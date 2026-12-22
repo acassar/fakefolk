@@ -44,7 +44,7 @@ function cardErrors(card: CardConfig, decks: string[]): string[] {
   if (card.target !== undefined && !TARGETS.includes(card.target)) return [`${where} : « target » invalide.`];
   if (card.secret && !card.target) return [`${where} : une carte secrète demande un « target ».`];
   const who = ["self", "room", "roomOthers", "wingOthers", ...(card.target ? ["target" as const] : [])] as const;
-  return effectListErrors(where, card.do, { who: [...who], drawn: false, decks, target: card.target });
+  return effectListErrors(where, card.do, { who: [...who], drawn: false, decks, target: card.target, canBoost: true });
 }
 
 /** Vérifie un fichier de configuration. Renvoie la liste des erreurs (vide si OK). */
