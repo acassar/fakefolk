@@ -702,7 +702,17 @@
         "attack": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"10\" cy=\"10\" r=\"6.5\"/><path d=\"M14.8 14.8 21 21\"/><circle cx=\"18.5\" cy=\"5.5\" r=\"1.5\"/></svg>"
       }
     },
+    "board": {
+      "top": "snowyRoof",
+      "walls": ["planks", "stripes", "stone"],
+      "floor": "planks",
+      "links": "stairs"
+    },
     "texts": {
+      "logNap": "{name} fait la sieste et récupère {amount} {hp}.",
+      "logRerollMiss": "{name} rate… et conteste avec mauvaise foi. Relance !",
+      "logVengeful": "{target} est rancunier(ère) : {name} perd {amount} {hp}.",
+      "logSevenLost": "{name} fait 7 mais se perd en route…",
       "logRagotDamage": "{name} perd {amount} {hp}. Tiens donc…",
       "logGambleKo": "Dé : {roll}. Fallait pas."
     }

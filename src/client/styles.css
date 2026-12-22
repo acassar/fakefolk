@@ -416,7 +416,7 @@ button.pawn:disabled { cursor: default; color: var(--on-color); opacity: 1; }
   .announce-dmg, .announce-miss { font-size: 18px; }
 }
 
-/* ───────── Table de jeu : les autres joueurs, le chalet en coupe, ma carte ───────── */
+/* ───────── Table de jeu : les autres joueurs, le plateau, ma carte ───────── */
 .layout { grid-template-columns: 1fr 340px; }
 
 /* Info-bulles au survol (ou au focus clavier) */
@@ -457,20 +457,20 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .item { font-size: 11px; line-height: 16px; background: var(--surface-high); border-radius: var(--radius-s); padding: 0 6px; text-decoration: none; }
 .item--big { font-size: 13px; line-height: 18px; padding: 3px 8px; font-weight: 700; align-self: flex-start; background: var(--surface); }
 
-/* Le plateau : un chalet en coupe posé dans la nuit */
+/* Le plateau : une maison en coupe, décorée par le thème */
 .board { position: relative; border-radius: var(--radius-l); padding: 12px; border: 2px solid var(--border); box-shadow: var(--piece-shadow);
   background: radial-gradient(circle, rgba(255,255,255,.15) 1.4px, transparent 2px) 0 0 / 26px 26px,
     radial-gradient(circle, rgba(255,255,255,.09) 1px, transparent 1.6px) 13px 13px / 26px 26px, var(--surface); }
 .board-top { display: flex; gap: 12px; }
 .house { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.roof { position: relative; height: 60px; flex: none; }
-.roof-shape { position: absolute; inset: 0; width: 100%; height: 100%; }
-.roof-body { fill: color-mix(in srgb, var(--board) 70%, black); stroke: var(--on-color); stroke-width: 2; }
-.roof-snow { fill: var(--board-label); }
-.roof-sign { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap;
+.board-head { position: relative; height: 60px; flex: none; }
+.board-head-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.board-head-body { fill: color-mix(in srgb, var(--board) 70%, black); stroke: var(--on-color); stroke-width: 2; }
+.board-head-snow { fill: var(--board-label); }
+.board-head-sign { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; white-space: nowrap;
   background: var(--primary); color: var(--on-primary); border: 2px solid var(--on-color); border-radius: 8px; padding: 4px 14px 4px 6px;
   box-shadow: 0 3px 0 var(--on-color); font: 700 13px/16px var(--font-text); }
-.roof-sign b { font: 900 17px/1 var(--font-title); background: var(--on-primary); color: var(--primary); border-radius: 5px; padding: 3px 7px; }
+.board-head-sign b { font: 900 17px/1 var(--font-title); background: var(--on-primary); color: var(--primary); border-radius: 5px; padding: 3px 7px; }
 .floors { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 0 0 10px 10px;
   background: color-mix(in srgb, var(--board) 70%, black); }
 .floor { display: flex; gap: 8px; padding: 6px; border-radius: 6px; background: var(--board-wing); transition: box-shadow .3s; }
@@ -478,10 +478,10 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .floor-name { width: 22px; flex: none; display: grid; place-items: center; border-radius: 4px; background: var(--board); }
 .floor-name span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; color: var(--board-label);
   font: 700 10px/12px var(--font-text); letter-spacing: .14em; text-transform: uppercase; }
-/* Un mur différent par étage : lambris, papier peint, pierre. */
-.floor--0 .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 22px, color-mix(in srgb, var(--board-room) 85%, black) 22px 24px); }
-.floor--1 .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 14px, color-mix(in srgb, var(--board-room) 92%, white) 14px 28px); }
-.floor--2 .room { background: repeating-linear-gradient(0deg, var(--board-room) 0 17px, color-mix(in srgb, var(--board-room) 75%, black) 17px 19px); }
+/* Motif des murs de chaque aile, choisi par le thème (`theme.board.walls`). */
+.floor--planks .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 22px, color-mix(in srgb, var(--board-room) 85%, black) 22px 24px); }
+.floor--stripes .room { background: repeating-linear-gradient(90deg, var(--board-room) 0 14px, color-mix(in srgb, var(--board-room) 92%, white) 14px 28px); }
+.floor--stone .room { background: repeating-linear-gradient(0deg, var(--board-room) 0 17px, color-mix(in srgb, var(--board-room) 75%, black) 17px 19px); }
 .room { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; border-radius: 10px; overflow: hidden;
   border: 2px solid var(--on-color); background: var(--board-room); transition: border-color .3s, transform .3s, box-shadow .3s; }
 .room--here { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -497,21 +497,22 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .room-deck { align-self: flex-start; display: inline-flex; gap: 5px; align-items: center; color: var(--on-color); border: 2px solid var(--on-color);
   border-radius: 5px; padding: 1px 7px 1px 5px; transform: rotate(-2deg); box-shadow: 2px 2px 0 var(--on-color);
   font: 700 10px/14px var(--font-text); letter-spacing: .06em; text-transform: uppercase; }
-/* Le parquet où les pions se tiennent */
+/* Le sol où les pions se tiennent (parquet : `theme.board.floor`) */
 .room-floor { min-height: 30px; flex: none; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 3px 10px;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--board-wing) 80%, black) 0 46px, var(--board) 46px 48px);
+  background: color-mix(in srgb, var(--board-wing) 80%, black);
   border-top: 3px solid color-mix(in srgb, var(--board) 70%, black); }
+.floors--planks .room-floor { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--board-wing) 80%, black) 0 46px, var(--board) 46px 48px); }
 .room--pick .room-floor { border-top-color: var(--accent); }
 .room.room--pick { cursor: pointer; border: 2px dashed var(--accent); }
 .room.room--pick:hover, .room.room--pick:focus-visible { border-style: solid; transform: translateY(-2px); }
-/* L'escalier de chaque étage */
-.stairs { width: 46px; flex: none; border-radius: 8px; overflow: hidden; border: 2px solid var(--on-color);
+/* Escalier ou échelle de chaque aile (`theme.board.links`) */
+.wing-link { width: 46px; flex: none; border-radius: 8px; overflow: hidden; border: 2px solid var(--on-color);
   background: color-mix(in srgb, var(--board-room) 80%, black); display: flex; align-items: flex-end; }
-.stairs svg { width: 100%; height: 100%; display: block; }
-.stairs .step { fill: color-mix(in srgb, var(--board-wing) 85%, black); stroke: var(--on-color); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.stairs .step--b { fill: var(--board-wing); }
-.stairs .rail { stroke: var(--board-label); stroke-width: 2.5; fill: none; stroke-linecap: round; opacity: .7; vector-effect: non-scaling-stroke; }
-.stairs .rail--posts { stroke-width: 1.5; }
+.wing-link svg { width: 100%; height: 100%; display: block; }
+.wing-link .step { fill: color-mix(in srgb, var(--board-wing) 85%, black); stroke: var(--on-color); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.wing-link .step--b { fill: var(--board-wing); }
+.wing-link .rail { stroke: var(--board-label); stroke-width: 2.5; fill: none; stroke-linecap: round; opacity: .7; vector-effect: non-scaling-stroke; }
+.wing-link .rail--posts { stroke-width: 1.5; }
 /* Un pion qui marche : il sautille le long de son chemin */
 .walker { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; }
 .walker-hop { box-shadow: 0 0 0 3px var(--board-label), 0 3px 0 rgba(0,0,0,.45); animation: hop .3s ease-in-out infinite alternate; }
@@ -621,16 +622,16 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
   .seat .avatar, .seat > .pawn { width: 34px !important; height: 34px !important; }
   .seat-role { font-size: 14px; line-height: 18px; }
 
-  /* Le chalet : les deux pièces d'un étage côte à côte, l'illustration en vignette à côté du nom. */
+  /* Le plateau : les deux pièces d'un étage côte à côte, l'illustration en vignette à côté du nom. */
   .board { padding: 8px; }
-  .roof { height: 46px; }
-  .roof-sign { top: 14px; font-size: 11px; line-height: 14px; padding: 3px 10px 3px 4px; gap: 6px; }
-  .roof-sign b { font-size: 14px; padding: 2px 6px; }
+  .board-head { height: 46px; }
+  .board-head-sign { top: 14px; font-size: 11px; line-height: 14px; padding: 3px 10px 3px 4px; gap: 6px; }
+  .board-head-sign b { font-size: 14px; padding: 2px 6px; }
   .floors { padding: 4px; gap: 4px; }
   .floor { gap: 4px; padding: 4px; }
   .floor-name { width: 16px; }
   .floor-name span { font-size: 9px; letter-spacing: .1em; }
-  .stairs { display: none; }
+  .wing-link { display: none; }
   .room { border-radius: 8px; }
   .room-body { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 4px 6px; align-items: center; padding: 6px 6px 4px; }
   .room-body:not(:has(.room-art)) { grid-template-columns: minmax(0, 1fr); }
