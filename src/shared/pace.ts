@@ -2,7 +2,7 @@ import type { GameEvent } from "./types";
 
 // Rythme des annonces : chaque action s'affiche l'une après l'autre, assez longtemps pour être lue.
 // Les durées sont des maximums : l'annonce se termine plus tôt quand tous les joueurs concernés ont
-// cliqué « OK ». Le serveur s'en sert pour faire attendre les bots, l'écran pour enchaîner les effets.
+// cliqué « OK » (une carte piochée se ferme dès son propre clic). Le serveur s'en sert pour faire attendre les bots, l'écran pour enchaîner les effets.
 
 export const PACE = {
   /** Coups d'œil, sans rien à lire : pas de bouton OK. */

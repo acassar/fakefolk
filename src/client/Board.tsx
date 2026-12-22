@@ -268,7 +268,7 @@ function useEffects(view: GameView) {
   const standing = new Set(view.events.flatMap((e) => (e.kind === "ko" && e.seq > koShown ? [e.player] : [])));
   // Dès l'arrivée d'un événement, avant même sa mise en file.
   const pending = busy || (last.current !== null && (view.events.at(-1)?.seq ?? 0) > last.current);
-  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
+  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null), dismiss: (seq: number) => queue.skip([seq]) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -559,7 +559,7 @@ export function Board({ view, onError, onLeave }: Props) {
       </div>
 
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card}>
-        {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} />}
+        {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} onOk={() => fx.dismiss(fx.drawn!.key)} />}
       </DrawnCard>}
       {fx.reveal && (
         <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? fx.closeReveal : undefined}>

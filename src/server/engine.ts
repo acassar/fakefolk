@@ -240,6 +240,8 @@ export class Game {
     if (!this.readers(seq).includes(id)) return;
     const oks = this.oks.get(seq) ?? new Set<string>();
     this.oks.set(seq, oks.add(id));
+    // Une carte piochée se referme chez celui qui a cliqué, sans attendre les autres.
+    if (ev?.kind === "draw") this.shorten(() => this.screens.get(id)?.skip(seq, this.now()));
     this.settle(seq);
   }
 
@@ -255,14 +257,18 @@ export class Game {
     const readers = this.readers(seq);
     if (!oks || !readers.length || !readers.every((p) => oks.has(p))) return;
     this.oks.delete(seq);
-    const before = this.turnStartsAt();
-    if (seq === DEAL_SEQ) this.dealUntil = this.now();
-    else {
+    this.shorten(() => {
+      if (seq === DEAL_SEQ) return void (this.dealUntil = this.now());
       this.skipped.push(seq);
       if (this.skipped.length > 50) this.skipped.shift();
       for (const s of this.screens.values()) s.skip(seq, this.now());
-    }
-    // Le temps de lecture économisé avait été ajouté au chrono : on le reprend.
+    });
+  }
+
+  /** Écourte une attente. Le temps de lecture économisé avait été ajouté au chrono : on le reprend. */
+  private shorten(skip: () => void) {
+    const before = this.turnStartsAt();
+    skip();
     if (this.turnDeadline !== null) this.turnDeadline -= before - this.turnStartsAt();
   }
 
