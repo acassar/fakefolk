@@ -1,6 +1,6 @@
 import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
-import type { CampKind, CardConfig, GameConfig, PawnConfig, RoomEffect } from "./types";
-import { amountFor, effectListErrors, modsErrors, powerErrors, TARGETS } from "./powers";
+import type { CampKind, CardConfig, GameConfig, ObjectiveConfig, PawnConfig, RoomEffect } from "./types";
+import { amountFor, effectListErrors, isObject, modsErrors, powerErrors, TARGETS } from "./powers";
 import { campWinErrors, conditionErrors } from "./victory";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
@@ -13,10 +13,6 @@ export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "10": [4, 4, 2],
 };
 
-/**
- * Les méchants gagnent aussi quand ce nombre de personnages hors de leur camp sont KO.
- * Si la valeur atteint le nombre de non-méchants, il faut en fait éliminer tous les héros.
- */
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 10;
 
@@ -104,16 +100,20 @@ export function validateConfig(raw: unknown): string[] {
     else errors.push(...ch.powers.flatMap((p) => powerErrors(`Personnage « ${ch.id} »`, p, deckIds)));
   }
 
-  if (!Array.isArray(c.objectives) || c.objectives.length === 0)
-    errors.push("Il faut au moins un objectif pour le camp neutre.");
-  for (const o of c.objectives ?? [])
+  const objectives = Array.isArray(c.objectives) ? c.objectives.filter(isObject) as unknown as ObjectiveConfig[] : [];
+  if (!objectives.length || objectives.length !== (c.objectives as unknown[]).length)
+    errors.push("« objectives » doit lister au moins un objectif pour le camp neutre.");
+  for (const o of objectives)
     errors.push(...("effect" in o
       ? [`Objectif « ${o.id} » : ancien format (« effect »). Un objectif a maintenant une liste « all ».`]
       : conditionErrors(`Objectif « ${o.id} »`, o.all, deckIds)));
   for (const ch of c.characters ?? [])
-    if (!c.objectives?.some((o) => o.id === ch.objective))
+    if (!objectives.some((o) => o.id === ch.objective))
       errors.push(`Personnage « ${ch.id} » : « objective » doit désigner un des « objectives » (son but quand il est neutre).`);
   for (const camp of ["hero", "villain"] as const) errors.push(...campWinErrors(`Camp « ${camp} »`, c.camps?.[camp]?.win));
+  for (const [camp, { description, win }] of Object.entries(c.camps ?? {}))
+    if (description?.includes("{kos}") && !(Array.isArray(win) && win.some((w) => w?.min !== "all")))
+      errors.push(`Camp « ${camp} » : « {kos} » demande une condition « win » avec un nombre.`);
   if (c.wings && c.wings.length !== 3) errors.push("« wings » doit contenir 3 noms.");
   for (const [n, d] of Object.entries(c.distribution ?? {})) {
     const ok = Array.isArray(d) && d.length === 3 && d.every((x) => Number.isInteger(x) && x >= 0) &&

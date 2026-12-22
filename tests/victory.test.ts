@@ -123,4 +123,20 @@ describe("objectifs en briques", () => {
     expect(validateConfig(lost).join()).toMatch(/objective/);
     expect(validateConfig({ ...config, villainKoGoal: {} }).join()).toMatch(/villainKoGoal/);
   });
+
+  it("une carte secrète compte pour celui qui la subit", () => {
+    const g = start(config, 5);
+    const [from, to] = g.players;
+    const deck = config.decks.find((d) => d.cards.some((c) => c.secret))!;
+    const card = { deck: deck.id, id: "s", name: "S", text: "", config: deck.cards.find((c) => c.secret)! };
+    (g as unknown as { resolveCard(h: unknown, c: unknown, t: unknown): void }).resolveCard(from, card, to);
+    expect([from.played.length, from.given.length, to.played.length]).toEqual([0, 1, 1]);
+  });
+
+  it("dit clairement ce qui cloche dans un fichier mal formé", () => {
+    for (const objectives of [[null], {}, ["x"]])
+      expect(validateConfig({ ...config, objectives }).join()).toMatch(/objectives/);
+    const camps = { ...config.camps, villain: { ...config.camps.villain, win: [{ type: "ko", camp: "hero", min: "all" }] } };
+    expect(validateConfig({ ...config, camps }).join()).toMatch(/kos/);
+  });
 });

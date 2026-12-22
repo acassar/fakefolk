@@ -121,10 +121,10 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       if (myCamp === "neutral") {
         // Les neutres attaquent surtout pour leur objectif.
         const obj = config.objectives.find((o) => o.id === me.objectiveId);
-        const wants = (type: string, what?: string) => obj?.all.some((c) => c.type === type && (!what || ("what" in c && c.what === what)));
-        if (wants("count", "kosOnOwnTurn")) {
+        const careful = obj?.all.some((c) => c.type === "alive");
+        if (obj?.all.some((c) => c.type === "count" && c.what === "kosOnOwnTurn" && c.min !== undefined)) {
           if (hpOf(t) > 4 && rnd() < 0.3) return { type: "endTurn" };
-        } else if (wants("alive") && rnd() < 0.6) return { type: "endTurn" };
+        } else if (careful && rnd() < 0.6) return { type: "endTurn" };
       }
       if (sleeping("boostAttack") && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
       if (sleeping("stealItem") && others.some((p) => p.items.length) && rnd() < 0.05) return { type: "reveal" };

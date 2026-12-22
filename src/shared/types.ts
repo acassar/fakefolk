@@ -76,9 +76,9 @@ export interface CharacterConfig {
   /** Emoji ou URL d'image. */
   avatar?: string;
   color?: string;
-  /** Pouvoirs personnels, faits de briques (voir powers.ts). */
   /** L'objectif de ce personnage quand il est neutre (id d'un des `objectives`). */
   objective?: string;
+  /** Pouvoirs personnels, faits de briques (voir powers.ts). */
   powers: PowerConfig[];
 }
 
@@ -366,7 +366,6 @@ export interface GameView {
   winners: string[] | null;
   winText: string | null;
   settings: GameSettings;
-  /** KO hors méchants qui font gagner les méchants (dépend du nombre de joueurs). */
   /** Mode révélation : temps restant de la distribution des cartes (ms), null une fois finie. */
   dealRemainingMs: number | null;
   /** Annonces que tous les joueurs concernés ont validées : les écrans passent à la suivante. */

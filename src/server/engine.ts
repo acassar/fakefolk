@@ -894,8 +894,8 @@ export class Game {
 
   private playCard(holder: Player, card: Card, echo?: boolean) {
     const { config } = card;
-    holder.played.push(card);
     if (config.item) {
+      holder.played.push(card);
       this.giveItem(holder, card);
       this.say(this.t("logKeepItem", { name: this.label(holder), card: card.name }));
       return;
@@ -916,6 +916,8 @@ export class Game {
   private resolveCard(holder: Player, card: Card, target?: Player, echo?: boolean) {
     const { config } = card;
     this.discard(card);
+    // Celui qui subit la carte : le destinataire d'une carte secrète, sinon le piocheur.
+    ((config.secret && target) || holder).played.push(card);
     if (config.secret && target) {
       holder.given.push(card);
       this.say(this.t("logSecretSent", { name: this.label(holder), deck: this.deckName(card.deck), target: this.label(target) }));
