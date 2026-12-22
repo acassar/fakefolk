@@ -8,7 +8,7 @@
       "description": "Gagnent quand tous les Possédés sont KO."
     },
     "villain": {
-      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-7": 3, "8": 4, "9+": 5}}],
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4": 2, "5-7": 3, "8": 4, "9+": 5}}],
       "name": "Les Possédés",
       "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO."
     },
