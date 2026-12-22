@@ -41,6 +41,16 @@ export function paceOf(e: GameEvent, you?: string): number {
   }
 }
 
+/**
+ * La place d'une annonce dans la file. `full` : une carte plein écran (révélation, KO), qu'on n'interrompt pas.
+ * `urgent` : une révélation volontaire, qui passe devant tout le reste, sauf une autre carte plein écran.
+ */
+export interface Rank { full?: boolean; urgent?: boolean }
+export const rankOf = (e: GameEvent): Rank => ({
+  full: e.kind === "reveal" || e.kind === "ko",
+  urgent: e.kind === "reveal" && !!e.interrupt,
+});
+
 /** Les annonces qu'il y a quelque chose à lire : elles ont un bouton « OK ». */
 export const hasOk = (e: GameEvent) =>
   e.kind === "say" || e.kind === "attack" || e.kind === "reveal" || e.kind === "ko" || (e.kind === "draw" && !!e.card);

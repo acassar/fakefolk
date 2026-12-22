@@ -35,7 +35,8 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 3. Au lancement, le paquet est mélangé et distribué : chacun découvre sa carte (personnage + camp secret :
    héros, méchants, neutres) pendant quelques secondes. Personnage et camp restent cachés jusqu'à ce que le
    joueur se révèle (on ne voit que les dégâts encaissés des autres), et les traits ne s'activent qu'une fois
-   révélé : se révéler est un vrai choix. À son tour : lancer les dés (d6 + d4) pour changer de pièce,
+   révélé : se révéler est un vrai choix, possible à tout moment (même pendant le tour d'un autre : l'action en cours
+   attend, puis reprend). À son tour : lancer les dés (d6 + d4) pour changer de pièce,
    utiliser la pièce, puis attaquer quelqu'un de la même aile.
 4. Recharger la page ou perdre la connexion n'est pas grave : on revient dans la partie automatiquement.
 5. Pas de limite de temps par défaut. Dans le salon, l'hôte peut fixer un temps par tour (1 à 5 min) :

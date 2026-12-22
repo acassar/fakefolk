@@ -309,7 +309,7 @@ export type GameEvent = { seq: number } & (
   | { kind: "damage"; player: string; amount: number }
   | { kind: "heal"; player: string; amount: number }
   | { kind: "attack"; player: string; target: string; amount: number; d6: number; d4: number }
-  | { kind: "reveal"; player: string; camp: CampKind }
+  | { kind: "reveal"; player: string; camp: CampKind; interrupt?: boolean }
   | { kind: "ko"; player: string; camp: CampKind }
   | { kind: "turn"; player: string }
   | { kind: "win"; camp: CampKind; winners: string[] }

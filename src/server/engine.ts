@@ -12,7 +12,7 @@ import {
 import { allConditions, campWins, meets, type CardFilter, type Counter } from "../shared/victory";
 import { Agenda } from "./agenda";
 import { applyEffect, matchesCamp, type EffectContext, type EffectWorld, type Hit } from "./effects";
-import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
+import { DEAL_SEQ, hasOk, paceOf, rankOf } from "../shared/pace";
 import { Screen } from "./screens";
 import { pawnsOf } from "../shared/pawns";
 import { attackBase, moveTotal } from "../shared/dice";
@@ -96,6 +96,8 @@ interface Player {
    * avant son prochain tour (sinon son trait ne servirait jamais, puisqu'on se révèle pendant son tour).
    */
   lateShield: boolean;
+  /** Révélé hors de son tour : la protection du retardataire ne commence qu'à son prochain tour. */
+  shieldPending?: boolean;
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
   away: boolean;
   kosOnOwnTurn: number;
@@ -274,7 +276,17 @@ export class Game {
   private shorten(skip: () => void) {
     const before = this.turnStartsAt();
     skip();
-    if (this.turnDeadline !== null) this.turnDeadline -= before - this.turnStartsAt();
+    this.shiftTurn(this.turnStartsAt() - before, this.decision?.clock);
+  }
+
+  /**
+   * Décale le chrono du joueur actif. Pendant le choix d'un autre, le moment à partir duquel ce choix lui est
+   * rendu (`since`) suit : sinon la même lecture serait comptée deux fois, ou pas du tout.
+   */
+  private shiftTurn(ms: number, clock?: { since: number }) {
+    if (this.turnDeadline === null) return;
+    this.turnDeadline += ms;
+    if (clock) clock.since += ms;
   }
 
   /** Instant à partir duquel le joueur actif peut agir : cartes distribuées et annonces lues. */
@@ -307,7 +319,7 @@ export class Game {
       if (!this.sees(viewer, event)) continue;
       const screen = this.screens.get(viewer) ?? new Screen();
       this.screens.set(viewer, screen);
-      screen.push(event.seq, paceOf(event, viewer), this.now());
+      screen.push(event.seq, paceOf(event, viewer), this.now(), rankOf(event));
     }
   }
 
@@ -345,7 +357,7 @@ export class Game {
 
   /** Retardataire pas encore arrivé : il ne peut pas être attaqué. */
   private notArrived(pl: Player) {
-    return this.mods(pl).untargetableBeforeFirstTurn && (!pl.hasPlayed || pl.lateShield);
+    return this.mods(pl).untargetableBeforeFirstTurn && !pl.shieldPending && (!pl.hasPlayed || pl.lateShield);
   }
 
   /** Ceux qui jouent en dernier passent en fin de tour de table ; l'ordre des autres ne bouge pas. */
@@ -739,34 +751,50 @@ export class Game {
     return this.decision ? this.p(this.decision.player) : this.current;
   }
 
+  /** Se révéler se fait à tout moment ; tout le reste, à son tour ou quand on attend son choix. */
   act(id: string, a: Action) {
     if (this.phase === "lobby" || this.phase === "over") throw new GameError("Pas de partie en cours.");
     const me = this.p(id);
     if (a.type === "choose") {
       if (this.decision?.player !== id) throw new GameError("On n'attend pas de choix de ta part.");
-    } else {
+    } else if (a.type !== "reveal") {
       if (this.current!.id !== id) throw new GameError("Ce n'est pas ton tour.");
-      // On peut toujours se révéler à son tour, même pendant un choix.
-      if (this.decision && a.type !== "reveal") throw new GameError("Il y a d'abord un choix à faire.");
+      if (this.decision) throw new GameError("Il y a d'abord un choix à faire.");
     }
     if (me.ko) throw new GameError("Tu es KO.");
     if (this.waitingFor.length) throw new GameError("Partie en pause : on attend un joueur.");
     if (this.dealRemainingMs > 0) throw new GameError("Les cartes sont encore en cours de distribution.");
 
+    if (a.type === "reveal") return this.interrupt(me);
     this.crediting(() => {
       this.dispatch(me, a);
       this.pump();
     });
   }
 
+  /** Révélation volontaire : elle passe devant l'action en cours, qui reprend ensuite où elle en était. */
+  private interrupt(me: Player) {
+    const chooser = this.decision?.clock && this.decision.player;
+    const shownAt = chooser ? this.screenBusyUntil(chooser) : 0;
+    this.crediting(() => this.reveal(me, true));
+    // Celui qui doit choisir hors de son tour a aussi la révélation à lire.
+    if (chooser) this.decision!.clock!.deadline += this.screenBusyUntil(chooser) - shownAt;
+  }
+
   /** Les actions sont bloquées pendant les annonces : ce temps de lecture n'est pas pris sur le chrono. */
   private crediting(run: () => void) {
     const turn = this.current!.stats.turns;
     const current = this.current!.id;
+    const clock = this.decision?.clock;
+    // Ce que le choix en cours a déjà pris est rendu tout de suite, avant de décaler son point de départ.
+    if (clock && clock.since < this.now()) {
+      this.shiftTurn(this.now() - clock.since);
+      clock.since = this.now();
+    }
     const shownAt = this.screenBusyUntil(current);
     run();
-    if (this.turnDeadline !== null && this.current?.id === current && this.current.stats.turns === turn) {
-      this.turnDeadline += this.screenBusyUntil(current) - shownAt;
+    if (this.current?.id === current && this.current.stats.turns === turn) {
+      this.shiftTurn(this.screenBusyUntil(current) - shownAt, this.decision?.clock === clock ? clock : undefined);
     }
   }
 
@@ -794,9 +822,8 @@ export class Game {
     if (this.phase !== "over" && turn() === before) this.endTurn();
   }
 
-  private dispatch(me: Player, a: Action) {
+  private dispatch(me: Player, a: Exclude<Action, { type: "reveal" }>) {
     switch (a.type) {
-      case "reveal": return this.reveal(me);
       case "designate": {
         if (!this.designation(me)?.targets.includes(a.target)) throw new GameError("Cible invalide.");
         return this.designate(me, this.p(a.target));
@@ -1246,17 +1273,22 @@ export class Game {
     this.attackBoost = 0;
   }
 
-  private reveal(me: Player) {
+  private reveal(me: Player, voluntary = false) {
     if (me.revealed) throw new GameError("Déjà révélé.");
     me.revealed = true;
-    this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
+    this.emit({ kind: "reveal", player: me.id, camp: me.camp!, ...(voluntary && { interrupt: true }) });
     this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }), undefined, false);
     if (!this.settings.revealMode) return;
+    // La carte de révélation montre déjà les traits : au journal seulement.
     for (const power of powersOf(this.char(me), me.camp))
-      this.say(this.t("logTraitAwake", { name: this.label(me), trait: power.name }));
+      this.say(this.t("logTraitAwake", { name: this.label(me), trait: power.name }), undefined, false);
     // Celui qui devient intouchable en se révélant le reste jusqu'à son prochain tour ; s'il joue en
     // dernier, il passe en fin de tour de table au tour de table suivant.
-    if (this.mods(me).untargetableBeforeFirstTurn) me.lateShield = true;
+    // Révélé volontairement pendant le tour d'un autre, il ne l'est qu'à partir de son prochain tour :
+    // sinon il lui suffirait de se révéler pour esquiver une attaque.
+    if (!this.mods(me).untargetableBeforeFirstTurn) return;
+    if (voluntary && this.current !== me) me.shieldPending = true;
+    else me.lateShield = true;
   }
 
   // ------------------------------------------------------- pouvoirs personnels
@@ -1716,7 +1748,8 @@ export class Game {
       this.currentIdx = this.order.indexOf(nextId);
     }
     // Le retardataire révélé est « arrivé » dès que son tour suivant commence.
-    this.current!.lateShield = false;
+    this.current!.lateShield = !!this.current!.shieldPending;
+    this.current!.shieldPending = false;
     // Nouveau tour de ce joueur : ses réactions « par tour de table » sont de nouveau disponibles.
     this.current!.roundUses = [];
     this.phase = "move";
