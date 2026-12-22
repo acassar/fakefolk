@@ -15,7 +15,7 @@ import { BoardTop, WingLink } from "./BoardDecor";
 import { RevealAnimation } from "./Reveal";
 import { StepQueue, type Step } from "./stepQueue";
 import { OkButton } from "./OkButton";
-import { hasOk, PACE, paceOf } from "../shared/pace";
+import { hasOk, PACE, paceOf, rankOf } from "../shared/pace";
 import { campGoal, maxStartHp } from "../shared/config";
 import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
@@ -208,6 +208,7 @@ function useEffects(view: GameView) {
           return {
             seq: e.seq,
             ms,
+            ...rankOf(e),
             start: () => {
               shown = true;
               if (e.kind === "ko") setKoShown(e.seq);
@@ -269,7 +270,7 @@ function useEffects(view: GameView) {
   const standing = new Set(view.events.flatMap((e) => (e.kind === "ko" && e.seq > koShown ? [e.player] : [])));
   // Dès l'arrivée d'un événement, avant même sa mise en file.
   const pending = busy || (last.current !== null && (view.events.at(-1)?.seq ?? 0) > last.current);
-  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null), dismiss: (seq: number) => queue.skip([seq]) };
+  return { pending, standing, gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, dismiss: (seq: number) => queue.skip([seq]) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -397,11 +398,12 @@ export function Board({ view, onError, onLeave }: Props) {
 
   // Échap ferme la révélation.
   useEffect(() => {
-    if (!fx.reveal || !view.spectator) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.closeReveal();
+    const key = fx.reveal?.key;
+    if (key === undefined || !view.spectator) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fx.dismiss(key);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [fx.reveal, fx.closeReveal, view.spectator]);
+  }, [fx.reveal, fx.dismiss, view.spectator]);
 
   // Les autres joueurs, autour de la table, dans l'ordre du tour (tout le monde pour un spectateur).
   const seats = view.order.map((id) => shownPlayers.find((x) => x.id === id)!).filter((p) => p && p.id !== me.id);
@@ -542,10 +544,12 @@ export function Board({ view, onError, onLeave }: Props) {
                 {fx.dice && <Dice dice={fx.dice} />}
               </>
             )}
+            {/* Hors du verrou des annonces : on peut se révéler à tout moment. */}
+            {!me.revealed && !me.ko && view.phase !== "over" && <RevealButton view={view} act={act} />}
           </section>
           <Log view={view}>
-            {fx.announce && !fx.reveal && !dealing && (
-              <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label}>
+            {fx.announce && !dealing && (
+              <AnnounceBox key={fx.announce.key} a={fx.announce} view={view} label={label} paused={!!fx.reveal}>
                 {fx.announce.ok && !view.spectator && <OkButton seq={fx.announce.key} />}
               </AnnounceBox>
             )}
@@ -557,11 +561,11 @@ export function Board({ view, onError, onLeave }: Props) {
         {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} onOk={() => fx.dismiss(fx.drawn!.key)} />}
       </DrawnCard>}
       {fx.reveal && (
-        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? fx.closeReveal : undefined}>
+        <RevealAnimation key={fx.reveal.key} view={view} player={fx.reveal.player} camp={fx.reveal.camp} ko={fx.reveal.ko} onClose={view.spectator ? () => fx.dismiss(fx.reveal!.key) : undefined}>
           {!view.spectator && <OkButton seq={fx.reveal.key} />}
         </RevealAnimation>
       )}
-      {fx.banner && (
+      {fx.banner && !fx.reveal && (
         <div className="overlay overlay--soft">
           <div className="turn-banner">{t("yourTurn")}</div>
         </div>
@@ -880,7 +884,7 @@ function CardFace({ deck, deckName, card, style }: { deck: string; deckName: str
  * L'action en cours, mise en avant en tête du journal (« A attaque B », puis les dégâts) :
  * le plateau reste dégagé. Sur téléphone, elle s'affiche en bandeau en haut de l'écran.
  */
-function AnnounceBox({ a, view, label, children }: { a: Announce; view: GameView; label: (p?: PlayerView) => string; children?: ReactNode }) {
+function AnnounceBox({ a, view, label, paused, children }: { a: Announce; view: GameView; label: (p?: PlayerView) => string; paused: boolean; children?: ReactNode }) {
   const { t, pawn: pawnOf } = useTheme();
   const p = (id: string) => view.players.find((x) => x.id === id);
   const who = (id: string) => {
@@ -896,7 +900,7 @@ function AnnounceBox({ a, view, label, children }: { a: Announce; view: GameView
   const style = { "--announce-ms": `${a.ms}ms` } as CSSProperties;
   return (
     // Le journal juste dessous est déjà lu par les lecteurs d'écran : pas de seconde lecture ici.
-    <div className="announce-slot">
+    <div className={`announce-slot ${paused ? "announce-slot--paused" : ""}`}>
       <div aria-hidden="true">
       {a.kind === "say" && <div className="announce announce--text" style={style}>{a.text}</div>}
       {a.kind === "turn" && <div className="announce announce--text" style={style}>{t("turnOf", { name: label(p(a.player)) })}</div>}
@@ -998,6 +1002,15 @@ function playerPick(
 function decisionPick(view: GameView, label: (p?: PlayerView) => string, act: (a: Action) => void): Pick | null {
   const ids = view.decision!.options.flatMap((o) => o.player ?? []);
   return ids.length ? { ids, verb: label, run: (p) => act({ type: "choose", option: p.id }), danger: false } : null;
+}
+
+function RevealButton({ view, act }: { view: GameView; act: (a: Action) => void }) {
+  const { t, icon } = useTheme();
+  return (
+    <button className="btn btn--reveal btn--small reveal-button" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>
+      <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
+    </button>
+  );
 }
 
 function Waiting({ view, label }: { view: GameView; label: (p?: PlayerView) => string }) {
@@ -1196,12 +1209,7 @@ function ActionPanel({ view, me, others, attackable, label, act, dice, pickMode,
           {targets(view.players.filter((p) => view.designation!.targets.includes(p.id)), (p) => act({ type: "designate", target: p.id }), (p) => label(p), "btn--small")}
         </>
       )}
-      <div className="row" style={{ borderTop: "2px solid var(--border)", paddingTop: 12, gap: 8 }}>
-        {!me.revealed && (
-          <button className="btn btn--reveal btn--small" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>
-            <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
-          </button>
-        )}
+      <div className="row power-row">
         {offers.filter((o) => o.power.when === "turn").map((o) => (
           <button key={o.index} className="btn btn--small" onClick={() => use(o)}>{t("usePower", { name: o.power.name })}</button>
         ))}

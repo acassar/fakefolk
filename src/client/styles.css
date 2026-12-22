@@ -404,6 +404,9 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .announce-duel { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .announce-who { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 14px; line-height: 17px; max-width: 110px; overflow-wrap: anywhere; }
 .announce-verb { font: 900 18px/1 var(--font-title); color: var(--damage); }
+/* Sous une révélation, l'annonce interrompue attend, cachée, sa barre de temps arrêtée. */
+.announce-slot--paused { visibility: hidden; }
+.announce-slot--paused *, .announce-slot--paused *::after { animation-play-state: paused !important; }
 .announce-result { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 30px; }
 .announce-dice { font: 700 13px/1 var(--font-text); opacity: .7; }
 .announce-dmg, .announce-miss { font: 900 24px/1 var(--font-title); animation: announce-hit .5s cubic-bezier(.3,1.6,.6,1) both;
@@ -752,6 +755,9 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .deal-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 /* Actions en attente d'une annonce : le bloc ne change pas la mise en page. */
 .action-lock { display: contents; }
+.power-row { border-top: 2px solid var(--border); padding-top: 12px; gap: 8px; }
+.power-row:empty { display: none; }
+.reveal-button { align-self: flex-start; }
 .action-lock:disabled .btn, .action-lock:disabled button { opacity: .5; cursor: default; }
 
 /* Le texte d'une carte sous le nom du bouton : un téléphone n'a pas de survol. */
