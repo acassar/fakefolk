@@ -1,6 +1,6 @@
 import { Game, GameError } from "./engine";
 import type { Action } from "../shared/types";
-import { amountFor, type ActivePower } from "../shared/powers";
+import { amountFor, powersOf, type ActivePower, type Effect, type PowerConfig } from "../shared/powers";
 
 /**
  * Cerveau des bots. Un bot ne voit que ce qu'un joueur humain verrait à sa place (`game.view`) :
@@ -17,12 +17,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   const enemy = (p: typeof me) => p.camp !== null && p.camp !== myCamp && myCamp !== "neutral";
   const ally = (p: typeof me) => p.camp === myCamp && myCamp !== "neutral";
   const wingOf = (room: string | null) => v.wings.findIndex((w) => room && w.includes(room));
-  const myPowers = config.characters.find((c) => c.id === me.characterId)?.powers ?? [];
+  const character = config.characters.find((c) => c.id === me.characterId);
   // Mêmes règles que le moteur : même aile, et pas un retardataire qui n'a pas encore joué.
   const inWing = others.filter((p) => p.room && wingOf(p.room) === wingOf(me.room) && !p.notArrived);
-  // Le pouvoir dépend du fichier de configuration, pas du camp.
-  const power = config.camps[myCamp].power.effect;
-  const rich = others.filter((p) => p.items.length);
   // PV d'un personnage caché : estimés d'après ses dégâts encaissés.
   const hpOf = (p: typeof me) => p.hp ?? 11 - p.damage;
   const lowHp = hpOf(me) <= Math.max(3, (me.maxHp ?? 11) / 3);
@@ -32,30 +29,41 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
     const unknown = list.filter((p) => !ally(p));
     return unknown.length ? pick(unknown) : null;
   };
-  const sleepingPower = v.settings.revealMode && !me.revealed && myPowers.length > 0;
-  /** Un pouvoir à bouton qui contient l'effet voulu. */
-  const offered = (wanted: (p: ActivePower) => boolean) => v.offers.find((o) => wanted(myPowers[o.index] as ActivePower));
+  const sleepingPower = v.settings.revealMode && !me.revealed && powersOf(character, myCamp).length > 0;
+  const has = (p: PowerConfig, type: Effect["type"]) => "do" in p && p.do.some((e) => e.type === type);
+  /** Un pouvoir de ce genre m'attend-il derrière ma révélation ? */
+  const sleeping = (type: Effect["type"]) => sleepingPower && powersOf(character, myCamp).some((p) => has(p, type));
+
+  /** Le premier bouton de pouvoir qui vaut le coup maintenant, d'après ce qu'il fait. */
+  const usePower = (): Action | null => {
+    for (const o of v.offers) {
+      const power = character!.powers[o.index] as ActivePower;
+      const cost = power.do.reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
+      if (cost >= hpOf(me)) continue;
+      let targets = o.targets ? others.filter((p) => o.targets!.includes(p.id)) : null;
+      if (o.targets && !targets!.length) continue;
+      let wanted: boolean;
+      if (has(power, "heal") && !has(power, "damage")) wanted = lowHp;
+      else if (has(power, "boostAttack")) wanted = v.phase === "attack" && v.attackFactor === 1;
+      else if (has(power, "stealItem")) wanted = v.phase === "attack";
+      else if (has(power, "damage")) wanted = v.phase === "move" && rnd() < 0.5;
+      else if (has(power, "peekCamp")) {
+        targets = targets?.filter((p) => p.camp === null) ?? null;
+        wanted = v.phase === "move" && rnd() < 0.3 && !!targets?.length;
+      } else wanted = false;
+      if (!wanted) continue;
+      if (!targets) return { type: "power", power: o.index };
+      const target = has(power, "peekCamp") ? pick(targets) : hostileTarget(targets);
+      if (target) return { type: "power", power: o.index, target: target.id };
+    }
+    return null;
+  };
   switch (v.phase) {
     case "move": {
-      const spy = offered((p) => p.do.some((e) => e.type === "peekCamp"));
-      if (spy && rnd() < 0.3) {
-        const unknown = others.filter((p) => p.camp === null && spy.targets?.includes(p.id));
-        if (unknown.length) return { type: "power", power: spy.index, target: pick(unknown).id };
-      }
-      // Les autres pouvoirs à bouton, d'après leurs effets : se soigner quand ça presse, blesser un ennemi.
-      for (const o of v.offers) {
-        const effects = (myPowers[o.index] as ActivePower).do;
-        const cost = effects.reduce((n, e) => n + (e.type === "damage" && e.who === "self" ? amountFor(e.amount, v.players.length) : 0), 0);
-        if (cost >= hpOf(me)) continue;
-        const heals = effects.some((e) => e.type === "heal" && e.who === "self");
-        const hurts = effects.some((e) => e.type === "damage" && e.who === "target");
-        if (!(heals && lowHp) && !(hurts && rnd() < 0.5)) continue;
-        if (!o.targets) return { type: "power", power: o.index };
-        const t = hostileTarget(others.filter((p) => o.targets!.includes(p.id)));
-        if (t) return { type: "power", power: o.index, target: t.id };
-      }
-      if ((power === "heal" || power === "healFull") && lowHp && !me.campPowerUsed)
-        return me.revealed ? { type: "campPower" } : { type: "reveal" };
+      const use = usePower();
+      if (use) return use;
+      // Besoin d'un soin que seul un pouvoir encore endormi peut donner : on se révèle.
+      if (lowHp && sleeping("heal")) return { type: "reveal" };
       // Mode révélation : se révéler réveille son trait. Le bot finit par sauter le pas, plus vite s'il est en danger.
       if (sleepingPower && rnd() < (lowHp ? 0.35 : 0.08)) return { type: "reveal" };
       return { type: "roll" };
@@ -94,14 +102,10 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
         if (obj?.effect === "survive" && rnd() < 0.6) return { type: "endTurn" };
         if (obj?.effect === "koOnOwnTurn" && hpOf(t) > 4 && rnd() < 0.3) return { type: "endTurn" };
       }
-      if (power === "doubleAttack" && !me.campPowerUsed) {
-        if (!me.revealed && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
-        if (me.revealed && !v.doubleAttack) return { type: "campPower" };
-      }
-      if (power === "stealItem" && !me.campPowerUsed && rich.length) {
-        if (!me.revealed && rnd() < 0.05) return { type: "reveal" };
-        if (me.revealed) return { type: "campPower", target: (rich.find(enemy) ?? rich[0]).id };
-      }
+      if (sleeping("boostAttack") && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
+      if (sleeping("stealItem") && others.some((p) => p.items.length) && rnd() < 0.05) return { type: "reveal" };
+      const use = usePower();
+      if (use) return use;
       return { type: "attack", target: t.id };
     }
   }

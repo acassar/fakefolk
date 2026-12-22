@@ -6,9 +6,11 @@ export interface EffectWorld<P> {
   players: number;
   /** La partie vient-elle d'être gagnée ? Les effets suivants sont alors sans objet. */
   over(): boolean;
-  heal(to: P, amount: number): void;
+  heal(to: P, amount: number | "full"): void;
   damage(to: P, amount: number, by: P | null): void;
   peekCamp(by: P, of: P): void;
+  boostAttack(of: P, factor: number): void;
+  stealItem(by: P, from: P): void;
 }
 
 /** Les joueurs qu'un effet peut désigner au moment où le pouvoir agit. */
@@ -19,9 +21,11 @@ type Handlers = {
 };
 
 const HANDLERS: Handlers = {
-  heal: (w, e, to) => w.heal(to, amountFor(e.amount, w.players)),
+  heal: (w, e, to) => w.heal(to, e.amount === "full" ? "full" : amountFor(e.amount, w.players)),
   damage: (w, e, to, self) => w.damage(to, amountFor(e.amount, w.players), to === self ? null : self),
   peekCamp: (w, _e, to, self) => w.peekCamp(self, to),
+  boostAttack: (w, e, to) => w.boostAttack(to, amountFor(e.factor, w.players)),
+  stealItem: (w, _e, to, self) => w.stealItem(self, to),
 };
 
 export function runEffects<P>(world: EffectWorld<P>, effects: Effect[], roles: Roles<P>) {

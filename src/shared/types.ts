@@ -7,13 +7,9 @@ import type { Mods, PowerConfig, PowerOffer } from "./powers";
 
 export type CampKind = "hero" | "villain" | "neutral";
 
-export type CampPowerEffect = "healFull" | "heal" | "doubleAttack" | "stealItem";
-
 export interface CampConfig {
   name: string;
   description?: string;
-  /** "heal" soigne `amount` PV ; "healFull" remet aux PV max. */
-  power: { name: string; text: string; effect: CampPowerEffect; amount?: number };
 }
 
 export type ObjectiveEffect = "survive" | "collect" | "koOnOwnTurn";
@@ -265,7 +261,6 @@ export interface PlayerView {
   camp: CampKind | null;
   objectiveId: string | null;
   items: CardView[];
-  campPowerUsed: boolean;
   hasPlayed: boolean;
   away: boolean;
   /** Retardataire (trait actif) pas encore arrivé : on ne peut pas l'attaquer. */
@@ -352,9 +347,12 @@ export interface GameView {
   wings: string[][];
   lastRoll: { d6: number; d4: number } | null;
   pendingCard: (CardView & { targets: string[] }) | null;
-  doubleAttack: boolean;
+  /** Multiplicateur des dégâts de la prochaine attaque de ce tour (1 sans bonus). */
+  attackFactor: number;
   /** Tes pouvoirs utilisables maintenant (boutons). */
   offers: PowerOffer[];
+  /** Tes pouvoirs qui n'ont plus d'utilisation (positions dans la liste du personnage). */
+  spent: number[];
   winners: string[] | null;
   winText: string | null;
   settings: GameSettings;
@@ -383,6 +381,5 @@ export type Action =
   | { type: "attack"; target: string }
   | { type: "endTurn" }
   | { type: "reveal" }
-  | { type: "campPower"; target?: string }
   /** Utiliser un pouvoir personnel (position dans la liste du personnage). */
   | { type: "power"; power: number; target?: string };

@@ -53,7 +53,7 @@ function botAction(g: Game, rnd: () => number): Action {
     case "cardTarget": return { type: "cardTarget", target: pick(v.pendingCard!.targets) };
     case "attack": {
       if (rnd() < 0.15) return { type: "reveal" };
-      if (rnd() < 0.1) return { type: "campPower", target: pick(others).id };
+      if (rnd() < 0.1) return { type: "power", power: Math.floor(rnd() * 4), target: pick(others).id };
       return rnd() < 0.8 ? { type: "attack", target: pick(others).id } : { type: "endTurn" };
     }
     default: throw new Error("phase inattendue " + v.phase);
@@ -563,21 +563,23 @@ describe("équilibre", () => {
     expect(custom.villainKoGoal).toBe(2);
   });
 
-  it("le pouvoir « heal » soigne du montant prévu, sans dépasser le max", () => {
+  it("un soin de pouvoir rend le montant prévu, une seule fois", () => {
     const g = setup(4, 5);
     const hero = g.players.find((p) => p.camp === "hero")!;
     hero.hp = hero.maxHp - 6;
     hero.revealed = true;
     g.order = [hero.id, ...g.order.filter((id) => id !== hero.id)];
     g.currentIdx = 0;
-    g.act(hero.id, { type: "campPower" });
-    expect(hero.hp).toBe(hero.maxHp - 6 + config.camps.hero.power.amount!);
-    expect(() => g.act(hero.id, { type: "campPower" })).toThrow(GameError);
+    const power = config.characters.find((c) => c.id === hero.characterId)!.powers.findIndex((p) => p.camp === "hero");
+    g.act(hero.id, { type: "power", power });
+    expect(hero.hp).toBe(hero.maxHp - 2);
+    expect(g.view(hero.id).spent).toEqual([power]);
+    expect(() => g.act(hero.id, { type: "power", power })).toThrow(GameError);
   });
 
-  it("refuse un pouvoir « heal » sans montant", () => {
-    const bad = { ...config, camps: { ...config.camps, hero: { ...config.camps.hero, power: { ...config.camps.hero.power, amount: undefined } } } };
-    expect(validateConfig(bad).join()).toMatch(/amount/);
+  it("refuse un ancien pouvoir de camp, et un nombre de KO invalide", () => {
+    const old = { ...config, camps: { ...config.camps, hero: { ...config.camps.hero, power: { name: "X", text: "", effect: "heal" } } } };
+    expect(validateConfig(old).join()).toMatch(/pouvoirs de camp/);
     expect(validateConfig({ ...config, villainKoGoal: { "6": 0 } }).join()).toMatch(/villainKoGoal/);
   });
 });

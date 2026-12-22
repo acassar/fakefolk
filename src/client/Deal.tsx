@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { GameView, PlayerView } from "../shared/types";
 import { DEAL_MS, DEAL_STEPS } from "../shared/config";
 import { Avatar } from "./Lobby";
+import { powersOf } from "../shared/powers";
 import { Icon, useTheme } from "./theme";
 import { Pawn } from "./Pawn";
 import { playSound } from "./sound";
@@ -132,12 +133,11 @@ export function DealOverlay({ view, me, remainingMs, onDone }: { view: GameView;
                       <span className="small" style={{ color: "var(--heal)", fontWeight: 700 }}>{myChar.hp} {t("hp")}</span>
                     </div>
                   </div>
-                  {myChar.powers.map((x, i) => (
+                  {powersOf(myChar, me.camp).map((x, i) => (
                     <p key={i}><strong>{x.name}</strong> : {x.text}<br />
                       <em className="muted">({t("traitAsleep")})</em></p>
                   ))}
                   {obj && <p><strong>{t("objective")} : {obj.name}</strong><br />{obj.text}</p>}
-                  {camp && <p><strong>{t("power")} : {camp.power.name}</strong><br />{camp.power.text}</p>}
                 </div>
               </div>
             </div>
