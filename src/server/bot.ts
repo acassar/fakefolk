@@ -87,6 +87,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
   /** Mon objectif demande-t-il encore des cartes en réserve ? */
   const hoarding = myCamp === "neutral" && !!objective?.all.some((c) => c.type === "count" && c.what === "kept" &&
     me.kept < amountFor(c.min, v.players.length));
+  /** Mon objectif demande de rester caché : je ne me révèle pas de moi-même. */
+  const secretive = myCamp === "neutral" && !!objective?.all.some((c) => c.type === "hidden");
   if (v.decision) {
     const { options, helps } = v.decision;
     // Devant une carte, un menteur dit vrai une fois sur deux ; une annonce se fait au hasard.
@@ -126,9 +128,9 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
       const use = usePower();
       if (use) return use;
       // Besoin d'un soin que seul un pouvoir encore endormi peut donner : on se révèle.
-      if (lowHp && sleeping("heal")) return { type: "reveal" };
+      if (!secretive && lowHp && sleeping("heal")) return { type: "reveal" };
       // Mode révélation : se révéler réveille son trait. Le bot finit par sauter le pas, plus vite s'il est en danger.
-      if (sleepingPower && rnd() < (lowHp ? 0.35 : 0.08)) return { type: "reveal" };
+      if (!secretive && sleepingPower && rnd() < (lowHp ? 0.35 : 0.08)) return { type: "reveal" };
       return { type: "roll" };
     }
     case "chooseRoom": {
@@ -157,8 +159,8 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random):
           if (hpOf(t) > 4 && rnd() < 0.3) return { type: "endTurn" };
         } else if (careful && rnd() < 0.6) return { type: "endTurn" };
       }
-      if (sleeping("boostAttack") && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
-      if (sleeping("stealItem") && others.some((p) => p.items.length) && rnd() < 0.05) return { type: "reveal" };
+      if (!secretive && sleeping("boostAttack") && hpOf(t) <= 6 && rnd() < 0.5) return { type: "reveal" };
+      if (!secretive && sleeping("stealItem") && others.some((p) => p.items.length) && rnd() < 0.05) return { type: "reveal" };
       const use = usePower();
       if (use) return use;
       return { type: "attack", target: t.id };

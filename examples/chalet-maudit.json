@@ -8,7 +8,7 @@
       "description": "Gagnent quand tous les Possédés sont KO."
     },
     "villain": {
-      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-8": 3, "9+": 4}}],
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-7": 3, "8": 4, "9+": 5}}],
       "name": "Les Possédés",
       "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO."
     },
@@ -21,8 +21,8 @@
     {
       "id": "gueuleton",
       "name": "Gueuleton",
-      "text": "Avoir consommé au moins 4 cartes Apéro ou Bouteille à la fin de la partie.",
-      "all": [{"type": "count", "what": "cardsPlayed", "decks": ["apero", "bouteille"], "min": 4}]
+      "text": "Avoir consommé au moins 3 cartes Apéro ou Bouteille à la fin de la partie.",
+      "all": [{"type": "count", "what": "cardsPlayed", "decks": ["apero", "bouteille"], "min": 3}]
     },
     {
       "id": "pari",
@@ -45,8 +45,8 @@
     {
       "id": "malade",
       "name": "Malade imaginaire",
-      "text": "Être debout à la fin avec 4 PV ou moins.",
-      "all": [{"type": "alive"}, {"type": "hp", "max": 4}]
+      "text": "Être debout à la fin avec 5 PV ou moins.",
+      "all": [{"type": "alive"}, {"type": "hp", "max": 5}]
     },
     {
       "id": "martyr",
@@ -63,20 +63,20 @@
     {
       "id": "fuite",
       "name": "Fuite organisée",
-      "text": "Avoir donné au moins 3 Ragots (4 à partir de 6 joueurs).",
-      "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 3, "6+": 4}}]
+      "text": "Avoir donné au moins 2 Ragots (3 à partir de 6 joueurs).",
+      "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 2, "6+": 3}}]
     },
     {
       "id": "reserve",
       "name": "Réserve perso",
-      "text": "Avoir 3 Bouteilles fermées devant toi à la fin de la partie.",
-      "all": [{"type": "count", "what": "kept", "decks": ["bouteille"], "min": 3}]
+      "text": "Avoir 2 Bouteilles fermées devant toi à la fin de la partie.",
+      "all": [{"type": "count", "what": "kept", "decks": ["bouteille"], "min": 2}]
     },
     {
       "id": "bobard",
       "name": "Personne n'y a vu que du feu",
-      "text": "Être debout à la fin sans t'être révélé, après avoir menti au moins 2 fois.",
-      "all": [{"type": "alive"}, {"type": "hidden"}, {"type": "count", "what": "lies", "min": 2}]
+      "text": "Être debout à la fin sans t'être révélé, après avoir menti au moins une fois.",
+      "all": [{"type": "alive"}, {"type": "hidden"}, {"type": "count", "what": "lies", "min": 1}]
     },
     {
       "id": "prediction",
@@ -557,7 +557,7 @@
     {
       "id": "bagarreur",
       "name": "Le Bagarreur",
-      "hp": 11,
+      "hp": 10,
       "objective": "champion",
       "quote": "Tu veux qu'on en parle dehors ?",
       "powers": [
@@ -656,7 +656,7 @@
     {
       "id": "altruiste",
       "name": "L'Altruiste",
-      "hp": 13,
+      "hp": 12,
       "objective": "martyr",
       "quote": "Non mais laisse, je m'en occupe.",
       "powers": [
@@ -701,7 +701,7 @@
     {
       "id": "vegan",
       "name": "Le Vegan",
-      "hp": 11,
+      "hp": 12,
       "objective": "regime",
       "quote": "C'est fait avec du lait, ça ?",
       "powers": [
@@ -775,7 +775,7 @@
     {
       "id": "barman",
       "name": "Le Barman",
-      "hp": 11,
+      "hp": 12,
       "objective": "reserve",
       "quote": "Je te sers quoi ?",
       "powers": [
@@ -805,7 +805,7 @@
     {
       "id": "mytho",
       "name": "Le Mytho",
-      "hp": 11,
+      "hp": 13,
       "objective": "bobard",
       "quote": "Je te jure que c'est vrai.",
       "powers": [
@@ -828,7 +828,7 @@
     {
       "id": "voyante",
       "name": "La Fausse voyante",
-      "hp": 11,
+      "hp": 12,
       "objective": "prediction",
       "quote": "Les astres sont formels.",
       "powers": [
