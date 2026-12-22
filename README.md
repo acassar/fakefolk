@@ -49,10 +49,9 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 
 `npm run simulate -- mon-theme.json` (ajouter `--classic` pour comparer avec des traits toujours actifs) fait jouer des milliers de parties entre robots, de 4 à 10 joueurs,
 et affiche le taux de victoire de chaque camp, celui de chaque objectif neutre et la durée en tours.
-Utile pour régler les PV des personnages ou les cartes d'un nouveau thème. Les robots sont simples :
-c'est une tendance, pas une vérité. Avec l'exemple, on obtient environ 40 à 65 % pour les héros selon
-la taille de table, un neutre sur quatre gagnant, et 55 à 75 tours par partie (soit 30 à 45 min à
-environ 30 s par tour).
+Utile pour régler les PV des personnages ou les cartes d'un nouveau thème. Les robots sont les bots du jeu (`--duel` mesure leur force contre des bots naïfs) :
+c'est une tendance, pas une vérité. Avec l'exemple, on obtient environ 60 à 70 % pour les héros à partir de
+5 joueurs, un neutre sur deux gagnant, et 45 à 70 tours par partie (soit 25 à 35 min à environ 30 s par tour).
 
 ## Fichier de configuration
 
