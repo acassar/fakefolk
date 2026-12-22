@@ -43,7 +43,7 @@ function newCode() {
 
 /** État d'un joueur, sans le fichier de configuration (envoyé une seule fois, à l'entrée dans le salon). */
 function stateFor(game: Game, playerId: string) {
-  const { config: _config, ...state } = game.view(playerId);
+  const { config: _config, deeds: _deeds, goalMet: _goalMet, ...state } = game.view(playerId);
   return state;
 }
 

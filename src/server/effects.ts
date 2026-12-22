@@ -45,6 +45,8 @@ export interface EffectWorld<P, C> {
   players: number;
   die(): number;
   campOf(p: P): CampKind;
+  /** L'auteur d'une carte secrète a vu comment elle a jugé `on` : son camp est l'un de `camps`. */
+  probed(by: P, on: P, camps: CampKind[]): void;
   /** Les joueurs debout que désigne `who`. */
   recipients(who: Who, ctx: EffectContext<P, C>): P[];
   /** Écrit la phrase de l'effet, ou celle par défaut s'il vient d'un pouvoir. */
@@ -182,6 +184,10 @@ const HANDLERS: Handlers = {
     for (const to of w.recipients(e.who, ctx)) {
       const camp = ctx.claim?.player === to ? ctx.claim.camp : w.campOf(to);
       const next = matchesCamp(camp, e.camp) ? e.then : e.else;
+      if (ctx.secret && to !== ctx.self) {
+        const same = (c: CampKind) => matchesCamp(c, e.camp) === matchesCamp(camp, e.camp);
+        w.probed(ctx.self, to, (["hero", "villain", "neutral"] as const).filter(same));
+      }
       if (next) w.queue(next, ctx);
       else w.say(e, ctx, "logNotConcerned", to);
     }
