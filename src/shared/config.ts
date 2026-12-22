@@ -155,10 +155,21 @@ export function pawnErrors(pawns: unknown): string[] {
   const errors: string[] = [];
   const ids = new Set<string>();
   pawns.forEach((p: Partial<PawnConfig>, i) => {
-    if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || !p.name || typeof p.icon !== "string" || !p.icon)
-      errors.push(`Pion n° ${i + 1} : « id », « name » et « icon » sont obligatoires.`);
+    if (!p || typeof p.id !== "string" || !p.id || typeof p.name !== "string" || !p.name)
+      errors.push(`Pion n° ${i + 1} : « id » et « name » sont obligatoires.`);
+    else if (![p.figure, p.icon].some((x) => typeof x === "string" && x))
+      errors.push(`Pion « ${p.id} » : il faut une « figure » (ou au moins une « icon »).`);
     else if (ids.has(p.id)) errors.push(`Pion « ${p.id} » en double.`);
-    else ids.add(p.id);
+    else {
+      ids.add(p.id);
+      for (const key of ["figure", "walk"] as const)
+        if (p[key] !== undefined && !/^(\s*<svg|https:|data:image\/)/.test(String(p[key])))
+          errors.push(`Pion « ${p.id} » : « ${key} » doit être un SVG en ligne ou une image https ou data:.`);
+      // Les gestes sont rejoués et recolorés à chaque fois : seul un SVG en ligne le permet.
+      for (const key of ["attack", "draw"] as const)
+        if (p[key] !== undefined && !/^\s*<svg/.test(String(p[key])))
+          errors.push(`Pion « ${p.id} » : « ${key} » doit être un SVG en ligne.`);
+    }
   });
   return errors;
 }

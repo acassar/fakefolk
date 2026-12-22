@@ -94,7 +94,7 @@ Tout l'habillage vient aussi du fichier de configuration ; sans `theme`, un thè
 | Clé | Contenu |
 | --- | --- |
 | `modes` | Un ou plusieurs jeux de couleurs (ex. Nuit et Neige), au choix du joueur : `colors` (fond, surfaces, texte, accent, plateau…), `camps`, `decks` (couleur par pioche), `pawns` (10 couleurs, dans l'ordre des pions) |
-| `pawns` | Pions que chaque joueur choisit dans le salon : au moins 10 `{ id, name, icon }` (icône SVG en ligne ou URL https). Sans cette liste, 10 silhouettes par défaut : couronne, étoile, lune, éclair, flamme, cœur, trèfle, ancre, champignon, diamant |
+| `pawns` | Pions que chaque joueur choisit dans le salon : au moins 10 `{ id, name, figure }`. `figure` est un petit personnage debout, de proportions 2:3, pieds en bas : SVG en ligne (`currentColor` y prend la couleur du pion) ou image https ou `data:` à fond transparent. `walk` (facultatif) est la même en marche, tournée vers la gauche (SVG animé, GIF) ; sans lui, la figurine sautille. `attack` et `draw` (facultatifs, SVG en ligne seulement) sont les gestes d'attaque et de pioche, joués une fois (`DECK` y prend la couleur de la pioche). Avec une simple silhouette (`icon`, SVG en ligne ou image) à la place, une figurine neutre la porte sur le ventre. Sans cette liste, 10 figurines par défaut : reine, magicien, pirate, astronaute, robot, chevalier, viking, ninja, chat, cuistot |
 | `fonts` | `stylesheet` (https, ex. Google Fonts), `title`, `text` |
 | `radius` | `s`, `m`, `l` |
 | `icons` | `camps`, `decks`, `actions` : SVG en ligne (colorié comme le texte) ou URL https |

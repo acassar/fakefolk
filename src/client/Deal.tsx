@@ -2,7 +2,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { GameView, PlayerView } from "../shared/types";
 import { DEAL_MS, DEAL_STEPS } from "../shared/config";
 import { Avatar } from "./Lobby";
-import { Icon, Pawn, useTheme } from "./theme";
+import { Icon, useTheme } from "./theme";
+import { Pawn } from "./Pawn";
 import { playSound } from "./sound";
 
 type Stage = "shuffle" | "deal" | "reveal";

@@ -3,7 +3,8 @@ import type { Action, BoardDecor, CampKind, CardView, GameEvent, GameStats, Game
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
 import { Avatar, ThemeSwitch } from "./Lobby";
-import { Icon, Pawn, safeUrl, useTheme } from "./theme";
+import { Icon, safeUrl, useTheme } from "./theme";
+import { Figurine, Pawn, PawnDot } from "./Pawn";
 import { D4, D6 } from "./Dice3D";
 import { playSound } from "./sound";
 import { DealOverlay } from "./Deal";
@@ -14,6 +15,7 @@ import { MAX_BACKLOG_MS, PACE, paceOf } from "../shared/pace";
 import { campGoal } from "../shared/config";
 import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
+import { ATTACK_MS, DRAW_MS } from "../shared/figures";
 
 /** Mode révélation : le trait d'un joueur ne compte qu'une fois qu'il s'est révélé. */
 const traitAwake = (view: GameView, p: PlayerView) => !view.settings.revealMode || p.revealed || view.phase === "over";
@@ -23,6 +25,11 @@ interface Props {
   onError: (e: string) => void;
   onLeave: () => void;
 }
+
+/** Geste en cours d'une figurine. */
+type Gesture =
+  | { kind: "attack"; key: number; target: string }
+  | { kind: "draw"; key: number; deck: string };
 
 interface Float { id: number; player: string; kind: "damage" | "heal"; amount: number }
 /** Dés affichés : somme pour un déplacement, écart (et dégâts réels) pour une attaque. */
@@ -65,6 +72,7 @@ function useEffects(view: GameView) {
   /** Dernière pièce connue de chaque joueur : point de départ de sa prochaine marche. */
   const lastRoom = useRef<Record<string, string | null>>({});
   const timers = useRef<number[]>([]);
+  const [gestures, setGestures] = useState<Record<string, Gesture>>({});
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -98,6 +106,11 @@ function useEffects(view: GameView) {
     };
     /** Dégâts d'une attaque : ils tombent pendant l'annonce « A attaque B ». */
     let hitAt: { target: string; at: number } | null = null;
+    const act = (player: string, g: Gesture, at: number, ms: number) => {
+      if (reduced()) return;
+      later(() => setGestures((m) => ({ ...m, [player]: g })), at);
+      later(() => setGestures((m) => (m[player]?.key === g.key ? Object.fromEntries(Object.entries(m).filter(([k]) => k !== player)) : m)), at + ms);
+    };
     for (const e of fresh) {
       const at = delay;
       const step = paceOf(e, view.you) * speed;
@@ -134,6 +147,7 @@ function useEffects(view: GameView) {
           break;
         }
         case "draw":
+          act(e.player, { kind: "draw", key: e.seq, deck: e.deck }, at, DRAW_MS);
           later(() => {
             setDrawn({ key: e.seq, deck: e.deck, card: e.card });
             playSound("draw");
@@ -143,6 +157,8 @@ function useEffects(view: GameView) {
         case "attack":
           show({ key: e.seq, ms: step, kind: "attack", player: e.player, target: e.target, amount: e.amount, d6: e.d6, d4: e.d4 }, at);
           later(() => playSound("attack"), at);
+          // Le coup part pour tomber au moment où la cible encaisse.
+          act(e.player, { kind: "attack", key: e.seq, target: e.target }, at + Math.max(0, PACE.attackHit * speed - ATTACK_MS / 2), ATTACK_MS);
           // Les dés d'attaque remplacent ceux du déplacement, avec l'écart et non la somme.
           later(() => setDice({ kind: "attack", d6: e.d6, d4: e.d4, amount: e.amount, rolling: false }), at);
           hitAt = { target: e.target, at: at + PACE.attackHit * speed };
@@ -208,7 +224,7 @@ function useEffects(view: GameView) {
     setArrive((a) => ({ ...a, [w.player]: w.key }));
   }, []);
 
-  return { walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
+  return { gestures, walks, held, endWalk, floats, hit, healed, arrive, flashRoom, dice, drawn, reveal, banner, announce, overShown, revealedFx, closeReveal: () => setReveal(null) };
 }
 
 export function Board({ view, onError, onLeave }: Props) {
@@ -284,10 +300,23 @@ export function Board({ view, onError, onLeave }: Props) {
   const walking = (id: string) => fx.walks.some((w) => w.player === id);
   const floorsRef = useRef<HTMLDivElement>(null);
 
+  /** La cible est-elle à droite de l'attaquant ? Même pièce : d'après leur rang dans la pièce. */
+  const toTheRight = (from: PlayerView, id: string) => {
+    const to = view.players.find((p) => p.id === id);
+    if (!to) return false;
+    const order = view.wings.flatMap((w) => w);
+    const rank = (p: PlayerView) => order.indexOf(shownRoom(p) ?? "") * 100 + view.players.indexOf(p);
+    return rank(to) > rank(from);
+  };
+
   const pawn = (p: PlayerView) => {
+    const gesture = fx.gestures[p.id];
+    const look = pawnOf(p.pawnId);
+    const acting = gesture && look.gesture(gesture.kind, gesture.key, gesture.kind === "draw" ? deckColor(gesture.deck) : undefined);
+    // Les images de geste regardent à gauche : on les retourne si la cible est de l'autre côté.
+    const flip = !!acting && gesture?.kind === "attack" && toTheRight(p, gesture.target);
     const target = pickable(p);
     const name = charOf(p) ? `${label(p)} (${p.name})` : p.name;
-    const look = pawnOf(p.pawnId);
     // Toujours un bouton (désactivé hors ciblage) : changer de balise remonterait le pion et rejouerait ses animations.
     return (
       <button
@@ -297,12 +326,13 @@ export function Board({ view, onError, onLeave }: Props) {
         data-pawn={p.id}
         title={target ? pick!.verb(p) : name}
         aria-label={target ? pick!.verb(p) : name}
-        className={`pawn ${p.id === view.current ? "pawn--active" : ""} ${fx.arrive[p.id] ? "pawn--arrive" : ""} ${fx.hit[p.id] ? "pawn--hit" : ""} ${target ? `pawn--target ${pick!.danger ? "pawn--danger" : ""}` : ""} ${walking(p.id) ? "pawn--walking" : ""}`}
-        style={{ background: look.color }}
+        className={`piece ${p.id === view.current ? "piece--active" : ""} ${fx.arrive[p.id] ? "piece--arrive" : ""} ${fx.hit[p.id] ? "piece--hit" : ""} ${target ? `piece--target ${pick!.danger ? "piece--danger" : ""}` : ""} ${walking(p.id) ? "piece--walking" : ""}`}
         onClick={target ? (e) => (e.stopPropagation(), pick!.run(p)) : undefined}
         onKeyDown={(e) => e.stopPropagation()}
       >
-        <Icon src={look.icon} size={16} />
+        <span className={flip ? "piece-art piece-art--flip" : "piece-art"}>
+          <Figurine look={look} acting={acting} />
+        </span>
         {fx.hit[p.id] && <span className="impact" />}
       </button>
     );
@@ -415,7 +445,7 @@ export function Board({ view, onError, onLeave }: Props) {
                     <b>{ko ? t("ko") : d}</b>
                     <span className="track-pawns">
                       {here.map((p) => (
-                        <Pawn key={p.id} id={p.pawnId} size={16} label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} />
+                        <PawnDot key={p.id} id={p.pawnId} label={`${label(p)} : ${t("damageTaken", { n: p.damage })}`} />
                       ))}
                     </span>
                   </div>
@@ -594,6 +624,7 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
   const { pawn } = useTheme();
   const look = pawn(pawnId);
   const ref = useRef<HTMLSpanElement>(null);
+  const turnRef = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const box = area.current;
     const el = ref.current;
@@ -603,7 +634,8 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
     const o = box.getBoundingClientRect();
     const mid = (r: DOMRect) => ({ x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top });
     const fr = from.getBoundingClientRect();
-    const start = { x: fr.left + 24 - o.left, y: fr.top + fr.height / 2 - o.top };
+    // Les pieds sur le sol de la pièce : la figurine dépasse au-dessus.
+    const start = { x: fr.left + 24 - o.left, y: fr.bottom - 3 - el.offsetHeight / 2 - o.top };
     const end = mid(to.getBoundingClientRect());
     const pts = [start];
     const [wa, wb] = [wingOf(walk.from), wingOf(walk.to)];
@@ -623,14 +655,30 @@ function Walker({ walk, area, wingOf, pawnId, onDone }: {
       pts.map((p, i) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`, offset: dist[i] / total })),
       { duration: ms, easing: "ease-in-out", fill: "forwards" },
     );
+    // Elle se tourne dans le sens de la marche (l'image de marche regarde vers la gauche).
+    let dir = 1;
+    const turn = turnRef.current?.animate(
+      pts.map((p, i) => {
+        const dx = (pts[i + 1]?.x ?? p.x) - p.x;
+        if (Math.abs(dx) > 1) dir = Math.sign(dx);
+        // Sans image de marche, on ignore de quel côté la figurine regarde : on ne la retourne pas.
+        return { transform: `scaleX(${look.walkArt ? -dir : 1})`, offset: dist[i] / total, easing: "step-end" };
+      }),
+      { duration: ms, easing: "ease-in-out", fill: "forwards" },
+    );
     anim.onfinish = () => onDone(walk);
-    return () => anim.cancel();
+    return () => {
+      anim.cancel();
+      turn?.cancel();
+    };
     // L'animation part une seule fois, à l'apparition du marcheur.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <span ref={ref} className="walker" aria-hidden="true">
-      <span className="pawn walker-hop" style={{ background: look.color }}><Icon src={look.icon} size={16} /></span>
+      <span ref={turnRef} className="walker-turn">
+        <span className={look.walkArt ? undefined : "walker-hop"}><Figurine look={look} walking /></span>
+      </span>
     </span>
   );
 }

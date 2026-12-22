@@ -2,7 +2,8 @@ import type { CharacterConfig, GameView } from "../shared/types";
 import { MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { send } from "./socket";
 import { useState } from "react";
-import { Icon, Pawn, safeUrl, useTheme } from "./theme";
+import { safeUrl, useTheme } from "./theme";
+import { Figurine, Pawn } from "./Pawn";
 import { isMuted, playSound, setMuted } from "./sound";
 
 export function Avatar({ c, color, size = 40, fallback }: { c?: CharacterConfig; color: string; size?: number; fallback?: string }) {
@@ -117,9 +118,9 @@ export function Lobby({ view, onError, onLeave }: { view: GameView; onError: (e:
                       title={taken ? t("pawnTakenBy", { pawn: x.name, name: owner!.name }) : x.name}
                       aria-label={taken ? t("pawnTakenBy", { pawn: x.name, name: owner!.name }) : x.name}
                       onClick={() => !mine && choosePawn(x.id)}
-                      style={{ background: x.color }}
+                      style={{ ["--pawn" as string]: x.color }}
                     >
-                      <Icon src={x.icon} size={22} />
+                      <Figurine look={x} />
                     </button>
                   );
                 })}
