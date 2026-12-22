@@ -3,6 +3,7 @@ import type {
   DecisionView, GameSettings, GameStats, GameView, LogEntry, Phase, PlayerStats, PlayerView,
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, MAX_PLAYERS, MIN_PLAYERS, REACTION_SECONDS, TURN_SECONDS_OPTIONS } from "../shared/config";
+import { textAt } from "../shared/tableText";
 import { makeT, type TextKey } from "../shared/texts";
 import {
   allEffects, amountFor, combineMods, helpsTarget, powersOf, type ActivePower, type Effect, type PowerConfig, type PowerOffer,
@@ -610,7 +611,7 @@ export class Game {
       const cards: Card[] = [];
       for (const c of deck.cards)
         for (let k = 0; k < (c.copies ?? 1); k++)
-          cards.push({ deck: deck.id, id: c.id, name: c.name, text: c.text, config: c });
+          cards.push({ deck: deck.id, id: c.id, name: c.name, text: textAt(c.text, this.players.length), config: c });
       this.decks[deck.id] = this.shuffle(cards);
       this.discards[deck.id] = [];
     }
@@ -636,7 +637,7 @@ export class Game {
       this.say(
         (this.settings.revealMode ? this.t("logYourCharacter", { name: this.char(pl)!.name }) + " " : "") +
           this.t("logYourCamp", { camp: this.config.camps[pl.camp!].name }) +
-          (obj ? " " + this.t("logYourObjective", { name: obj.name, text: obj.text }) : ""),
+          (obj ? " " + this.t("logYourObjective", { name: obj.name, text: textAt(obj.text, this.players.length) }) : ""),
         [pl.id],
         false,
       );

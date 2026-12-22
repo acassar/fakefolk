@@ -2,6 +2,7 @@ import { BOARD_FLOORS, BOARD_LINKS, BOARD_TOPS, BOARD_WALLS } from "./types";
 import type { CampKind, CardConfig, CharacterConfig, GameConfig, ObjectiveConfig, PawnConfig, RoomEffect } from "./types";
 import { amountFor, effectListErrors, isObject, modsErrors, powerErrors, TARGETS } from "./powers";
 import { campWinErrors, conditionErrors } from "./victory";
+import { tableTextErrors, textAt } from "./tableText";
 
 export const DEFAULT_DISTRIBUTION: Record<string, [number, number, number]> = {
   "4": [2, 2, 0],
@@ -128,6 +129,7 @@ export function validateConfig(raw: unknown): string[] {
     if (typeof v !== "string") errors.push(`Texte de thème « ${k} » : doit être une chaîne.`);
   errors.push(...pawnErrors(c.theme?.pawns));
   errors.push(...boardErrors(c.theme?.board));
+  errors.push(...tableTextErrors(c));
   return errors;
 }
 
@@ -199,7 +201,7 @@ export function boardErrors(board: unknown): string[] {
 export function campGoal(config: GameConfig, camp: CampKind, players: number): string {
   const counted = config.camps[camp].win?.find((w) => w.min !== "all");
   const kos = counted && counted.min !== "all" ? String(amountFor(counted.min, players)) : "";
-  return (config.camps[camp].description ?? "").replaceAll("{kos}", kos);
+  return textAt(config.camps[camp].description ?? "", players).replaceAll("{kos}", kos);
 }
 
 /** PV de départ tels qu'on les annonce : un nombre, ou une fourchette si un dé les complète. */

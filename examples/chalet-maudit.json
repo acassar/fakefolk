@@ -63,7 +63,7 @@
     {
       "id": "fuite",
       "name": "Fuite organisée",
-      "text": "Avoir donné au moins 2 Ragots (3 à partir de 6 joueurs).",
+      "text": "Avoir donné au moins {4-5:2|6+:3} Ragots.",
       "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 2, "6+": 3}}]
     },
     {
@@ -515,7 +515,7 @@
         },
         {
           "name": "Gueuleton",
-          "text": "Une fois révélé : choisis ta pièce au lieu de lancer les dés (1 fois, 2 fois à 6 joueurs et plus).",
+          "text": "Une fois révélé : choisis ta pièce au lieu de lancer les dés ({4-5:1 fois|6+:2 fois}).",
           "camp": "neutral",
           "when": "turn", "uses": {"4-5": 1, "6+": 2},
           "do": [{"type": "chooseRoom"}]
@@ -539,14 +539,14 @@
         },
         {
           "name": "Tapis",
-          "text": "Une fois révélé : lance le dé : les blessures d'un joueur de ton aile deviennent égales au résultat (1 fois, 2 fois à 6 joueurs et plus).",
+          "text": "Une fois révélé : lance le dé : les blessures d'un joueur de ton aile deviennent égales au résultat ({4-5:1 fois|6+:2 fois}).",
           "camp": "villain",
           "when": "turn", "uses": {"4-5": 1, "6+": 2}, "target": "wing",
           "do": [{"type": "roll", "on": [1, 2, 3, 4, 5, 6], "then": [{"type": "setDamage", "who": "target", "amount": "roll"}]}]
         },
         {
           "name": "Changer de mise",
-          "text": "Une fois révélé : à 6 joueurs et plus, change une fois le joueur sur qui tu as misé.",
+          "text": "{4-5:Sans effet à cette table.|6+:Une fois révélé : change une fois le joueur sur qui tu as misé.}",
           "camp": "neutral",
           "when": "turn", "uses": {"4-5": 0, "6+": 1}, "target": "other",
           "do": [{"type": "designate", "who": "target"}]
@@ -576,7 +576,7 @@
         },
         {
           "name": "Coup de pression",
-          "text": "Une fois révélé : attaque quelqu'un de l'aile voisine pendant ce tour (1 fois, 2 fois à 6 joueurs et plus).",
+          "text": "Une fois révélé : attaque quelqu'un de l'aile voisine pendant ce tour ({4-5:1 fois|6+:2 fois}).",
           "camp": "villain",
           "when": "turn", "uses": {"4-5": 1, "6+": 2},
           "do": [{"type": "reach"}]
@@ -607,7 +607,7 @@
         },
         {
           "name": "Vol de vie",
-          "text": "Une fois révélé : chaque attaque qui touche te rend 1 PV (2 à 6 joueurs et plus).",
+          "text": "Une fois révélé : chaque attaque qui touche te rend {4-5:1|6+:2} PV.",
           "camp": "villain",
           "when": "attackHit",
           "do": [{"type": "heal", "who": "self", "amount": {"4-5": 1, "6+": 2}}]
@@ -721,7 +721,7 @@
         },
         {
           "name": "Régime strict",
-          "text": "Une fois révélé : quand tu pioches un Apéro, tu peux le détruire et en piocher un autre (1 fois, 2 fois à 6 joueurs et plus).",
+          "text": "Une fois révélé : quand tu pioches un Apéro, tu peux le détruire et en piocher un autre ({4-5:1 fois|6+:2 fois}).",
           "camp": "neutral",
           "when": "draw", "deck": "apero", "choice": "ask", "uses": {"4-5": 1, "6+": 2},
           "do": [{"type": "discardCard"}, {"type": "drawExtra"}]
@@ -781,7 +781,7 @@
       "powers": [
         {
           "name": "Cocktail maison",
-          "text": "Une fois révélé : prépare un cocktail qui rend 3 PV, pour toi ou un joueur de ta pièce (1 fois, 2 fois à 6 joueurs et plus).",
+          "text": "Une fois révélé : prépare un cocktail qui rend 3 PV, pour toi ou un joueur de ta pièce ({4-5:1 fois|6+:2 fois}).",
           "camp": "hero",
           "when": "turn", "uses": {"4-5": 1, "6+": 2}, "target": "roomAndSelf",
           "do": [{"type": "heal", "who": "target", "amount": 3}]
