@@ -68,6 +68,20 @@ describe("« OK » des annonces", () => {
     expect(g.view("a").turnRemainingMs).toBeLessThanOrEqual(60_000 + PACE.yourTurn);
   });
 
+  it("une carte piochée se ferme chez celui qui clique, sans attendre les autres", () => {
+    const { g } = setup();
+    const card = { id: "c", deck: "d", name: "Carte", text: "" };
+    g["emit"]({ kind: "draw", player: "a", deck: "d", card });
+    const draw = g.view("a").events.find((e) => e.kind === "draw")!;
+    const [mine, other] = [g.screenBusyUntil("a"), g.screenBusyUntil("b")];
+    g.acknowledge("a", draw.seq);
+    expect(g.screenBusyUntil("a")).toBe(mine - PACE.drawCard);
+    expect(g.screenBusyUntil("b")).toBe(other);
+    expect(g.view("b").skipped).toEqual([]);
+    g.acknowledge("b", draw.seq);
+    expect(g.view("b").skipped).toEqual([draw.seq]);
+  });
+
   it("on ne valide pas un coup d'œil", () => {
     const { g } = setup();
     const turn = g.view("a").events.find((e) => e.kind === "turn")!;
