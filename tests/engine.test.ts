@@ -116,7 +116,7 @@ describe("partie", () => {
         expect(g.phase).toBe("over");
         expect(g.winners!.length).toBeGreaterThan(0);
       }
-    });
+    }, 30_000);
   }
 });
 

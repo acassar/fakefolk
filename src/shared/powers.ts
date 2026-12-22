@@ -89,15 +89,19 @@ export function amountFor(amount: Amount | undefined, players: number): number {
   return 0;
 }
 
+const NO_MODS = Object.fromEntries([...NUMBER_MODS.map((k) => [k, 0]), ...FLAG_MODS.map((k) => [k, false])]) as ResolvedMods;
+
 /** Additionne des modificateurs (le butin ne s'additionne pas : on garde le plus grand). */
 export function combineMods(list: Mods[], players: number): ResolvedMods {
-  const out = Object.fromEntries([...NUMBER_MODS.map((k) => [k, 0]), ...FLAG_MODS.map((k) => [k, false])]) as ResolvedMods;
+  const out = { ...NO_MODS };
+  // Appelé très souvent (chaque vue, pour chaque joueur) : on ne parcourt que ce que chaque entrée déclare.
   for (const m of list) {
-    for (const k of NUMBER_MODS) {
-      const v = amountFor(m[k], players);
-      out[k] = k === "lootCount" ? Math.max(out[k], v) : out[k] + v;
+    for (const key in m) {
+      const k = key as keyof Mods;
+      if (k === "lootCount") out[k] = Math.max(out[k], amountFor(m[k], players));
+      else if (k === "attackBonus" || k === "defense" || k === "maxHp" || k === "cardHealBonus") out[k] += amountFor(m[k], players);
+      else out[k] ||= !!m[k];
     }
-    for (const k of FLAG_MODS) out[k] ||= !!m[k];
   }
   return out;
 }
