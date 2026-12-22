@@ -459,8 +459,10 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 
 /* Le plateau : une maison en coupe, décorée par le thème */
 .board { position: relative; border-radius: var(--radius-l); padding: 12px; border: 2px solid var(--border); box-shadow: var(--piece-shadow);
-  background: radial-gradient(circle, rgba(255,255,255,.15) 1.4px, transparent 2px) 0 0 / 26px 26px,
-    radial-gradient(circle, rgba(255,255,255,.09) 1px, transparent 1.6px) 13px 13px / 26px 26px, var(--surface); }
+  background: var(--surface); }
+/* Flocons autour du plateau, avec le toit enneigé */
+.board--snow { background: radial-gradient(circle, rgba(255,255,255,.15) 1.4px, transparent 2px) 0 0 / 26px 26px,
+  radial-gradient(circle, rgba(255,255,255,.09) 1px, transparent 1.6px) 13px 13px / 26px 26px, var(--surface); }
 .board-top { display: flex; gap: 12px; }
 .house { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .board-head { position: relative; height: 60px; flex: none; }

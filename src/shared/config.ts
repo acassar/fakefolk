@@ -163,6 +163,9 @@ export function pawnErrors(pawns: unknown): string[] {
   return errors;
 }
 
+/** Adresses d'image que le navigateur acceptera d'afficher. */
+export const IMAGE_URL = /^(https:|data:image\/)/;
+
 /** Erreurs du décor de plateau d'un thème (absent = décor sobre). */
 export function boardErrors(board: unknown): string[] {
   if (board === undefined) return [];
@@ -176,8 +179,8 @@ export function boardErrors(board: unknown): string[] {
   oneOf("top", b.top, BOARD_TOPS);
   oneOf("floor", b.floor, BOARD_FLOORS);
   oneOf("links", b.links, BOARD_LINKS);
-  if (b.topImage !== undefined && typeof b.topImage !== "string")
-    errors.push("« theme.board.topImage » doit être un texte (URL https ou data:).");
+  if (b.topImage !== undefined && !(typeof b.topImage === "string" && IMAGE_URL.test(b.topImage)))
+    errors.push("« theme.board.topImage » doit être une URL https ou data:image/.");
   if (b.walls !== undefined && (!Array.isArray(b.walls) || b.walls.length !== 3))
     errors.push("« theme.board.walls » doit contenir 3 motifs (un par aile).");
   else (b.walls as unknown[] | undefined)?.forEach((w, i) => oneOf(`walls[${i}]`, w ?? null, BOARD_WALLS));

@@ -101,7 +101,7 @@ Tout l'habillage vient aussi du fichier de configuration ; sans `theme`, un thè
 | `sounds` | `roll`, `move`, `draw`, `attack`, `damage`, `heal`, `reveal`, `ko`, `turn`, `win`, `click` : URL https ou `data:audio`. Sans fichier, un son synthétique est joué ; `""` coupe un son |
 | `texts` | Remplace n'importe quel texte de l'interface ou du journal (clés dans [`src/shared/texts.ts`](src/shared/texts.ts)) |
 | `logo`, `backgroundImage` | Images en https |
-| `board` | Décor du plateau, sobre par défaut : `top` (`flat`, `roof`, `snowyRoof`) ou `topImage` (illustration https ou `data:`), `walls` (3 motifs, un par aile : `plain`, `planks`, `stripes`, `stone`), `floor` (`plain`, `planks`), `links` entre les ailes (`none`, `stairs`, `ladder`) |
+| `board` | Décor du plateau, sobre par défaut : `top` (`flat`, `roof`, `snowyRoof`) ou `topImage` (illustration https ou `data:image/`), `walls` (3 motifs, un par aile : `plain`, `planks`, `stripes`, `stone`), `floor` (`plain`, `planks`), `links` entre les ailes (`none`, `stairs`, `ladder`) |
 
 Les animations (dés 3D, pioche, coups, révélation, victoire) suivent les couleurs du thème et se coupent
 quand le système demande de réduire les animations. Les dés sont toujours tirés par le serveur.

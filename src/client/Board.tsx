@@ -347,7 +347,7 @@ export function Board({ view, onError, onLeave }: Props) {
 
       <div className="layout">
         <div className="main-col">
-          <div className="board">
+          <div className={`board ${decor.top === "snowyRoof" ? "board--snow" : ""}`}>
             <div className="board-top">
               <div className="house">
                 <BoardTop decor={decor} />

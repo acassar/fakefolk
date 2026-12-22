@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties } from "react";
 import type { CampKind, GameConfig, PawnConfig, ThemeColors, ThemeMode } from "../shared/types";
+import { IMAGE_URL } from "../shared/config";
 import { pawnsOf } from "../shared/pawns";
 import { makeT } from "../shared/texts";
 import { setThemeSounds } from "./sound";
@@ -31,7 +32,7 @@ const DEFAULT_DECKS = ["#e0a43c", "#e5533d", "#cc6b8f", "#93a4bb", "#6cc0c9", "#
 const DEFAULT_PAWN_COLORS = ["#ff8a70", "#4fd1b5", "#efe36b", "#b3a5f5", "#f5a3cf", "#d9b98c", "#f3ede3", "#7f8a99", "#7ed957", "#c084fc"];
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase());
-const safeUrl = (u?: string) => (u && /^(https:|data:image\/)/.test(u) ? u : undefined);
+const safeUrl = (u?: string) => (u && IMAGE_URL.test(u) ? u : undefined);
 
 export interface Theme {
   t: ReturnType<typeof makeT>;
