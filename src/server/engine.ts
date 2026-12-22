@@ -618,7 +618,13 @@ export class Game {
     if (this.waitingFor.length) throw new GameError("Partie en pause : on attend un joueur.");
     if (this.dealRemainingMs > 0) throw new GameError("Les cartes sont encore en cours de distribution.");
 
+    const turn = me.stats.turns;
+    const shownAt = this.screenBusyUntil(id);
     this.dispatch(me, a);
+    // Les actions sont bloquées pendant les annonces : ce temps de lecture n'est pas pris sur le chrono.
+    if (this.turnDeadline !== null && this.current?.id === id && me.stats.turns === turn) {
+      this.turnDeadline += this.screenBusyUntil(id) - shownAt;
+    }
     // Si le joueur actif s'est mis KO tout seul, on passe au suivant.
     if ((this.phase as Phase) !== "over" && this.current?.ko) this.endTurn();
   }

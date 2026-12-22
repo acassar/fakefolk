@@ -9,7 +9,7 @@ export function OkButton({ seq }: { seq: number }) {
   return (
     <button
       type="button"
-      className="btn btn--small ok-button"
+      className="btn btn--small btn--primary ok-button"
       disabled={sent}
       onClick={(e) => {
         e.stopPropagation();

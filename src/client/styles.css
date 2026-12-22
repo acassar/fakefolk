@@ -703,8 +703,10 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .dice-dealt { font-size: .6em; opacity: .8; }
 
 /* Bouton « OK » des annonces */
-.ok-button { pointer-events: auto; }
-.announce-slot > .ok-button { display: block; margin: 6px auto 0; }
+.ok-button { pointer-events: auto; min-width: 96px; }
+.ok-button:disabled { opacity: .7; }
+.announce-slot { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.announce-slot > [aria-hidden] { width: 100%; display: flex; justify-content: center; }
 .card-fly { display: flex; flex-direction: column; align-items: center; gap: 28px; }
 .deal-bottom { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 /* Actions en attente d'une annonce : le bloc ne change pas la mise en page. */

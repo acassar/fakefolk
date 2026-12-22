@@ -432,6 +432,16 @@ describe("temps par tour", () => {
     expect(g.view(first).log.some((l) => l.text.includes("Temps écoulé"))).toBe(true);
   });
 
+  it("le temps de lecture des annonces de son tour n'est pas pris sur le chrono", () => {
+    const { g, clock } = timed(60);
+    const cur = g.current!.id;
+    clock.advance(PACE.yourTurn);
+    g.act(cur, { type: "roll" });
+    expect(g.current!.id).toBe(cur);
+    // Le lancer de dés s'affiche d'abord : le chrono l'attend.
+    expect(g.view(cur).turnRemainingMs).toBeGreaterThanOrEqual(60_000 + PACE.roll);
+  });
+
   it("un tour en attente de cible est aussi passé", () => {
     for (let seed = 1; seed < 300; seed++) {
       let t = 0;
