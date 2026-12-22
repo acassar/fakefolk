@@ -488,6 +488,7 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .chip--tiny { font-size: 10px; line-height: 14px; padding: 1px 6px; }
 .item { font-size: 11px; line-height: 16px; background: var(--surface-high); border-radius: var(--radius-s); padding: 0 6px; text-decoration: none; }
 .item--big { font-size: 13px; line-height: 18px; padding: 3px 8px; font-weight: 700; align-self: flex-start; background: var(--surface); }
+.item--kept { border: 2px solid; }
 
 /* Le plateau : une maison en coupe, décorée par le thème */
 .board { position: relative; border-radius: var(--radius-l); padding: 12px; border: 2px solid var(--border); box-shadow: var(--piece-shadow);

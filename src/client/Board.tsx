@@ -279,7 +279,7 @@ export function Board({ view, onError, onLeave }: Props) {
   const fx = useEffects(view);
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
-    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, kept: 0, damage: 0, room: null,
+    id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, kept: [], damage: 0, room: null,
     ko: true, revealed: true, camp: null, objectiveId: null, items: [], hasPlayed: true, away: false, notArrived: false,
   };
   const current = view.players.find((p) => p.id === view.current);
@@ -576,15 +576,30 @@ export function Board({ view, onError, onLeave }: Props) {
 }
 
 /** Une info-bulle au survol (ou au focus clavier) : le nom reste visible, la description apparaît à côté. */
-function Tip({ children, tip, className = "", up = false }: { children: ReactNode; tip: ReactNode; className?: string; up?: boolean }) {
+function Tip({ children, tip, className = "", up = false, style }: { children: ReactNode; tip: ReactNode; className?: string; up?: boolean; style?: CSSProperties }) {
   const id = useId();
   const tap = useTapTip<HTMLSpanElement>();
   return (
-    <span ref={tap.ref} className={`tip ${tap.open ? "tip--open" : ""} ${className}`} tabIndex={0} aria-describedby={id} {...tap.props}>
+    <span ref={tap.ref} className={`tip ${tap.open ? "tip--open" : ""} ${className}`} style={style} tabIndex={0} aria-describedby={id} {...tap.props}>
       {children}
       <span className={`tip-box ${up ? "tip-box--up" : ""}`} role="tooltip" id={id}>{tip}</span>
     </span>
   );
+}
+
+/** Les cartes qu'un joueur garde, comptées par pioche : leur contenu reste secret. */
+function KeptChips({ view, p, tappable }: { view: GameView; p: PlayerView; tappable: boolean }) {
+  const { t, deckColor, icon } = useTheme();
+  return view.config.decks.map((deck) => {
+    const n = p.kept.filter((id) => id === deck.id).length;
+    if (!n) return null;
+    const cls = "chip chip--colored chip--tiny";
+    const style = { background: deckColor(deck.id) };
+    const chip = <><Icon src={icon("decks", deck.id)} size={11} />{deck.name}{n > 1 && ` × ${n}`}</>;
+    // Sur une place qui se clique, pas d'aide au toucher : tout le bloc est déjà un bouton.
+    if (!tappable) return <span key={deck.id} className={cls} style={style}>{chip}</span>;
+    return <Tip key={deck.id} className={cls} style={style} tip={t("keptTip")}>{chip}</Tip>;
+  });
 }
 
 /** Un autre joueur, assis autour de la table. Son rôle (une fois révélé) donne son pouvoir au survol. */
@@ -627,7 +642,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
               {view.config.camps[p.camp].name}
             </span>
           )}
-          {p.kept > 0 && <span className="item">{t("keptCount", { count: p.kept })}</span>}
+          <KeptChips view={view} p={p} tappable={!pick} />
           {p.items.map((it, i) => (pick ? <span key={i} className="item">{it.name}</span> : <Tip key={i} className="item" tip={it.text}>{it.name}</Tip>))}
         </span>
       </span>
@@ -687,13 +702,22 @@ function MyCard({ view, me, floats, hit, healed, myTurn }: {
       <CampCard view={view} me={me} />
       <div className="my-slot my-items">
         <span className="label">{t("items")}</span>
-        {me.items.length ? (
-          me.items.map((it, i) => <Tip key={i} className="item item--big" tip={it.text} up>{it.name}</Tip>)
-        ) : (
-          <span className="small muted">{t("noItems")}</span>
-        )}
+        {me.items.map((it, i) => <Tip key={i} className="item item--big" tip={it.text} up>{it.name}</Tip>)}
+        {view.kept.map((card, i) => <KeptItem key={`kept-${i}`} view={view} card={card} />)}
+        {!me.items.length && !view.kept.length && <span className="small muted">{t("noItems")}</span>}
       </div>
     </section>
+  );
+}
+
+/** Une de mes cartes gardées, parmi mes objets ; sans nom si je l'ai prise à un autre. */
+function KeptItem({ view, card }: { view: GameView; card: CardView }) {
+  const { t, deckColor, icon } = useTheme();
+  const deck = view.config.decks.find((d) => d.id === card.deck)?.name ?? card.deck;
+  return (
+    <Tip className="item item--big item--kept" style={{ borderColor: deckColor(card.deck) }} tip={card.text} up>
+      <Icon src={icon("decks", card.deck)} size={13} /> {deck} : {card.id ? card.name : t("unknownCard")}
+    </Tip>
   );
 }
 

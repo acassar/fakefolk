@@ -141,6 +141,8 @@ l'attaquant ou le piocheur).
 - Les dégâts causés par une réaction à des dégâts n'en déclenchent pas d'autres.
 - `target` : `other`, `otherWithItems`, `room`, `roomAndSelf`, `wing` ou `revealed`.
 - Une pioche `"keepable": true` laisse garder la carte piochée pour la jouer plus tard, à son tour.
+- Cette carte n'est vue que par le piocheur. Gardée, elle se vole ou se récupère sur un KO comme un objet ;
+  celui qui la prend ne sait pas ce qu'elle est avant de la jouer.
 - `hidden: true` : le pouvoir agit même si son porteur ne s'est pas révélé.
 - `hp` d'un personnage : un nombre, ou `{ "base": 8, "die": 4 }` (tiré au lancement).
 - Tout nombre (`amount`, `uses`, `mods`) peut dépendre de la table : `{ "4-5": 1, "6+": 2 }`.

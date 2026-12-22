@@ -233,7 +233,7 @@ describe("dernières briques", () => {
     g.act(me.id, { type: "useRoom" });
     g.act(me.id, { type: "choose", option: "keep" });
     expect([me.hp, me.kept.length]).toEqual([3, 1]);
-    expect(g.view("p1").players[0].kept).toBe(1);
+    expect(g.view("p1").players[0].kept).toEqual(["bouteille"]);
     expect(g.view("p1").kept).toEqual([]);
     g.currentIdx = g.order.indexOf(me.id);
     g.phase = "move";

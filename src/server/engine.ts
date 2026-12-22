@@ -28,6 +28,8 @@ export const secureRandom: Rng = () => randomBytes(6).readUIntBE(0, 6) / 2 ** 48
 
 interface Card extends CardView {
   config: CardConfig;
+  /** Prise à un autre : son porteur ne saura ce qu'elle est qu'en la jouant. */
+  sealed?: boolean;
 }
 
 /** Une carte en train d'agir : ce qu'on en a fait, et qui ne peut plus réagir dessus. */
@@ -907,6 +909,23 @@ export class Game {
     return { deck, id, name, text };
   }
 
+  private keepable(deckId: string) {
+    return !!this.config.decks.find((d) => d.id === deckId)?.keepable;
+  }
+
+  /** Montre la carte à l'écran : à toute la table, ou au seul piocheur (les autres ne voient que son dos). */
+  private showDraw(holder: Player, card: Card, hidden: boolean) {
+    const ev = { kind: "draw" as const, player: holder.id, deck: card.deck };
+    if (!hidden) return this.emit({ ...ev, card: this.cardView(card) });
+    this.emit({ ...ev, card: this.cardView(card) }, [holder.id]);
+    this.emit({ ...ev, card: null }, undefined, [holder.id]);
+  }
+
+  /** Une carte scellée, telle que la voit son porteur : sa pioche et rien d'autre. */
+  private sealedView({ deck }: Card): CardView {
+    return { deck, id: "", name: this.deckName(deck), text: this.t("sealedCard") };
+  }
+
   /** `holder` pioche : la carte est montrée, puis les réactions et la carte elle-même. */
   private draw(holder: Player, deckId: string, extra?: DrawExtra) {
     const power = extra ? undefined : this.powers(holder).find((p) => p.when === "drawing" && (!p.deck || p.deck === deckId));
@@ -952,18 +971,19 @@ export class Game {
   private deliver(holder: Player, card: Card, extra?: DrawExtra) {
     const deck = this.deckName(card.deck);
     holder.stats.cardsDrawn++;
-    if (card.config.secret) {
-      this.emit({ kind: "draw", player: holder.id, deck: card.deck, card: this.cardView(card) }, [holder.id]);
-      this.emit({ kind: "draw", player: holder.id, deck: card.deck, card: null }, undefined, [holder.id]);
+    // Une carte qu'on peut garder reste cachée aux autres tant qu'elle n'est pas jouée.
+    const keepable = !extra?.offer && this.keepable(card.deck);
+    const hidden = !!card.config.secret || keepable;
+    this.showDraw(holder, card, hidden);
+    if (hidden) {
       this.say(this.t("logDrawSecret", { name: this.label(holder), deck }));
       this.say(this.t("logYourCard", { deck, card: card.name, text: card.text }), [holder.id], false);
     } else {
-      this.emit({ kind: "draw", player: holder.id, deck: card.deck, card: this.cardView(card) });
       this.say(this.t("logDraw", { name: this.label(holder), card: card.name, text: card.text }), undefined, false);
     }
     const live: LiveCard = { card, gone: false, seen: new Set(extra?.seen), echo: extra?.echo };
     if (extra?.offer) this.offerCard(holder, live);
-    else this.receiveCard(holder, live, this.config.decks.find((d) => d.id === card.deck)?.keepable);
+    else this.receiveCard(holder, live, keepable);
   }
 
   /** Après les réactions à la pioche : la jouer tout de suite, ou la garder. */
@@ -972,7 +992,11 @@ export class Game {
       player: holder.id, card: live.card, power: null, helps: false, question: "chooseKeepCard",
       options: [{ id: "use", kind: "use" }, { id: "keep", kind: "keep" }],
       resolve: (id) => {
-        if (id !== "keep") return this.playCard(holder, live.card, live.echo);
+        if (id !== "keep") {
+          const { name, text } = live.card;
+          this.say(this.t("logPlayDrawn", { name: this.label(holder), card: name, text }));
+          return this.playCard(holder, live.card, live.echo);
+        }
         holder.kept.push(live.card);
         this.say(this.t("logKept", { name: this.label(holder), deck: this.deckName(live.card.deck) }));
       },
@@ -987,6 +1011,7 @@ export class Game {
   private drink(me: Player, index: number) {
     if (!this.canDrink(me) || !me.kept[index]) throw new GameError("Tu ne peux pas jouer cette carte maintenant.");
     const [card] = me.kept.splice(index, 1);
+    card.sealed = false;
     this.say(this.t("logDrinkKept", { name: this.label(me), card: card.name }));
     // Les réactions à la pioche ont déjà eu lieu quand elle a été piochée.
     this.playCard(me, card);
@@ -997,9 +1022,9 @@ export class Game {
     const { config, deck } = live.card;
     const fits = (p: Extract<TriggeredPower, { when: "draw" }>) =>
       (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
-    // Une carte secrète ne se montre à personne : les voisins ne peuvent pas y réagir.
+    // Une carte que seul le piocheur voit (secrète ou gardable) : les voisins ne peuvent pas y réagir.
     const reactions = this.reactions("draw", holder, (power) =>
-      (config.secret && power.whose === "roomOthers") || !fits(power) ? null : { drawer: holder, card: live, power, echo: live.echo });
+      ((config.secret || keepable) && power.whose === "roomOthers") || !fits(power) ? null : { drawer: holder, card: live, power, echo: live.echo });
     this.agenda.next(...reactions, () => {
       if (live.gone) return;
       if (holder.ko) this.discard(live.card);
@@ -1108,7 +1133,7 @@ export class Game {
   private targets(me: Player, kind: TargetKind): string[] {
     const ok: Record<TargetKind, (x: Player) => boolean> = {
       other: () => true,
-      otherWithItems: (x) => x.items.length > 0,
+      otherWithItems: (x) => x.items.length + x.kept.length > 0,
       room: (x) => !!me.room && x.room === me.room,
       roomAndSelf: (x) => x === me || (!!me.room && x.room === me.room),
       wing: (x) => !!me.room && this.wingOf(x.room) === this.wingOf(me.room),
@@ -1140,11 +1165,23 @@ export class Game {
     return it;
   }
 
-  private steal(me: Player, t: Player): string | null {
-    if (!t.items.length) return null;
-    const it = this.takeItem(t, Math.floor(this.rng() * t.items.length));
-    this.giveItem(me, it);
-    return it.name;
+  /**
+   * Prend au hasard un objet ou une carte gardée à `from`. Rend ce que la table en voit (le nom de l'objet,
+   * ou seulement la pioche d'une carte), ou null s'il n'avait rien.
+   */
+  private steal(me: Player, from: Player): string | null {
+    const count = from.items.length + from.kept.length;
+    if (!count) return null;
+    const i = Math.floor(this.rng() * count);
+    if (i < from.items.length) {
+      const it = this.takeItem(from, i);
+      this.giveItem(me, it);
+      return it.name;
+    }
+    const [card] = from.kept.splice(i - from.items.length, 1);
+    card.sealed = true;
+    me.kept.push(card);
+    return this.deckName(card.deck);
   }
 
   /** Dans son aile, ou une aile voisine s'il a ce tour-ci le bras long. */
@@ -1415,14 +1452,9 @@ export class Game {
       dealCard: (from, to, deckId, echo) => {
         const card = this.popCard(deckId);
         if (!card) return void this.say(this.t("logEmptyDeck", { deck: this.deckName(deckId) }));
-        const view = this.cardView(card);
-        if (card.config.secret) {
-          this.emit({ kind: "draw", player: to.id, deck: card.deck, card: view }, [to.id]);
-          this.emit({ kind: "draw", player: to.id, deck: card.deck, card: null }, undefined, [to.id]);
-          // La carte secrète est envoyée telle quelle à son destinataire.
-          return this.resolveCard(from, card, to, echo);
-        }
-        this.emit({ kind: "draw", player: to.id, deck: card.deck, card: view });
+        this.showDraw(to, card, !!card.config.secret);
+        // La carte secrète est envoyée telle quelle à son destinataire.
+        if (card.config.secret) return this.resolveCard(from, card, to, echo);
         this.say(this.t("logDraw", { name: this.label(to), card: card.name, text: card.text }), undefined, false);
         this.receiveCard(to, { card, gone: false, seen: new Set(), echo });
       },
@@ -1551,12 +1583,8 @@ export class Game {
     if (by && by.id !== pl.id) by.stats.kos++;
     if (by && by.id !== pl.id && !by.ko) {
       if (this.current?.id === by.id) by.kosOnOwnTurn++;
-      const n = Math.min(this.mods(by).lootCount || 1, pl.items.length);
-      for (let i = 0; i < n; i++) {
-        const it = this.takeItem(pl, Math.floor(this.rng() * pl.items.length));
-        this.giveItem(by, it);
-        this.say(this.t("logLoot", { name: this.label(by), card: it.name }));
-      }
+      const n = Math.min(this.mods(by).lootCount || 1, pl.items.length + pl.kept.length);
+      for (let i = 0; i < n; i++) this.say(this.t("logLoot", { name: this.label(by), card: this.steal(by, pl)! }));
     }
     this.checkWin();
   }
@@ -1709,7 +1737,7 @@ export class Game {
     const players: PlayerView[] = this.players.map((pl) => ({
       id: pl.id, name: pl.name, characterId: hidden(pl) ? null : pl.characterId, pawnId: pl.pawnId, connected: pl.connected, bot: pl.bot,
       isHost: pl.id === this.hostId, hp: hidden(pl) ? null : pl.hp, maxHp: hidden(pl) ? null : pl.maxHp,
-      damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko, kept: pl.kept.length,
+      damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko, kept: pl.kept.map((c) => c.deck),
       revealed: pl.revealed,
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,
@@ -1740,7 +1768,7 @@ export class Game {
       attackBonus: this.attackBoost,
       offers: me ? this.offers(me) : [],
       myPowers: me ? this.allPowers(me) : [],
-      kept: me ? me.kept.map((c) => this.cardView(c)) : [],
+      kept: me ? me.kept.map((c) => (c.sealed ? this.sealedView(c) : this.cardView(c))) : [],
       canDrink: !!me && this.canDrink(me),
       attackable: me && this.running
         ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x)).map((x) => x.id)

@@ -4,7 +4,7 @@ import type { Action, CampKind, DecisionView, PlayerView } from "../shared/types
 import { goalOf, progress } from "./brain/goals";
 import { awake, cardConfig as configOfCard, character, hpOf, look, maxHpOf, targetsOf } from "./brain/sight";
 import {
-  attackValue, bestAttack, bestTarget, cardValue, deckValue, effectsValue, heal, modsWorth, roomValue,
+  attackValue, bestAttack, bestTarget, blindValue, cardValue, deckValue, effectsValue, heal, modsWorth, roomValue,
   type Mind, type Scene,
 } from "./brain/worth";
 
@@ -54,7 +54,11 @@ export function botAction(g: Game, id: string, rnd: () => number = Math.random, 
   const objective = config.objectives.find((o) => o.id === me.objectiveId);
   const hoards = !!objective?.all.some((c) => c.type === "count" && c.what === "kept");
   if (v.canDrink && !hoards) {
-    const card = best(v.kept.map((c, i) => ({ i, card: configOfCard(m, c)! })), (x) => cardValue(m, x.card));
+    // Une carte prise à un autre arrive sans nom : on ne peut juger que sa pioche.
+    const card = best(v.kept.map((c, i) => ({ i, c })), ({ c }) => {
+      const known = configOfCard(m, c);
+      return known ? cardValue(m, known) : blindValue(m, c.deck);
+    });
     if (card && card.value > 0.08) return { type: "drink", card: card.x.i };
   }
 

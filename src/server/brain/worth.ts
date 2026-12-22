@@ -144,7 +144,7 @@ const VALUE: Valuers = {
     return Math.max(0, boosted) - Math.max(0, bestAttack(m, near)?.value ?? 0);
   },
   stealItem: (m, e, s) => sum(who(m, e.who, s).map((p) => {
-    if (!p.items.length) return e.else ? effectsValue(m, e.else, s) : 0;
+    if (!p.items.length && !p.kept.length) return e.else ? effectsValue(m, e.else, s) : 0;
     return 0.2 + 0.1 * (m.goal.ko[p.id] ?? 0);
   })),
   pull: (m, e, s) => sum(who(m, e.who, s).map((p) => {
@@ -240,6 +240,12 @@ function drawValue(m: Mind, deck: DeckConfig, card: CardConfig): number {
     value = p.choice === "ask" ? Math.max(value, value + gain) : value + gain;
   }
   return value;
+}
+
+/** Une carte gardée dont on ignore ce qu'elle est : la moyenne de sa pioche, qu'on subit quoi qu'il sorte. */
+export function blindValue(m: Mind, id: string): number {
+  const deck = m.config.decks.find((d) => d.id === id)!;
+  return sum(deck.cards.map((c) => cardValue(m, c) * (c.copies ?? 1))) / sum(deck.cards.map((c) => c.copies ?? 1));
 }
 
 export function deckValue(m: Mind, id: string): number {

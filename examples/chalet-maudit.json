@@ -317,7 +317,7 @@
     {
       "id": "bouteille", "keepable": true,
       "name": "Bouteille",
-      "description": "La loterie de la cave : un bon cru, une piquette ou un vol d'objet. Ça peut tourner dans les deux sens.",
+      "description": "La loterie de la cave : toi seul vois ce que tu pioches. Bois-la ou garde-la, mais on peut te la chiper sans savoir ce qu'il y a dedans.",
       "cards": [
         {
           "id": "grandcru",
@@ -332,14 +332,6 @@
           "text": "Tu perds 2 PV.",
           "copies": 6,
           "do": [{"type": "damage", "who": "self", "amount": 2}]
-        },
-        {
-          "id": "mystere",
-          "name": "Bouteille mystère",
-          "text": "Vole un objet au joueur de ton choix.",
-          "copies": 6,
-          "target": "otherWithItems",
-          "do": [{"type": "stealItem", "who": "target"}]
         },
         {
           "id": "genepi",
