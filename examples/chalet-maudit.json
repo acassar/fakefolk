@@ -183,56 +183,56 @@
           "id": "saucisson", "tags": ["animal"],
           "name": "Saucisson sec",
           "text": "Soigne-toi de 2 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "heal", "who": "self", "amount": 2}]
         },
         {
           "id": "crudites", "tags": ["vegetal"],
           "name": "Crudités du jardin",
           "text": "Soigne-toi de 1 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "heal", "who": "self", "amount": 1}]
         },
         {
           "id": "raclette", "tags": ["animal"],
           "name": "Raclette généreuse",
           "text": "Tout le monde dans ta pièce se soigne de 1 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "heal", "who": "room", "amount": 1}]
         },
         {
           "id": "tisane", "tags": ["vegetal"],
           "name": "Tisane réconfortante",
           "text": "Soigne-toi de 3 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "heal", "who": "self", "amount": 3}]
         },
         {
           "id": "vinchaud",
           "name": "Thermos de vin chaud",
           "text": "Objet : +2 PV max.",
-          "copies": 2,
+          "copies": 6,
           "item": {"maxHp": 2}
         },
         {
           "id": "plaid",
           "name": "Plaid en laine",
           "text": "Objet : tu subis 1 dégât de moins par attaque.",
-          "copies": 2,
+          "copies": 6,
           "item": {"defense": 1}
         },
         {
           "id": "chips", "tags": ["vegetal"],
           "name": "Chips au paprika",
           "text": "Objet : tes attaques ratées infligent quand même 1 dégât.",
-          "copies": 1,
+          "copies": 3,
           "item": {"missToOne": true}
         },
         {
           "id": "fondue", "tags": ["animal"],
           "name": "Fondue partagée",
           "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
-          "copies": 2,
+          "copies": 6,
           "target": "other",
           "do": [
             {"type": "heal", "who": "target", "amount": 2, "log": "{name} est soigné(e) de {amount} {hp}."},
@@ -250,28 +250,28 @@
           "id": "raquette",
           "name": "Raquette de ping-pong",
           "text": "Objet : +1 dégât par attaque.",
-          "copies": 2,
+          "copies": 6,
           "item": {"attackBonus": 1}
         },
         {
           "id": "batte",
           "name": "Crosse de hockey",
           "text": "Objet : +1 dégât par attaque.",
-          "copies": 1,
+          "copies": 3,
           "item": {"attackBonus": 1}
         },
         {
           "id": "boules",
           "name": "Bataille de boules de neige",
           "text": "1 dégât à tous les autres joueurs de ton aile.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "damage", "who": "wingOthers", "amount": 1}]
         },
         {
           "id": "fart",
           "name": "Fart de ski renversé",
           "text": "Un joueur au choix glisse jusque dans ta pièce.",
-          "copies": 2,
+          "copies": 6,
           "target": "other",
           "do": [{"type": "pull", "who": "target"}]
         },
@@ -279,7 +279,7 @@
           "id": "poussee",
           "name": "Poussée dans la poudreuse",
           "text": "2 dégâts à un joueur de ton aile.",
-          "copies": 2,
+          "copies": 6,
           "target": "wing",
           "do": [{"type": "damage", "who": "target", "amount": 2, "log": "{self} vise {name}."}]
         },
@@ -287,7 +287,7 @@
           "id": "petard",
           "name": "Pétard mal allumé",
           "text": "3 dégâts à un joueur… sauf sur un 1 ou 2 au dé, où c'est toi qui les prends.",
-          "copies": 2,
+          "copies": 6,
           "target": "other",
           "do": [
             {
@@ -323,21 +323,21 @@
           "id": "grandcru",
           "name": "Grand cru",
           "text": "Soigne-toi de 3 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "heal", "who": "self", "amount": 3}]
         },
         {
           "id": "piquette", "tags": ["piquette"],
           "name": "Piquette",
           "text": "Tu perds 2 PV.",
-          "copies": 2,
+          "copies": 6,
           "do": [{"type": "damage", "who": "self", "amount": 2}]
         },
         {
           "id": "mystere",
           "name": "Bouteille mystère",
           "text": "Vole un objet au joueur de ton choix.",
-          "copies": 2,
+          "copies": 6,
           "target": "otherWithItems",
           "do": [{"type": "stealItem", "who": "target"}]
         },
@@ -345,7 +345,7 @@
           "id": "genepi",
           "name": "Génépi maison",
           "text": "Lance un dé : pair, +2 PV ; impair, -2 PV.",
-          "copies": 3,
+          "copies": 9,
           "do": [
             {
               "type": "roll",
@@ -366,7 +366,7 @@
           "id": "r1",
           "name": "Regard fuyant",
           "text": "Si tu es Possédé, perds 1 PV.",
-          "copies": 2,
+          "copies": 6,
           "target": "other",
           "secret": true,
           "do": [
@@ -382,7 +382,7 @@
           "id": "r2",
           "name": "Trop gentil pour être honnête",
           "text": "Si tu es Fêtard, perds 1 PV.",
-          "copies": 1,
+          "copies": 3,
           "target": "other",
           "secret": true,
           "do": [
@@ -398,7 +398,7 @@
           "id": "r3",
           "name": "Racket amical",
           "text": "Si tu n'es pas Fêtard, donne-moi un objet, ou perds 1 PV si tu n'en as pas.",
-          "copies": 2,
+          "copies": 6,
           "target": "other",
           "secret": true,
           "do": [
@@ -421,7 +421,7 @@
           "id": "r4",
           "name": "Toujours là quand il y a à manger",
           "text": "Si tu es Pique-assiette, perds 2 PV.",
-          "copies": 1,
+          "copies": 3,
           "target": "other",
           "secret": true,
           "do": [
@@ -437,7 +437,7 @@
           "id": "r5",
           "name": "Câlin sincère",
           "text": "Si tu es Fêtard, soigne-toi de 1 PV.",
-          "copies": 1,
+          "copies": 3,
           "target": "other",
           "secret": true,
           "do": [
@@ -453,7 +453,7 @@
           "id": "r6",
           "name": "Sourire en coin",
           "text": "Si tu n'es pas Possédé, perds 1 PV.",
-          "copies": 1,
+          "copies": 3,
           "target": "other",
           "secret": true,
           "do": [
@@ -469,7 +469,7 @@
           "id": "r7",
           "name": "Les yeux rouges",
           "text": "Si tu es Possédé, soigne-toi de 1 PV.",
-          "copies": 1,
+          "copies": 3,
           "target": "other",
           "secret": true,
           "do": [
