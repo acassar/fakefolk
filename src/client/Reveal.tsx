@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { CampKind, GameView } from "../shared/types";
 import { Avatar } from "./Lobby";
+import { powersOf } from "../shared/powers";
 import { Icon, useTheme } from "./theme";
 
 const SPARKS = 18;
@@ -20,7 +21,8 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
   const campCfg = cfg.camps[camp];
   const name = c?.name ?? p?.name ?? "";
   const label = c && p ? `${c.name} (${p.name})` : name;
-  const awake = view.settings.revealMode && !ko ? (c?.powers ?? []) : [];
+  const powers = powersOf(c, camp);
+  const awake = view.settings.revealMode && !ko ? powers : [];
 
   return (
     <div className="overlay reveal-anim" onClick={onClose}>
@@ -60,7 +62,7 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
                 <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
                 <h3>{name}</h3>
                 {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
-                {c?.powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
+                {powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
               </div>
               {ko && <span className="reveal-stamp">{t("ko")}</span>}
             </div>

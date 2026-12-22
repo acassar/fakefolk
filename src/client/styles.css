@@ -581,7 +581,6 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .camp-card p { margin: 0; font-size: 12px; line-height: 16px; }
 .camp-card-name { display: flex; gap: 6px; align-items: center; font: 900 16px/20px var(--font-title); }
 .camp-card-name em { font: 400 12px/16px var(--font-text); }
-.camp-power--used { opacity: .7; }
 .camp-card--hidden { align-items: center; text-align: center; background: var(--surface-high); color: var(--text); border-color: var(--border);
   background-image: repeating-linear-gradient(45deg, transparent 0 10px, rgba(127,138,153,.12) 10px 20px); }
 .camp-card--hidden b { font: 800 15px/18px var(--font-title); }

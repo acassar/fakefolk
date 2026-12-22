@@ -2,29 +2,13 @@
   "name": "Station orbitale (thème de test)",
   "camps": {
     "hero": {
-      "name": "Équipage",
-      "power": {
-        "name": "Équipage (pouvoir)",
-        "text": "test",
-        "effect": "heal",
-        "amount": 2
-      }
+      "name": "Équipage"
     },
     "villain": {
-      "name": "Intrus",
-      "power": {
-        "name": "Intrus (pouvoir)",
-        "text": "test",
-        "effect": "doubleAttack"
-      }
+      "name": "Intrus"
     },
     "neutral": {
-      "name": "Passagers",
-      "power": {
-        "name": "Passagers (pouvoir)",
-        "text": "test",
-        "effect": "stealItem"
-      }
+      "name": "Passagers"
     }
   },
   "objectives": [
@@ -330,7 +314,53 @@
       "id": "eta",
       "name": "Eta",
       "hp": 10,
-      "powers": []
+      "powers": [
+        {
+          "name": "Entretien",
+          "text": "test",
+          "camp": "hero",
+          "when": "turn",
+          "uses": 1,
+          "do": [
+            {
+              "type": "heal",
+              "who": "self",
+              "amount": "full"
+            }
+          ]
+        },
+        {
+          "name": "Surtension",
+          "text": "test",
+          "camp": "villain",
+          "when": "turn",
+          "uses": 1,
+          "do": [
+            {
+              "type": "boostAttack",
+              "who": "self",
+              "factor": {
+                "4-5": 2,
+                "6+": 3
+              }
+            }
+          ]
+        },
+        {
+          "name": "Récup",
+          "text": "test",
+          "camp": "neutral",
+          "when": "turn",
+          "uses": 1,
+          "target": "otherWithItems",
+          "do": [
+            {
+              "type": "stealItem",
+              "who": "target"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "theta",

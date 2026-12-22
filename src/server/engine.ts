@@ -4,7 +4,7 @@ import type {
 } from "../shared/types";
 import { DEAL_MS, DEFAULT_DISTRIBUTION, DEFAULT_VILLAIN_KO_GOAL, MAX_PLAYERS, MIN_PLAYERS, TURN_SECONDS_OPTIONS } from "../shared/config";
 import { makeT } from "../shared/texts";
-import { amountFor, combineMods, type ActivePower, type PowerConfig, type PowerOffer, type ResolvedMods } from "../shared/powers";
+import { amountFor, combineMods, powersOf, type ActivePower, type PowerConfig, type PowerOffer, type ResolvedMods } from "../shared/powers";
 import { runEffects, type EffectWorld, type Roles } from "./effects";
 import { DEAL_SEQ, hasOk, paceOf } from "../shared/pace";
 import { Screen } from "./screens";
@@ -41,7 +41,6 @@ interface Player {
   camp: CampKind | null;
   objectiveId: string | null;
   items: Card[];
-  campPowerUsed: boolean;
   hasPlayed: boolean;
   /**
    * Mode révélation : le retardataire qui se révèle « arrive en retard » et ne peut pas être attaqué
@@ -97,7 +96,7 @@ export class Game {
   discards: Record<string, Card[]> = {};
   lastRoll: { d6: number; d4: number } | null = null;
   pendingCard: Card | null = null;
-  doubleAttack = false;
+  attackFactor = 1;
   winners: string[] | null = null;
   winText: string | null = null;
   private startedAt = 0;
@@ -232,10 +231,15 @@ export class Game {
     return this.config.characters.find((c) => c.id === pl.characterId);
   }
 
-  /** Pouvoirs actifs du joueur. En mode révélation, ils dorment tant qu'il ne s'est pas révélé. */
+  /** Ce pouvoir du personnage agit-il ? Il faut le bon camp et, en mode révélation, s'être révélé. */
+  private awake(pl: Player, power: PowerConfig) {
+    // Un pouvoir de camp trahit le camp : il faut toujours s'être révélé pour s'en servir.
+    if ((this.settings.revealMode || power.camp) && !pl.revealed) return false;
+    return !power.camp || power.camp === pl.camp;
+  }
+
   private powers(pl: Player): PowerConfig[] {
-    if (this.settings.revealMode && !pl.revealed) return [];
-    return this.char(pl)?.powers ?? [];
+    return (this.char(pl)?.powers ?? []).filter((p) => this.awake(pl, p));
   }
 
   /** Mode révélation : le personnage reste secret tant que le joueur ne s'est pas révélé (ou n'est pas KO). */
@@ -297,7 +301,7 @@ export class Game {
     name = name.trim().slice(0, 20) || "Anonyme";
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
-      revealed: false, camp: null, objectiveId: null, items: [], campPowerUsed: false,
+      revealed: false, camp: null, objectiveId: null, items: [],
       hasPlayed: false, lateShield: false, away: false, koOnOwnTurn: false, uses: [], usedThisTurn: [], knownCamps: new Set(),
       stats: emptyStats(),
     });
@@ -652,7 +656,6 @@ export class Game {
   private dispatch(me: Player, a: Action) {
     switch (a.type) {
       case "reveal": return this.reveal(me);
-      case "campPower": this.notWhileTargeting(); return this.campPower(me, a.target);
       case "power": this.notWhileTargeting(); return this.usePower(me, a.power, a.target);
       case "roll": this.need("move"); return this.roll(me);
       case "chooseRoom": {
@@ -942,12 +945,12 @@ export class Game {
       me.stats.misses++;
       this.say(this.t("logMiss", { name: this.label(me), target: this.label(t), d6, d4 }), undefined, false);
       this.emit({ kind: "attack", player: me.id, target: t.id, amount: 0, d6, d4 });
-      this.doubleAttack = false;
+      this.attackFactor = 1;
       return this.endTurn();
     }
     let dmg = base + mm.attackBonus;
-    if (this.doubleAttack) dmg *= 2;
-    this.doubleAttack = false;
+    dmg *= this.attackFactor;
+    this.attackFactor = 1;
     dmg = Math.max(0, dmg - this.mods(t).defense);
     this.emit({ kind: "attack", player: me.id, target: t.id, amount: dmg, d6, d4 });
     this.say(this.t("logAttack", { name: this.label(me), target: this.label(t), amount: dmg, d6, d4 }), undefined, false);
@@ -962,47 +965,31 @@ export class Game {
     this.emit({ kind: "reveal", player: me.id, camp: me.camp! });
     this.say(this.t("logReveal", { name: this.label(me), camp: this.config.camps[me.camp!].name }), undefined, false);
     if (!this.settings.revealMode) return;
-    for (const power of this.char(me)?.powers ?? [])
+    for (const power of powersOf(this.char(me), me.camp))
       this.say(this.t("logTraitAwake", { name: this.label(me), trait: power.name }));
     // Celui qui devient intouchable en se révélant le reste jusqu'à son prochain tour ; s'il joue en
     // dernier, il passe en fin de tour de table au tour de table suivant.
     if (this.mods(me).untargetableBeforeFirstTurn) me.lateShield = true;
   }
 
-  private campPower(me: Player, target?: string) {
-    if (!me.revealed) throw new GameError("Révèle-toi d'abord.");
-    if (me.campPowerUsed) throw new GameError("Pouvoir déjà utilisé.");
-    const power = this.config.camps[me.camp!].power;
-    if (power.effect === "stealItem") {
-      const t = this.p(target ?? "");
-      if (t.ko || t.id === me.id || !t.items.length) throw new GameError("Cible invalide.");
-      me.campPowerUsed = true;
-      this.say(this.t("logPower", { name: this.label(me), power: power.name }));
-      this.steal(me, t);
-    } else if (power.effect === "healFull" || power.effect === "heal") {
-      me.campPowerUsed = true;
-      this.heal(me, power.effect === "heal" ? power.amount ?? 0 : me.maxHp);
-      this.say(this.t("logPowerHeal", { name: this.label(me), power: power.name, amount: me.hp }));
-    } else {
-      if (this.phase !== "move" && this.phase !== "room" && this.phase !== "attack")
-        throw new GameError("Pas maintenant.");
-      me.campPowerUsed = true;
-      this.doubleAttack = true;
-      this.say(this.t("logPowerDouble", { name: this.label(me), power: power.name }));
-    }
-  }
-
   // ------------------------------------------------------- pouvoirs personnels
+
+  private spent(pl: Player, p: PowerConfig, index: number) {
+    return (p.when === "turn" || p.when === "insteadOfMove") && p.uses !== undefined &&
+      (pl.uses[index] ?? 0) >= amountFor(p.uses, this.players.length);
+  }
 
   /** Les pouvoirs à bouton que le joueur actif peut utiliser maintenant, avec leurs cibles. */
   private offers(me: Player): PowerOffer[] {
     if (this.current?.id !== me.id || me.ko || this.phase === "cardTarget") return [];
-    return this.powers(me).flatMap((p, index) => {
+    return (this.char(me)?.powers ?? []).flatMap((p, index) => {
+      if (!this.awake(me, p)) return [];
       if (p.when !== "turn" && p.when !== "insteadOfMove") return [];
       if (p.when === "insteadOfMove" && this.phase !== "move") return [];
       if (me.usedThisTurn.includes(index)) return [];
-      if (p.uses !== undefined && (me.uses[index] ?? 0) >= amountFor(p.uses, this.players.length)) return [];
-      const targets = p.target ? this.alive().filter((x) => x.id !== me.id).map((x) => x.id) : null;
+      if (this.spent(me, p, index)) return [];
+      const others = () => this.alive().filter((x) => x.id !== me.id && (p.target !== "otherWithItems" || x.items.length));
+      const targets = p.target ? others().map((x) => x.id) : null;
       return [{ index, targets }];
     });
   }
@@ -1011,7 +998,7 @@ export class Game {
     const offer = this.offers(me).find((o) => o.index === index);
     if (!offer) throw new GameError("Tu ne peux pas utiliser ce pouvoir maintenant.");
     if (offer.targets && !offer.targets.includes(targetId ?? "")) throw new GameError("Cible invalide.");
-    const power = this.powers(me)[index] as ActivePower;
+    const power = this.char(me)!.powers[index] as ActivePower;
     me.uses[index] = (me.uses[index] ?? 0) + 1;
     me.usedThisTurn.push(index);
     const target = offer.targets ? this.p(targetId!) : undefined;
@@ -1044,14 +1031,20 @@ export class Game {
       over: () => this.phase === "over",
       heal: (to, amount) => {
         if (to.ko) return;
-        this.heal(to, amount);
-        this.say(this.t("logPowerGain", words(to, amount)));
+        const before = to.hp;
+        this.heal(to, amount === "full" ? to.maxHp : amount);
+        this.say(this.t("logPowerGain", words(to, to.hp - before)));
       },
       damage: (to, amount, by) => {
         if (to.ko) return;
         this.say(this.t("logPowerLoss", words(to, amount)));
         this.damage(to, amount, by);
       },
+      boostAttack: (of, factor) => {
+        this.attackFactor *= factor;
+        this.say(this.t("logBoost", { name: this.label(of), power: power.name, factor }));
+      },
+      stealItem: (by, from) => this.steal(by, from),
       peekCamp: (by, of) => {
         by.knownCamps.add(of.id);
         this.say(this.t("logSpy", { name: this.label(by), target: this.label(of) }));
@@ -1162,7 +1155,7 @@ export class Game {
     const me = this.current!;
     me.hasPlayed = true;
     me.usedThisTurn = [];
-    this.doubleAttack = false;
+    this.attackFactor = 1;
     this.pendingCard && this.discards[this.pendingCard.deck].push(this.pendingCard);
     this.pendingCard = null;
     const n = this.order.length;
@@ -1210,7 +1203,7 @@ export class Game {
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
       objectiveId: pl.id === forId || over ? pl.objectiveId : null,
       items: pl.items.map(({ deck, id, name, text }) => ({ deck, id, name, text })),
-      campPowerUsed: pl.campPowerUsed, hasPlayed: pl.hasPlayed, away: pl.away,
+      hasPlayed: pl.hasPlayed, away: pl.away,
       notArrived: this.notArrived(pl),
     }));
     const cur = this.current;
@@ -1230,8 +1223,9 @@ export class Game {
       pendingCard: pc && cur?.id === forId
         ? { deck: pc.deck, id: pc.id, name: pc.name, text: pc.text, targets: this.targetsFor(cur, pc) }
         : null,
-      doubleAttack: this.doubleAttack,
+      attackFactor: this.attackFactor,
       offers: me ? this.offers(me) : [],
+      spent: me ? (this.char(me)?.powers ?? []).flatMap((p, i) => (this.spent(me, p, i) ? [i] : [])) : [],
       winners: this.winners,
       winText: this.winText,
       stats: this.phase === "over" ? this.stats : null,

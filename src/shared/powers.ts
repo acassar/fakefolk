@@ -4,6 +4,8 @@
  * brique générale, réutilisable par tous.
  */
 
+import type { CampKind } from "./types";
+
 /** Un nombre, qui peut dépendre de la taille de la table : `{ "4-5": 1, "6+": 2 }`. */
 export type Amount = number | Record<string, number>;
 
@@ -40,16 +42,26 @@ export type ResolvedMods = Record<(typeof NUMBER_MODS)[number], number> & Record
 export type Who = "self" | "target" | "attacker";
 
 export type Effect =
-  | { type: "heal"; who: Who; amount: Amount }
+  /** `"full"` : retour aux PV max. */
+  | { type: "heal"; who: Who; amount: Amount | "full" }
   | { type: "damage"; who: Who; amount: Amount }
   /** Le porteur découvre en secret le camp du joueur visé. */
-  | { type: "peekCamp"; who: Who };
+  | { type: "peekCamp"; who: Who }
+  /** La prochaine attaque du porteur, ce tour-ci, voit ses dégâts multipliés. */
+  | { type: "boostAttack"; who: Who; factor: Amount }
+  /** Le porteur prend au hasard un objet au joueur visé. */
+  | { type: "stealItem"; who: Who };
+
+/** Qui le joueur peut viser : n'importe quel autre joueur debout, ou seulement ceux qui ont un objet. */
+export type TargetKind = "other" | "otherWithItems";
 
 export type PowerConfig = {
   name: string;
   text: string;
   /** Phrase du journal quand le pouvoir agit (`{name}` : son porteur, `{target}` : la cible ou l'attaquant). */
   log?: string;
+  /** Réservé à ce camp ; absent : le personnage l'a quel que soit son camp. */
+  camp?: CampKind;
 } & (
   | { when: "passive"; mods: Mods }
   | {
@@ -58,7 +70,7 @@ export type PowerConfig = {
       /** Nombre d'utilisations par partie ; sans limite si absent. */
       uses?: Amount;
       /** Le joueur choisit un autre joueur, que les effets désignent par `target`. */
-      target?: "other";
+      target?: TargetKind;
       do: Effect[];
     }
   /** Après avoir survécu à une attaque qui a fait des dégâts. */
@@ -73,6 +85,11 @@ export interface PowerOffer {
   index: number;
   /** Cibles possibles, ou null si le pouvoir ne demande pas de cible. */
   targets: string[] | null;
+}
+
+/** Les pouvoirs qu'a un personnage dans un camp (seulement les communs si le camp est inconnu). */
+export function powersOf(character: { powers: PowerConfig[] } | undefined, camp: CampKind | null): PowerConfig[] {
+  return character?.powers.filter((p) => !p.camp || p.camp === camp) ?? [];
 }
 
 const RANGE = /^(\d+)(?:-(\d+)|\+)?$/;
@@ -138,11 +155,14 @@ export function modsErrors(where: string, mods: unknown): string[] {
 }
 
 /** Les champs de chaque effet, en plus de `who`. Oublier un effet ici est une erreur de compilation. */
-const EFFECT_AMOUNTS: Record<Effect["type"], string[]> = { heal: ["amount"], damage: ["amount"], peekCamp: [] };
+const EFFECT_AMOUNTS: Record<Effect["type"], string[]> = {
+  heal: ["amount"], damage: ["amount"], peekCamp: [], boostAttack: ["factor"], stealItem: [],
+};
 
 function effectErrors(where: string, e: unknown, who: string[]): string[] {
   if (!isObject(e) || !Object.hasOwn(EFFECT_AMOUNTS, String(e.type))) return [`${where} : effet inconnu.`];
-  const errors = EFFECT_AMOUNTS[e.type as Effect["type"]].flatMap((k) => amountErrors(where, k, e[k]));
+  const full = e.type === "heal" && e.amount === "full";
+  const errors = full ? [] : EFFECT_AMOUNTS[e.type as Effect["type"]].flatMap((k) => amountErrors(where, k, e[k]));
   if (!who.includes(String(e.who))) errors.push(`${where} : « who » doit valoir ${who.map((w) => `"${w}"`).join(" ou ")}.`);
   return errors;
 }
@@ -152,6 +172,8 @@ export function powerErrors(where: string, raw: unknown): string[] {
     return [`${where} : chaque pouvoir a un « name » et un « text ».`];
   const at = `${where}, pouvoir « ${raw.name} »`;
   if (raw.log !== undefined && typeof raw.log !== "string") return [`${at} : « log » doit être un texte.`];
+  if (raw.camp !== undefined && !["hero", "villain", "neutral"].includes(String(raw.camp)))
+    return [`${at} : « camp » doit valoir "hero", "villain" ou "neutral".`];
   if (raw.when === "passive") {
     const errors = modsErrors(at, raw.mods);
     if (isObject(raw.mods) && raw.mods.maxHp !== undefined) errors.push(`${at} : « maxHp » est réservé aux objets.`);
@@ -164,9 +186,16 @@ export function powerErrors(where: string, raw: unknown): string[] {
   if (raw.when === "attacked") who.push("attacker");
   else {
     if (raw.uses !== undefined) errors.push(...amountErrors(at, "uses", raw.uses));
-    if (raw.target === "other") who.push("target");
-    else if (raw.target !== undefined) errors.push(`${at} : « target » doit valoir "other".`);
+    if (raw.target === "other" || raw.target === "otherWithItems") who.push("target");
+    else if (raw.target !== undefined) errors.push(`${at} : « target » doit valoir "other" ou "otherWithItems".`);
   }
   if (!Array.isArray(raw.do) || !raw.do.length) return [...errors, `${at} : « do » doit lister au moins un effet.`];
+  for (const e of raw.do.filter(isObject)) {
+    // Un bonus d'attaque ne vaut que pour son tour, et pour celui qui s'en sert.
+    if (e.type === "boostAttack" && (raw.when !== "turn" || e.who !== "self"))
+      errors.push(`${at} : « boostAttack » demande « when » : "turn" et « who » : "self".`);
+    if (e.type === "stealItem" && !(e.who === "attacker" || (e.who === "target" && raw.target === "otherWithItems")))
+      errors.push(`${at} : « stealItem » vise "attacker", ou "target" avec « target » : "otherWithItems".`);
+  }
   return [...errors, ...raw.do.flatMap((e) => effectErrors(at, e, who))];
 }
