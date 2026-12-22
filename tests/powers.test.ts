@@ -409,4 +409,29 @@ describe("réactions hors de son tour", () => {
     ])
       expect(powerErrors("X", bad), JSON.stringify(bad)).toHaveLength(1);
   });
+
+  it("protéger un voisin sur le point de tomber, même avec plus de PV que le coup", () => {
+    const custom = structuredClone(orbit);
+    const shield = custom.characters.find((c) => c.id === "lambda")!.powers[0] as { lethal?: boolean; choice?: string };
+    shield.lethal = true;
+    (custom.characters.find((c) => c.id === "lambda")!.powers[0] as { do: { amount: string }[] }).do[0].amount = "same";
+    const g = new Game("T", custom, seeded(3));
+    ["lambda", "alpha", "beta", "delta"].forEach((_, i) => g.join(`p${i}`, `J${i}`));
+    g.setRevealMode("p0", false);
+    ["lambda", "alpha", "beta", "delta"].forEach((id, i) => g.pickCharacter(`p${i}`, id));
+    g.start("p0");
+    const [me, other, victim] = g.players;
+    for (const p of g.players) p.room = g.wings[0][0], (p.hasPlayed = true);
+    victim.hp = 1;
+    hit(g, other, victim);
+    expect(g.view(me.id).decision?.power).toBe("Bouclier humain");
+    expect(g.view(me.id).decision?.about).toBe(victim.id);
+    g.act(me.id, { type: "choose", option: "yes" });
+    expect([victim.ko, victim.hp]).toEqual([false, 1]);
+  });
+
+  it("refuse l'ancien « optional »", () => {
+    const power = { name: "P", text: "", when: "attacked", optional: true, do: [{ type: "heal", who: "self", amount: 1 }] };
+    expect(powerErrors("X", power).join()).toMatch(/choice/);
+  });
 });

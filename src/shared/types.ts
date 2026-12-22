@@ -239,6 +239,8 @@ export interface DecisionView {
   options: { id: string; kind: "player" | "yes" | "no" | "destroy"; /** Le joueur visé. */ player?: string }[];
   /** Choisir ce joueur lui fait du bien (pour les bots). */
   helps: boolean;
+  /** Le joueur dont il est question (celui qui subit, pioche ou attaque), si ce n'est pas un simple choix. */
+  about?: string;
 }
 
 export interface PlayerView {

@@ -331,6 +331,7 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers"], drawn: false, decks, target: raw.target, canBoost: false };
   scope.canBoost = raw.when === "turn" || (raw.when === "draw" && raw.whose !== "roomOthers");
   if (raw.uses !== undefined) errors.push(...amountErrors(at, "uses", raw.uses));
+  if (raw.optional !== undefined) return [`${at} : « optional » n'existe plus, écris « choice » : "ask".`];
   if (raw.choice !== undefined && raw.choice !== "ask" && raw.choice !== "auto") errors.push(`${at} : « choice » doit valoir "ask" ou "auto".`);
   if (raw.per !== undefined && raw.per !== "game" && raw.per !== "round") errors.push(`${at} : « per » doit valoir "game" ou "round".`);
   const whose = WHOSE[String(raw.when)];

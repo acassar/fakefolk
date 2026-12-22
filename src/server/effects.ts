@@ -59,7 +59,7 @@ export interface EffectWorld<P, C> {
   pull(to: P, by: P): void;
   /** Exécute une sous-liste avant la suite de la liste en cours. */
   queue(effects: Effect[], ctx: EffectContext<P, C>): void;
-  dealCard(from: P, to: P, deck: string): void;
+  dealCard(from: P, to: P, deck: string, echo?: boolean): void;
   drawExtra(ctx: EffectContext<P, C>, offer: boolean): void;
   discardCard(card: C): void;
   giveCard(card: C, to: P): void;
@@ -151,7 +151,7 @@ const HANDLERS: Handlers = {
     }
   },
   dealCard: (w, e, ctx) => {
-    for (const to of w.recipients(e.who, ctx)) w.dealCard(ctx.self, to, e.deck);
+    for (const to of w.recipients(e.who, ctx)) w.dealCard(ctx.self, to, e.deck, ctx.echo);
   },
   drawExtra: (w, e, ctx) => w.drawExtra(ctx, !!e.offer),
   discardCard: (w, _e, ctx) => w.discardCard(ctx.card!),

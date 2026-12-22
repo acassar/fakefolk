@@ -35,6 +35,8 @@ interface LiveCard {
   gone: boolean;
   /** Pouvoirs qui ont déjà réagi à cette carte, pour ne pas tourner en rond. */
   seen: Set<PowerConfig>;
+  /** Donnée par une réaction à des dégâts : les siens n'en déclenchent pas d'autres. */
+  echo?: boolean;
 }
 
 type Context = EffectContext<Player, LiveCard>;
@@ -46,6 +48,7 @@ interface Decision {
   power: string | null;
   options: DecisionView["options"];
   helps: boolean;
+  about?: string;
   resolve(option: string | null): void;
 }
 
@@ -667,7 +670,7 @@ export class Game {
     }
     if (clock) {
       if (now < clock.deadline) return false;
-      this.settleDecision(null);
+      this.crediting(() => this.settleDecision(null));
       return true;
     }
     if (this.turnDeadline === null || now < this.turnDeadline) return false;
@@ -699,12 +702,18 @@ export class Game {
     if (this.waitingFor.length) throw new GameError("Partie en pause : on attend un joueur.");
     if (this.dealRemainingMs > 0) throw new GameError("Les cartes sont encore en cours de distribution.");
 
+    this.crediting(() => {
+      this.dispatch(me, a);
+      this.pump();
+    });
+  }
+
+  /** Les actions sont bloquées pendant les annonces : ce temps de lecture n'est pas pris sur le chrono. */
+  private crediting(run: () => void) {
     const turn = this.current!.stats.turns;
     const current = this.current!.id;
     const shownAt = this.screenBusyUntil(current);
-    this.dispatch(me, a);
-    this.pump();
-    // Les actions sont bloquées pendant les annonces : ce temps de lecture n'est pas pris sur le chrono.
+    run();
     if (this.turnDeadline !== null && this.current?.id === current && this.current.stats.turns === turn) {
       this.turnDeadline += this.screenBusyUntil(current) - shownAt;
     }
@@ -721,7 +730,7 @@ export class Game {
     const d = this.decision!;
     this.decision = null;
     // Le temps pris par un autre n'est pas compté au joueur actif.
-    if (d.clock && this.turnDeadline !== null) this.turnDeadline += this.now() - d.clock.since;
+    if (d.clock && this.turnDeadline !== null) this.turnDeadline += Math.max(0, this.now() - d.clock.since);
     d.resolve(option);
     this.pump();
   }
@@ -844,7 +853,7 @@ export class Game {
   }
 
   /** `holder` pioche : la carte est montrée, puis les réactions et la carte elle-même. */
-  private draw(holder: Player, deckId: string, extra?: { seen: Set<PowerConfig>; offer: boolean }) {
+  private draw(holder: Player, deckId: string, extra?: { seen: Set<PowerConfig>; offer: boolean; echo?: boolean }) {
     const card = this.popCard(deckId);
     const deck = this.deckName(deckId);
     if (!card) return void this.say(this.t("logEmptyDeck", { deck }));
@@ -858,7 +867,7 @@ export class Game {
       this.emit({ kind: "draw", player: holder.id, deck: card.deck, card: this.cardView(card) });
       this.say(this.t("logDraw", { name: this.label(holder), card: card.name, text: card.text }), undefined, false);
     }
-    const live: LiveCard = { card, gone: false, seen: new Set(extra?.seen) };
+    const live: LiveCard = { card, gone: false, seen: new Set(extra?.seen), echo: extra?.echo };
     if (extra?.offer) this.offerCard(holder, live);
     else this.receiveCard(holder, live);
   }
@@ -870,22 +879,22 @@ export class Game {
       (!p.deck || p.deck === deck) && (!p.tag || !!config.tags?.includes(p.tag)) && !live.seen.has(p);
     // Une carte secrète ne se montre à personne : les voisins ne peuvent pas y réagir.
     const reactions = this.reactions("draw", holder, (power) =>
-      (config.secret && power.whose === "roomOthers") || !fits(power) ? null : { drawer: holder, card: live, power });
+      (config.secret && power.whose === "roomOthers") || !fits(power) ? null : { drawer: holder, card: live, power, echo: live.echo });
     this.agenda.next(...reactions, () => {
       if (live.gone) return;
       if (holder.ko) this.discard(live.card);
-      else this.playCard(holder, live.card);
+      else this.playCard(holder, live.card, live.echo);
     });
   }
 
-  private playCard(holder: Player, card: Card) {
+  private playCard(holder: Player, card: Card, echo?: boolean) {
     const { config } = card;
     if (config.item) {
       this.giveItem(holder, card);
       this.say(this.t("logKeepItem", { name: this.label(holder), card: card.name }));
       return;
     }
-    if (!config.target) return this.resolveCard(holder, card);
+    if (!config.target) return this.resolveCard(holder, card, undefined, echo);
     const targets = this.targets(holder, config.target);
     if (!targets.length) {
       this.say(this.t("logNoTarget"));
@@ -894,18 +903,18 @@ export class Game {
     this.ask({
       player: holder.id, card, power: null, helps: helpsTarget(config.do),
       options: targets.map((id) => ({ id, kind: "player", player: id })),
-      resolve: (id) => (id ? this.resolveCard(holder, card, this.p(id)) : this.discard(card)),
+      resolve: (id) => (id ? this.resolveCard(holder, card, this.p(id), echo) : this.discard(card)),
     });
   }
 
-  private resolveCard(holder: Player, card: Card, target?: Player) {
+  private resolveCard(holder: Player, card: Card, target?: Player, echo?: boolean) {
     const { config } = card;
     this.discard(card);
     if (config.secret && target) {
       this.say(this.t("logSecretSent", { name: this.label(holder), deck: this.deckName(card.deck), target: this.label(target) }));
       this.say(this.t("logSecretReceived", { name: this.label(holder), card: card.name, text: card.text }), [target.id]);
     }
-    this.run(config.do!, { self: holder, target, fromCard: true, secret: config.secret, source: card.name });
+    this.run(config.do!, { self: holder, target, fromCard: true, secret: config.secret, source: card.name, echo });
   }
 
   /** Une carte piochée en plus : la donner à quelqu'un, ou la détruire. */
@@ -930,7 +939,7 @@ export class Game {
     if (player.ko || player.away) return decision.resolve(null);
     this.decision = decision;
     if (player !== this.current)
-      this.decision.clock = { deadline: this.reactionDeadline(player.id), since: this.now() };
+      this.decision.clock = { deadline: this.reactionDeadline(player.id), since: Math.max(this.now(), this.screenBusyUntil(this.current!.id)) };
   }
 
   /** Le délai court une fois les annonces vues. */
@@ -1098,9 +1107,9 @@ export class Game {
     const index = this.char(owner)!.powers.indexOf(power);
     const live = roles.card;
     if (owner.ko || this.spent(owner, power, index) || live?.gone || live?.seen.has(power)) return;
-    if (roles.attacker?.ko && allEffects(power.do).some((e) => "who" in e && e.who === "attacker")) return;
+    if (roles.attacker?.ko && allEffects(power.do).some((e) => e.type === "counterAttack" || ("who" in e && e.who === "attacker"))) return;
     // Une réaction avant les dégâts n'a plus d'objet s'il n'en reste pas.
-    if (power.when === "beforeHurt" && !(roles.hit!.amount > 0 && (!power.lethal || roles.hit!.amount >= owner.hp))) return;
+    if (power.when === "beforeHurt" && !(roles.hit!.amount > 0 && (!power.lethal || roles.hit!.amount >= roles.hit!.victim.hp))) return;
     const targets = power.target ? this.targets(owner, power.target) : null;
     if (targets && !targets.length) return;
     const go = (target?: Player) => {
@@ -1115,6 +1124,7 @@ export class Game {
     if (ask) options.push({ id: "no", kind: "no" });
     this.ask({
       player: owner.id, card: live?.card ?? null, power: power.name, options, helps: helpsTarget(power.do),
+      about: (roles.victim ?? roles.drawer ?? roles.attacker)?.id,
       resolve: (id) => {
         if (id && id !== "no") go(targets ? this.p(id) : undefined);
         else live?.seen.add(power);
@@ -1182,7 +1192,7 @@ export class Game {
         if (to.room) this.emit({ kind: "move", player: to.id, room: to.room });
       },
       queue: (effects, ctx) => this.run(effects, ctx),
-      dealCard: (from, to, deckId) => {
+      dealCard: (from, to, deckId, echo) => {
         const card = this.popCard(deckId);
         if (!card) return void this.say(this.t("logEmptyDeck", { deck: this.deckName(deckId) }));
         const view = this.cardView(card);
@@ -1190,14 +1200,14 @@ export class Game {
           this.emit({ kind: "draw", player: to.id, deck: card.deck, card: view }, [to.id]);
           this.emit({ kind: "draw", player: to.id, deck: card.deck, card: null }, undefined, [to.id]);
           // La carte secrète est envoyée telle quelle à son destinataire.
-          return this.resolveCard(from, card, to);
+          return this.resolveCard(from, card, to, echo);
         }
         this.emit({ kind: "draw", player: to.id, deck: card.deck, card: view });
         this.say(this.t("logDraw", { name: this.label(to), card: card.name, text: card.text }), undefined, false);
-        this.receiveCard(to, { card, gone: false, seen: new Set() });
+        this.receiveCard(to, { card, gone: false, seen: new Set(), echo });
       },
       drawExtra: (ctx, offer) => {
-        if (ctx.card) this.draw(ctx.self, ctx.card.card.deck, { seen: ctx.card.seen, offer });
+        if (ctx.card) this.draw(ctx.self, ctx.card.card.deck, { seen: ctx.card.seen, offer, echo: ctx.echo });
       },
       discardCard: (live) => {
         if (live.gone) return;
@@ -1208,7 +1218,7 @@ export class Game {
       giveCard: (live, to) => {
         if (live.gone) return;
         live.gone = true;
-        this.receiveCard(to, { card: live.card, gone: false, seen: live.seen });
+        this.receiveCard(to, { card: live.card, gone: false, seen: live.seen, echo: live.echo });
       },
     };
   }
@@ -1233,13 +1243,24 @@ export class Game {
   /** Des dégâts arrivent : les réactions qui peuvent les changer passent d'abord. */
   private hurt(hit: Hit<Player>) {
     if (hit.victim.ko || hit.amount <= 0 || this.phase === "over") return;
-    const before = hit.echo ? [] : this.reactions("beforeHurt", hit.victim, (power) => {
-      if (power.lethal && hit.amount < hit.victim.hp) return null;
-      if (!hit.attack && allEffects(power.do).some((e) => e.type === "rerollAttack")) return null;
+    if (hit.echo) return this.applyHit(hit);
+    // Les relances d'abord : les autres réactions jugent le montant définitif.
+    const rerolls = this.beforeHurt(hit, true);
+    const rest = () => {
+      const others = hit.amount > 0 ? this.beforeHurt(hit, false) : [];
+      if (!others.length) return this.applyHit(hit);
+      this.agenda.next(...others, () => this.applyHit(hit));
+    };
+    if (!rerolls.length) return rest();
+    this.agenda.next(...rerolls, rest);
+  }
+
+  private beforeHurt(hit: Hit<Player>, rerolls: boolean) {
+    return this.reactions("beforeHurt", hit.victim, (power) => {
+      const reroll = allEffects(power.do).some((e) => e.type === "rerollAttack");
+      if (reroll !== rerolls || (reroll && !hit.attack) || (power.lethal && hit.amount < hit.victim.hp)) return null;
       return { victim: hit.victim, attacker: hit.by ?? undefined, hit, echo: true };
     });
-    if (!before.length) return this.applyHit(hit);
-    this.agenda.next(...before, () => this.applyHit(hit));
   }
 
   private applyHit(hit: Hit<Player>) {
@@ -1253,6 +1274,8 @@ export class Game {
       by.stats.biggestHit = Math.max(by.stats.biggestHit, dealt);
     }
     pl.hp -= amount;
+    // Les réactions « autant » comptent ce qui a vraiment été perdu.
+    hit.amount = dealt;
     if (pl.hp <= 0) this.knockOut(pl, by);
     if (!hit.echo && this.running) this.afterHit(hit);
   }
@@ -1278,7 +1301,8 @@ export class Game {
     about: Player,
     roles: (power: Extract<TriggeredPower, { when: W }>) => Partial<Context> | null,
   ): (() => void)[] {
-    return this.alive().flatMap((owner) => {
+    // Celui que ça concerne réagit avant les autres.
+    return this.alive().sort((a, b) => Number(b === about) - Number(a === about)).flatMap((owner) => {
       const near = !!about.room && owner.room === about.room;
       return this.powers(owner).flatMap((power) => {
         if (power.when !== when) return [];
@@ -1438,7 +1462,7 @@ export class Game {
       wings: this.wings,
       lastRoll: this.lastRoll,
       decision: d?.player === forId
-        ? { card: d.card ? this.cardView(d.card) : null, power: d.power, options: d.options, helps: d.helps }
+        ? { card: d.card ? this.cardView(d.card) : null, power: d.power, options: d.options, helps: d.helps, about: d.about }
         : null,
       deciding: d?.player ?? null,
       decisionRemainingMs: d?.clock ? Math.max(0, d.clock.deadline - this.now()) : null,

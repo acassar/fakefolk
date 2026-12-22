@@ -1012,7 +1012,8 @@ function DecisionPanel({ view, label, act, boardPick }: {
   view: GameView; label: (p?: PlayerView) => string; act: (a: Action) => void; boardPick: boolean;
 }) {
   const { t } = useTheme();
-  const { card, power, options } = view.decision!;
+  const { card, power, options, about } = view.decision!;
+  const concerned = view.players.find((p) => p.id === about && p.id !== view.you);
   const giving = options.some((o) => o.kind === "destroy");
   const text = (o: (typeof options)[number]) => {
     if (o.kind === "yes") return t("yes");
@@ -1024,7 +1025,7 @@ function DecisionPanel({ view, label, act, boardPick }: {
   return (
     <>
       <DecisionClock view={view} />
-      {power && <span className="label">{t("useOptional", { power })}</span>}
+      {power && <span className="label">{t("useOptional", { power })}{concerned && ` (${label(concerned)})`}</span>}
       {card && (
         <CardFace
           deck={card.deck}
