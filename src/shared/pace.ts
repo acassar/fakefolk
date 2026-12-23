@@ -19,6 +19,8 @@ export const PACE = {
   /** Temps de lecture ajouté par caractère, et plafond d'une phrase. */
   perChar: 70,
   textMax: 10000,
+  /** Ce qu'on attend en moins après un déplacement : le pion qui marche le montre déjà. */
+  moveTrim: 2000,
   drawCard: 10000,
   reveal: 9000,
   ko: 9000,
@@ -32,7 +34,7 @@ export function paceOf(e: GameEvent, you?: string): number {
   switch (e.kind) {
     case "roll": return PACE.roll;
     case "attack": return PACE.attack;
-    case "say": return textPace(e.text);
+    case "say": return textPace(e.text) - (e.afterMove ? PACE.moveTrim : 0);
     case "turn": return e.player === you ? PACE.yourTurn : PACE.turn;
     case "draw": return e.card ? PACE.drawCard : PACE.drawBack;
     case "reveal": return PACE.reveal;

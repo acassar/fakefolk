@@ -313,8 +313,8 @@ export type GameEvent = { seq: number } & (
   | { kind: "ko"; player: string; camp: CampKind }
   | { kind: "turn"; player: string }
   | { kind: "win"; camp: CampKind; winners: string[] }
-  /** Une ligne du journal à annoncer au centre de l'écran. */
-  | { kind: "say"; text: string }
+  /** Une ligne du journal à annoncer. `afterMove` : elle raconte un déplacement, on l'attend moins longtemps. */
+  | { kind: "say"; text: string; afterMove?: boolean }
 );
 
 /** Compteurs d'un joueur pour l'écran de fin. */

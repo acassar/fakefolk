@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { Game } from "../src/server/engine";
-import { PACE, paceOf } from "../src/shared/pace";
+import { PACE, paceOf, textPace } from "../src/shared/pace";
 import { DEAL_MS } from "../src/shared/config";
 import type { GameConfig, GameEvent } from "../src/shared/types";
 
@@ -79,7 +79,10 @@ describe("Annonces au centre de l'écran", () => {
     g.act(g.current!.id, { type: "roll" });
     const evs = g.view("player-0").events.filter((e) => e.seq > 0);
     const added = evs.slice(1).reduce((n, e) => n + paceOf(e), 0);
-    expect(added).toBeGreaterThanOrEqual(PACE.roll + PACE.text);
+    expect(added).toBeGreaterThanOrEqual(PACE.roll + PACE.text - PACE.moveTrim);
+    // La phrase du déplacement fait moins attendre qu'une autre : le pion qui marche le montre déjà.
+    const moved = says(evs).find((e) => e.afterMove)!;
+    expect(paceOf(moved)).toBe(textPace(moved.text) - PACE.moveTrim);
     expect(g.screenBusyUntil()).toBe(start + added);
     // Le temps passé est décompté : rien de neuf, et l'écran est libre une fois l'heure dépassée.
     clock.t += 60_000;

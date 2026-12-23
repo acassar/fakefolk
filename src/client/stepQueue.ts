@@ -9,7 +9,7 @@ export interface Step extends Rank {
   end?: () => void;
 }
 
-/** Durée du plus long effet déclenché par une étape (la marche d'un pion). */
+/** Durée du plus long effet déclenché par une étape (un coup, une pioche). La marche d'un pion vit à part. */
 const EFFECTS_MS = 2400;
 
 /** Joue les annonces l'une après l'autre ; celles que tout le monde a validées finissent tout de suite. */
