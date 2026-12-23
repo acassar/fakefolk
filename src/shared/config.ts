@@ -37,7 +37,7 @@ function cardErrors(card: CardConfig, decks: string[]): string[] {
   if (card.item !== undefined) return card.do === undefined ? modsErrors(where, card.item) : [`${where} : « item » ou « do », pas les deux.`];
   if (card.target !== undefined && !TARGETS.includes(card.target)) return [`${where} : « target » invalide.`];
   if (card.secret && !card.target) return [`${where} : une carte secrète demande un « target ».`];
-  const who = ["self", "room", "roomOthers", "wingOthers", ...(card.target ? ["target" as const] : [])] as const;
+  const who = ["self", "room", "roomOthers", "wingOthers", "others", ...(card.target ? ["target", "targetRoom"] as const : [])] as const;
   return effectListErrors(where, card.do, { who: [...who], drawn: false, decks, target: card.target, canBoost: true });
 }
 

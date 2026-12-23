@@ -81,12 +81,14 @@ export function targetsOf(s: Sight, kind: TargetKind): PlayerView[] {
   const { me } = s;
   const ok: Record<TargetKind, (x: PlayerView) => boolean> = {
     other: () => true,
+    anyone: () => true,
+    near: (x) => !!me.room && !!x.room && Math.abs(wingOf(s, x.room) - wingOf(s, me.room)) <= 1,
     otherWithItems: (x) => x.items.length + x.kept.length > 0,
     room: (x) => !!me.room && x.room === me.room,
     roomAndSelf: (x) => x.id === me.id || (!!me.room && x.room === me.room),
     wing: (x) => !!me.room && wingOf(s, x.room) === wingOf(s, me.room),
     revealed: (x) => x.revealed,
   };
-  const list = kind === "roomAndSelf" ? [me, ...s.others] : s.others;
+  const list = kind === "roomAndSelf" || kind === "anyone" ? [me, ...s.others] : s.others;
   return list.filter(ok[kind]);
 }

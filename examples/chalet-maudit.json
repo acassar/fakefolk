@@ -8,7 +8,7 @@
       "description": "Gagnent quand tous les Possédés sont KO."
     },
     "villain": {
-      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4": 2, "5-7": 3, "8": 4, "9+": 5}}],
+      "win": [{"type": "ko", "camp": "hero", "min": "all"}, {"type": "ko", "camp": "not-villain", "min": {"4-6": 2, "7-8": 3, "9+": 4}}],
       "name": "Les Possédés",
       "description": "Gagnent quand tous les Fêtards sont KO, ou quand {kos} personnages hors des Possédés sont KO."
     },
@@ -85,6 +85,7 @@
       "all": [{"type": "pickedKo"}, {"type": "alive"}]
     }
   ],
+  "distribution": {"7": [2, 2, 3]},
   "wings": [
     "Étage",
     "Rez-de-chaussée",
@@ -177,48 +178,72 @@
     {
       "id": "apero",
       "name": "Apéro",
-      "description": "Le réconfort du chalet : des soins et des objets qui protègent. Plutôt de bonnes surprises.",
+      "description": "Le réconfort du chalet : des soins à partager, des protections et quelques coups de pouce.",
       "cards": [
         {
           "id": "saucisson", "tags": ["animal"],
           "name": "Saucisson sec",
-          "text": "Soigne-toi de 2 PV.",
+          "text": "Soigne 2 PV à un joueur au choix, toi compris.",
           "copies": 6,
-          "do": [{"type": "heal", "who": "self", "amount": 2}]
+          "target": "anyone",
+          "do": [{"type": "heal", "who": "target", "amount": 2, "log": "{name} récupère {amount} {hp}."}]
         },
         {
           "id": "crudites", "tags": ["vegetal"],
           "name": "Crudités du jardin",
-          "text": "Soigne-toi de 1 PV.",
-          "copies": 6,
-          "do": [{"type": "heal", "who": "self", "amount": 1}]
+          "text": "Soigne-toi de 1 PV, et ta prochaine attaque du tour fait +1 dégât.",
+          "copies": 4,
+          "do": [{"type": "heal", "who": "self", "amount": 1}, {"type": "boostAttack", "who": "self", "bonus": 1}]
         },
         {
           "id": "raclette", "tags": ["animal"],
           "name": "Raclette généreuse",
-          "text": "Tout le monde dans ta pièce se soigne de 1 PV.",
-          "copies": 6,
-          "do": [{"type": "heal", "who": "room", "amount": 1}]
+          "text": "Tout le monde dans ta pièce se soigne de 2 PV.",
+          "copies": 3,
+          "do": [{"type": "heal", "who": "room", "amount": 2}]
         },
         {
           "id": "tisane", "tags": ["vegetal"],
           "name": "Tisane réconfortante",
-          "text": "Soigne-toi de 3 PV.",
-          "copies": 6,
-          "do": [{"type": "heal", "who": "self", "amount": 3}]
+          "text": "Les blessures d'un joueur au choix (toi compris) passent à 4 : ça soigne… ou ça blesse.",
+          "copies": 5,
+          "target": "anyone",
+          "do": [{"type": "setDamage", "who": "target", "amount": 4, "log": "{name} : ses blessures passent à {amount}."}]
+        },
+        {
+          "id": "fondue", "tags": ["animal"],
+          "name": "Fondue partagée",
+          "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
+          "copies": 4,
+          "target": "other",
+          "do": [{"type": "heal", "who": "target", "amount": 2, "log": "{name} récupère {amount} {hp}."}, {"type": "heal", "who": "self", "amount": 1}]
+        },
+        {
+          "id": "sieste",
+          "name": "Sieste sous la couette",
+          "text": "Personne ne peut t'attaquer jusqu'à ton prochain tour.",
+          "copies": 3,
+          "do": [{"type": "shield", "who": "self"}]
+        },
+        {
+          "id": "expresso",
+          "name": "Double expresso",
+          "text": "Après ce tour, tu en rejoues un autre.",
+          "copies": 2,
+          "do": [{"type": "extraTurn", "log": "{self} rejouera un tour."}]
         },
         {
           "id": "vinchaud",
           "name": "Thermos de vin chaud",
-          "text": "Objet : +2 PV max.",
-          "copies": 6,
-          "item": {"maxHp": 2}
+          "text": "Objet : +3 PV max.",
+          "copies": 4,
+          "item": {"maxHp": 3}
         },
         {
           "id": "plaid",
           "name": "Plaid en laine",
           "text": "Objet : tu subis 1 dégât de moins par attaque.",
-          "copies": 6,
+          "copies": 4,
           "item": {"defense": 1}
         },
         {
@@ -229,123 +254,215 @@
           "item": {"missToOne": true}
         },
         {
-          "id": "fondue", "tags": ["animal"],
-          "name": "Fondue partagée",
-          "text": "Soigne 2 PV à un joueur et 1 PV à toi.",
-          "copies": 6,
-          "target": "other",
-          "do": [
-            {"type": "heal", "who": "target", "amount": 2, "log": "{name} est soigné(e) de {amount} {hp}."},
-            {"type": "heal", "who": "self", "amount": 1}
-          ]
+          "id": "soupe", "tags": ["vegetal"],
+          "name": "Soupe de mamie",
+          "text": "Objet : chaque soin te rend 1 PV de plus.",
+          "copies": 3,
+          "item": {"healBonus": 1}
+        },
+        {
+          "id": "bouillotte",
+          "name": "Bouillotte",
+          "text": "Objet : au début de chacun de tes tours, tu récupères 1 PV.",
+          "copies": 3,
+          "item": {"regen": 1}
+        },
+        {
+          "id": "cacahuetes",
+          "name": "Cacahuètes porte-bonheur",
+          "text": "Objet : une attaque ratée est relancée une fois.",
+          "copies": 3,
+          "item": {"rerollMiss": true}
+        },
+        {
+          "id": "peignoir",
+          "name": "Peignoir molletonné",
+          "text": "Objet : tu subis 1 dégât de moins par attaque, mais tu en infliges 1 de moins.",
+          "copies": 2,
+          "item": {"defense": 1, "attackBonus": -1}
         }
       ]
     },
     {
       "id": "bagarre",
       "name": "Bagarre",
-      "description": "Les coups bas : des armes et des attaques pour blesser les autres. À garder pour ses ennemis.",
+      "description": "Les coups bas : des armes et des attaques qui portent loin. À garder pour ses ennemis.",
       "cards": [
         {
           "id": "raquette",
           "name": "Raquette de ping-pong",
           "text": "Objet : +1 dégât par attaque.",
-          "copies": 6,
+          "copies": 4,
           "item": {"attackBonus": 1}
         },
         {
           "id": "batte",
           "name": "Crosse de hockey",
           "text": "Objet : +1 dégât par attaque.",
-          "copies": 3,
+          "copies": 2,
           "item": {"attackBonus": 1}
+        },
+        {
+          "id": "canne",
+          "name": "Canne à pêche télescopique",
+          "text": "Objet : tu peux aussi attaquer dans une aile voisine.",
+          "copies": 3,
+          "item": {"longReach": true}
+        },
+        {
+          "id": "canon",
+          "name": "Canon à neige",
+          "text": "Objet : quand ton attaque touche, les autres joueurs de la pièce de ta cible prennent 1 dégât.",
+          "copies": 3,
+          "item": {"splash": 1}
+        },
+        {
+          "id": "gants",
+          "name": "Gants de boxe",
+          "text": "Objet : tu attaques au dé à 4 seul, de 1 à 4 dégâts, sans jamais rater.",
+          "copies": 2,
+          "item": {"d4Attack": true}
         },
         {
           "id": "boules",
           "name": "Bataille de boules de neige",
-          "text": "1 dégât à tous les autres joueurs de ton aile.",
-          "copies": 6,
-          "do": [{"type": "damage", "who": "wingOthers", "amount": 1}]
+          "text": "Choisis un joueur : lui et tous ceux de sa pièce prennent 2 dégâts (toi aussi si tu y es).",
+          "copies": 4,
+          "target": "other",
+          "do": [{"type": "damage", "who": "targetRoom", "amount": 2, "log": "{name} perd {amount} {hp}."}]
         },
         {
-          "id": "fart",
-          "name": "Fart de ski renversé",
-          "text": "Un joueur au choix glisse jusque dans ta pièce.",
-          "copies": 6,
-          "target": "other",
-          "do": [{"type": "pull", "who": "target"}]
+          "id": "alarme",
+          "name": "Alarme incendie en pleine nuit",
+          "text": "Tous les autres joueurs prennent 1 dégât.",
+          "copies": 2,
+          "do": [{"type": "damage", "who": "others", "amount": 1, "log": "{name} perd {amount} {hp}."}]
         },
         {
           "id": "poussee",
           "name": "Poussée dans la poudreuse",
-          "text": "2 dégâts à un joueur de ton aile.",
-          "copies": 6,
-          "target": "wing",
-          "do": [{"type": "damage", "who": "target", "amount": 2, "log": "{self} vise {name}."}]
+          "text": "3 dégâts à un joueur de ton aile ou d'une aile voisine.",
+          "copies": 5,
+          "target": "near",
+          "do": [{"type": "damage", "who": "target", "amount": 3, "log": "{self} vise {name}."}]
+        },
+        {
+          "id": "fourchette",
+          "name": "Coup de fourchette",
+          "text": "2 dégâts à un joueur de ton aile ou d'une aile voisine, et tu te soignes de 2 PV.",
+          "copies": 4,
+          "target": "near",
+          "do": [{"type": "damage", "who": "target", "amount": 2, "log": "{self} pique dans l'assiette de {name}."}, {"type": "heal", "who": "self", "amount": 2}]
         },
         {
           "id": "petard",
           "name": "Pétard mal allumé",
-          "text": "3 dégâts à un joueur… sauf sur un 1 ou 2 au dé, où c'est toi qui les prends.",
-          "copies": 6,
+          "text": "4 dégâts à un joueur… sauf sur un 1 ou 2 au dé, où tu en prends 3.",
+          "copies": 4,
           "target": "other",
-          "do": [
-            {
-              "type": "roll",
-              "on": [1, 2],
-              "then": [
-                {
-                  "type": "damage",
-                  "who": "self",
-                  "amount": 3,
-                  "log": "Dé : {roll}. Ça lui revient dans la figure !"
-                }
-              ],
-              "else": [
-                {
-                  "type": "damage",
-                  "who": "target",
-                  "amount": 3,
-                  "log": "Dé : {roll}. {name} prend {amount} dégâts."
-                }
-              ]
-            }
-          ]
+          "do": [{"type": "roll", "on": [1, 2], "then": [{"type": "damage", "who": "self", "amount": 3, "log": "Dé : {roll}. Ça lui revient dans la figure !"}], "else": [{"type": "damage", "who": "target", "amount": 4, "log": "Dé : {roll}. {name} prend {amount} dégâts."}]}]
+        },
+        {
+          "id": "fart",
+          "name": "Fart de ski renversé",
+          "text": "Un joueur au choix glisse jusque dans ta pièce et prend 1 dégât.",
+          "copies": 3,
+          "target": "other",
+          "do": [{"type": "pull", "who": "target"}, {"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}."}]
+        },
+        {
+          "id": "pickpocket",
+          "name": "Fouille des poches",
+          "text": "Chipe un objet ou une carte gardée à un joueur. S'il n'a rien, il prend 2 dégâts.",
+          "copies": 4,
+          "target": "other",
+          "do": [{"type": "stealItem", "who": "target", "else": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}."}]}]
         }
       ]
     },
     {
-      "id": "bouteille", "keepable": true,
+      "id": "bouteille",
+      "keepable": true,
       "name": "Bouteille",
       "description": "La loterie de la cave : toi seul vois ce que tu pioches. Bois-la ou garde-la, mais on peut te la chiper sans savoir ce qu'il y a dedans.",
       "cards": [
         {
           "id": "grandcru",
           "name": "Grand cru",
-          "text": "Soigne-toi de 3 PV.",
-          "copies": 6,
-          "do": [{"type": "heal", "who": "self", "amount": 3}]
+          "text": "Soigne-toi de 4 PV.",
+          "copies": 5,
+          "do": [{"type": "heal", "who": "self", "amount": 4}]
+        },
+        {
+          "id": "champagne",
+          "name": "Champagne millésimé",
+          "text": "Si tu es révélé, efface toutes tes blessures. Sinon, soigne-toi de 1 PV.",
+          "copies": 3,
+          "do": [{"type": "ifState", "who": "self", "is": "revealed", "then": [{"type": "heal", "who": "self", "amount": "full", "log": "{name} efface toutes ses blessures."}], "else": [{"type": "heal", "who": "self", "amount": 1}]}]
+        },
+        {
+          "id": "gnole",
+          "name": "Gnôle de contrebande",
+          "text": "Ta prochaine attaque de ce tour fait +2 dégâts.",
+          "copies": 4,
+          "do": [{"type": "boostAttack", "who": "self", "bonus": 2}]
+        },
+        {
+          "id": "elixir",
+          "name": "Élixir de pépé",
+          "text": "Après ce tour, tu en rejoues un autre.",
+          "copies": 2,
+          "do": [{"type": "extraTurn", "log": "{self} rejouera un tour."}]
+        },
+        {
+          "id": "molotov",
+          "name": "Cidre qui explose",
+          "text": "3 dégâts à un joueur de ton aile ou d'une aile voisine.",
+          "copies": 3,
+          "target": "near",
+          "do": [{"type": "damage", "who": "target", "amount": 3, "log": "{name} perd {amount} {hp}."}]
         },
         {
           "id": "piquette", "tags": ["piquette"],
           "name": "Piquette",
           "text": "Tu perds 2 PV.",
-          "copies": 6,
+          "copies": 4,
           "do": [{"type": "damage", "who": "self", "amount": 2}]
         },
         {
           "id": "genepi",
           "name": "Génépi maison",
-          "text": "Lance un dé : pair, +2 PV ; impair, -2 PV.",
-          "copies": 9,
-          "do": [
-            {
-              "type": "roll",
-              "on": [2, 4, 6],
-              "then": [{"type": "heal", "who": "self", "amount": 2, "log": "Dé : {roll}. Bonne pioche !"}],
-              "else": [{"type": "damage", "who": "self", "amount": 2, "log": "Dé : {roll}. Fallait pas."}]
-            }
-          ]
+          "text": "Lance un dé : pair, +3 PV ; impair, -2 PV.",
+          "copies": 4,
+          "do": [{"type": "roll", "on": [2, 4, 6], "then": [{"type": "heal", "who": "self", "amount": 3, "log": "Dé : {roll}. Bonne pioche !"}], "else": [{"type": "damage", "who": "self", "amount": 2, "log": "Dé : {roll}. Fallait pas."}]}]
+        },
+        {
+          "id": "tirebouchon",
+          "name": "Tire-bouchon fétiche",
+          "text": "Objet : chaque attaque qui touche te rend 1 PV.",
+          "copies": 3,
+          "item": {"leech": 1}
+        },
+        {
+          "id": "tesson",
+          "name": "Tesson dans la poche",
+          "text": "Objet : celui dont l'attaque te touche perd 1 PV.",
+          "copies": 3,
+          "item": {"thorns": 1}
+        },
+        {
+          "id": "courage",
+          "name": "Courage liquide",
+          "text": "Objet : tes attaques font 2 dégâts de plus, mais tu en subis 1 de plus.",
+          "copies": 2,
+          "item": {"attackBonus": 2, "defense": -1}
+        },
+        {
+          "id": "banane",
+          "name": "Banane de festivalier",
+          "text": "Objet : quand tu mets quelqu'un KO, tu prends tous ses objets.",
+          "copies": 2,
+          "item": {"lootCount": 9}
         }
       ]
     },
@@ -357,121 +474,92 @@
         {
           "id": "r1",
           "name": "Regard fuyant",
-          "text": "Si tu es Possédé, perds 1 PV.",
-          "copies": 6,
+          "text": "Si tu es Possédé, perds 2 PV.",
+          "copies": 2,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "villain",
-              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "villain", "then": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]
         },
         {
           "id": "r2",
           "name": "Trop gentil pour être honnête",
-          "text": "Si tu es Fêtard, perds 1 PV.",
-          "copies": 3,
+          "text": "Si tu es Fêtard, perds 2 PV.",
+          "copies": 2,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "hero",
-              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "hero", "then": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]
         },
         {
           "id": "r3",
           "name": "Racket amical",
-          "text": "Si tu n'es pas Fêtard, donne-moi un objet, ou perds 1 PV si tu n'en as pas.",
+          "text": "Si tu n'es pas Fêtard, donne-moi un objet, ou perds 2 PV si tu n'en as pas.",
           "copies": 6,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "not-hero",
-              "then": [
-                {
-                  "type": "stealItem",
-                  "who": "target",
-                  "log": "{name} donne {card} à {self}.",
-                  "else": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
-                }
-              ]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "not-hero", "then": [{"type": "stealItem", "who": "target", "log": "{name} donne {card} à {self}.", "else": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]}]
         },
         {
           "id": "r4",
           "name": "Toujours là quand il y a à manger",
           "text": "Si tu es Pique-assiette, perds 2 PV.",
-          "copies": 3,
+          "copies": 1,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "neutral",
-              "then": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "neutral", "then": [{"type": "damage", "who": "target", "amount": 2, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]
         },
         {
           "id": "r5",
           "name": "Câlin sincère",
-          "text": "Si tu es Fêtard, soigne-toi de 1 PV.",
-          "copies": 3,
+          "text": "Si tu es Fêtard, soigne-toi de 2 PV (mais perds 1 PV si tu n'es pas blessé).",
+          "copies": 2,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "hero",
-              "then": [{"type": "heal", "who": "target", "amount": 1, "log": "{name} récupère {amount} {hp}."}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "hero", "then": [{"type": "ifState", "who": "target", "is": "wounded", "then": [{"type": "heal", "who": "target", "amount": 2, "log": "{name} récupère {amount} {hp}."}], "else": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]}]
         },
         {
           "id": "r6",
           "name": "Sourire en coin",
           "text": "Si tu n'es pas Possédé, perds 1 PV.",
-          "copies": 3,
+          "copies": 7,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "not-villain",
-              "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "not-villain", "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]
         },
         {
           "id": "r7",
           "name": "Les yeux rouges",
-          "text": "Si tu es Possédé, soigne-toi de 1 PV.",
-          "copies": 3,
+          "text": "Si tu es Possédé, soigne-toi de 2 PV (mais perds 1 PV si tu n'es pas blessé).",
+          "copies": 2,
           "target": "other",
           "secret": true,
-          "do": [
-            {
-              "type": "ifCamp",
-              "who": "target",
-              "camp": "villain",
-              "then": [{"type": "heal", "who": "target", "amount": 1, "log": "{name} récupère {amount} {hp}."}]
-            }
-          ]
+          "do": [{"type": "ifCamp", "who": "target", "camp": "villain", "then": [{"type": "ifState", "who": "target", "is": "wounded", "then": [{"type": "heal", "who": "target", "amount": 2, "log": "{name} récupère {amount} {hp}."}], "else": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]}]
+        },
+        {
+          "id": "r8",
+          "name": "Pas très convivial",
+          "text": "Si tu n'es pas Pique-assiette, perds 1 PV.",
+          "copies": 6,
+          "target": "other",
+          "secret": true,
+          "do": [{"type": "ifCamp", "who": "target", "camp": "not-neutral", "then": [{"type": "damage", "who": "target", "amount": 1, "log": "{name} perd {amount} {hp}. Tiens donc…"}]}]
+        },
+        {
+          "id": "r9",
+          "name": "Photo compromettante",
+          "text": "Si tu n'es pas Fêtard, tu es révélé devant tout le monde.",
+          "copies": 2,
+          "target": "other",
+          "secret": true,
+          "do": [{"type": "ifCamp", "who": "target", "camp": "not-hero", "then": [{"type": "reveal", "who": "target"}]}]
+        },
+        {
+          "id": "r10",
+          "name": "Confidences sur l'oreiller",
+          "text": "Montre-moi ton camp.",
+          "copies": 4,
+          "target": "other",
+          "secret": true,
+          "do": [{"type": "peekCamp", "who": "target"}]
         }
       ]
     }

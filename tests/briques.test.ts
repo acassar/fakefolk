@@ -238,7 +238,7 @@ describe("dernières briques", () => {
     g.currentIdx = g.order.indexOf(me.id);
     g.phase = "move";
     g.act(me.id, { type: "drink", card: 0 });
-    expect([me.hp, me.kept.length]).toEqual([6, 0]);
+    expect([me.hp, me.kept.length]).toEqual([7, 0]);
     expect(() => g.act(me.id, { type: "drink", card: 0 })).toThrow(GameError);
   });
 
@@ -269,7 +269,7 @@ describe("dernières briques", () => {
       other.camp = "hero";
       const hp = other.hp;
       g.act(other.id, { type: "choose", option: options === 3 ? "villain" : "ok" });
-      expect(hp - other.hp).toBe(options === 3 ? 1 : 0);
+      expect(hp - other.hp).toBe(options === 3 ? 2 : 0);
       expect(other.lies).toBe(options === 3 ? 1 : 0);
     }
   });
@@ -324,5 +324,140 @@ describe("dernières briques", () => {
       { ...turn, do: [{ type: "mark" }] },
     ])
       expect(powerErrors("X", bad), JSON.stringify(bad)).toHaveLength(1);
+  });
+});
+
+describe("briques des cartes à fort impact", () => {
+  const item = (mods: object) => ({ deck: "bagarre", id: "essai", name: "Essai", text: "", config: { id: "essai", name: "Essai", text: "", item: mods } });
+  /** `p0` joue la carte `id` de l'exemple, piochée dans la pièce qui la distribue. */
+  function play(deck: string, id: string) {
+    const config = { ...example, decks: example.decks.map((d) => (d.id === deck ? { ...d, cards: d.cards.filter((c) => c.id === id) } : d)) };
+    const t = turnOf("bagarreur", "hero", 6, config);
+    const room = config.rooms.find((r) => r.effect.type === "draw" && r.effect.deck === deck)!.id;
+    for (const p of t.g.players) Object.assign(p, { room, revealed: p === t.me });
+    t.g.phase = "room";
+    return t;
+  }
+
+  it("toucher toute une pièce, ou tous les autres", () => {
+    const boules = play("bagarre", "boules");
+    const away = boules.rest[1];
+    away.room = boules.wings[2][0];
+    const before = boules.g.players.map((p) => p.hp);
+    boules.g.act(boules.me.id, { type: "useRoom" });
+    boules.g.act(boules.me.id, { type: "choose", option: boules.other.id });
+    // La pièce visée, le piocheur compris ; pas celui qui est ailleurs.
+    expect(boules.g.players.map((p, i) => before[i] - p.hp)).toEqual([2, 2, 0, 2, 2, 2]);
+
+    const alarme = play("bagarre", "alarme");
+    const hp = alarme.g.players.map((p) => p.hp);
+    alarme.g.act(alarme.me.id, { type: "useRoom" });
+    expect(alarme.g.players.map((p, i) => hp[i] - p.hp)).toEqual([0, 1, 1, 1, 1, 1]);
+  });
+
+  it("viser l'aile voisine, mais pas plus loin", () => {
+    const { g, me, other, rest, wings } = play("bagarre", "poussee");
+    // La pièce des pioches est mélangée : on place tout le monde à partir d'une aile du haut.
+    me.room = wings[0][0];
+    other.room = wings[1][0];
+    rest[1].room = wings[2][0];
+    (g as unknown as { playCard(p: unknown, c: unknown): void }).playCard(me, { deck: "bagarre", id: "poussee", name: "", text: "", config: g.config.decks[1].cards[0] });
+    const offered = g.view(me.id).decision!.options.map((o) => o.id);
+    expect(offered).toContain(other.id);
+    expect(offered).not.toContain(rest[1].id);
+  });
+
+  it("à l'abri jusqu'à son prochain tour", () => {
+    const { g, me, other } = play("apero", "sieste");
+    g.act(me.id, { type: "useRoom" });
+    expect(g.view(other.id).players.find((p) => p.id === me.id)!.shielded).toBe(true);
+    g.currentIdx = g.order.indexOf(other.id);
+    g.phase = "attack";
+    other.room = me.room;
+    expect(g.view(other.id).attackable).not.toContain(me.id);
+    expect(() => g.act(other.id, { type: "attack", target: me.id })).toThrow(GameError);
+    let turns = 0;
+    do { g.phase = "attack"; g.act(g.current!.id, { type: "endTurn" }); }
+    while (g.current!.id !== me.id && turns++ < 10);
+    expect(me.shielded).toBe(false);
+  });
+
+  it("un effet selon que le joueur est révélé", () => {
+    for (const [revealed, gained] of [[true, 6], [false, 1]] as const) {
+      const { g, me } = play("bouteille", "champagne");
+      me.hp = me.maxHp - 6;
+      me.revealed = revealed;
+      g.act(me.id, { type: "useRoom" });
+      g.act(me.id, { type: "choose", option: "use" });
+      expect(me.hp).toBe(me.maxHp - 6 + gained);
+    }
+  });
+
+  it("objets : longue portée et éclats autour de la cible", () => {
+    const { g, me, other, rest, wings } = turnOf("noctambule", "hero");
+    for (const p of g.players) p.revealed = false;
+    other.room = rest[1].room = wings[1][0];
+    g.phase = "attack";
+    expect(g.view(me.id).attackable).not.toContain(other.id);
+    me.items = [item({ longReach: true, splash: 1, d4Attack: true })];
+    const before = [other.hp, rest[1].hp, rest[2].hp];
+    g.act(me.id, { type: "attack", target: other.id });
+    expect(before[0] - other.hp).toBeGreaterThan(0);
+    expect([before[1] - rest[1].hp, before[2] - rest[2].hp]).toEqual([1, 0]);
+  });
+
+  it("objets : PV à chaque tour, à chaque coup donné, et dégâts en retour", () => {
+    const { g, me, other } = turnOf("noctambule", "hero");
+    for (const p of g.players) p.revealed = false;
+    me.items = [item({ leech: 2, d4Attack: true })];
+    other.items = [item({ thorns: 1 })];
+    me.hp = me.maxHp - 5;
+    g.phase = "attack";
+    g.act(me.id, { type: "attack", target: other.id });
+    expect(me.hp).toBe(me.maxHp - 4);
+
+    const next = g.current!;
+    next.items = [item({ regen: 1 })];
+    next.hp = next.maxHp - 3;
+    let turns = 0;
+    do { g.phase = "attack"; g.act(g.current!.id, { type: "endTurn" }); }
+    while (g.current!.id !== next.id && turns++ < 10);
+    expect(next.hp).toBe(next.maxHp - 2);
+  });
+
+  it("les éclats laissent jouer les réactions, et les boules touchent une cible pas encore placée", () => {
+    const { g, me, other, rest } = turnOf("noctambule", "hero");
+    const sleeper = rest[1];
+    Object.assign(sleeper, { characterId: "noctambule", camp: "neutral", revealed: true, hp: 1 });
+    me.items = [item({ splash: 1, d4Attack: true })];
+    g.phase = "attack";
+    g.act(me.id, { type: "attack", target: other.id });
+    expect([sleeper.hp, sleeper.ko]).toEqual([1, false]);
+
+    const boules = play("bagarre", "boules");
+    boules.other.room = null;
+    const hp = boules.other.hp;
+    boules.g.act(boules.me.id, { type: "useRoom" });
+    boules.g.act(boules.me.id, { type: "choose", option: boules.other.id });
+    expect(boules.other.hp).toBe(hp - 2);
+  });
+
+  it("à l'abri : annoncé, et sans riposte reçue ; les confidences restent discrètes", () => {
+    const sieste = play("apero", "sieste");
+    sieste.g.act(sieste.me.id, { type: "useRoom" });
+    expect(sieste.g.view(sieste.other.id).log.some((l) => l.text.includes("à l'abri"))).toBe(true);
+    Object.assign(sieste.other, { characterId: "bagarreur", camp: "hero", revealed: true });
+    sieste.g.phase = "attack";
+    sieste.me.characterId = "noctambule";
+    const hp = sieste.me.hp;
+    sieste.g.act(sieste.me.id, { type: "attack", target: sieste.other.id });
+    expect(sieste.me.hp).toBe(hp);
+
+    const { g, me, other } = play("ragot", "r10");
+    g.act(me.id, { type: "useRoom" });
+    g.act(me.id, { type: "choose", option: other.id });
+    while (g.decision) g.act(g.decision.player, { type: "choose", option: g.decision.options[0].id });
+    expect(g.view(other.id).log.some((l) => l.text.includes("espionne"))).toBe(false);
+    expect(g.view(me.id).players.find((p) => p.id === other.id)!.camp).toBe(other.camp);
   });
 });
