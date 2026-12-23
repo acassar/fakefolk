@@ -760,7 +760,7 @@ function Walker({ walk, area, wingOf, pawnId, name, onDone }: {
     const dist = [0];
     for (let i = 1; i < pts.length; i++) dist.push(dist[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
     const total = dist.at(-1)! || 1;
-    const ms = Math.min(2400, Math.max(800, total * 2.4));
+    const ms = Math.min(3600, Math.max(1200, total * 3.6));
     const anim = el.animate(
       pts.map((p, i) => ({ transform: `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`, offset: dist[i] / total })),
       { duration: ms, easing: "ease-in-out", fill: "forwards" },

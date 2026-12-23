@@ -217,12 +217,12 @@ export class Game {
    * Écrit une ligne du journal et, en cours de partie, l'annonce aussi au centre de l'écran.
    * `announce` à faux quand une autre animation montre déjà l'action (attaque, révélation, KO, tour).
    */
-  private say(raw: string, to?: string[], announce = true) {
+  private say(raw: string, to?: string[], announce = true, afterMove?: boolean) {
     // Journal et annonces reprennent des textes du thème : on n'y garde que la version de cette table.
     const text = textAt(raw, this.players.length);
     this.log.push({ t: Date.now(), text, to });
     if (this.log.length > 300) this.log.shift();
-    if (announce && this.phase !== "lobby" && this.phase !== "over") this.emit({ kind: "say", text }, to);
+    if (announce && this.phase !== "lobby" && this.phase !== "over") this.emit({ kind: "say", text, afterMove }, to);
   }
 
   /**
@@ -885,7 +885,7 @@ export class Game {
     if (me.room !== room) me.stats.moves++;
     me.room = room;
     this.emit({ kind: "move", player: me.id, room });
-    this.say(this.t(sum ? "logMove" : "logMoveNoRoll", { name: this.label(me), sum: sum ?? "", room: this.roomName(room) }));
+    this.say(this.t(sum ? "logMove" : "logMoveNoRoll", { name: this.label(me), sum: sum ?? "", room: this.roomName(room) }), undefined, true, true);
     this.phase = "room";
   }
 
