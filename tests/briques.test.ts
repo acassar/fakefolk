@@ -460,4 +460,15 @@ describe("briques des cartes à fort impact", () => {
     expect(g.view(other.id).log.some((l) => l.text.includes("espionne"))).toBe(false);
     expect(g.view(me.id).players.find((p) => p.id === other.id)!.camp).toBe(other.camp);
   });
+
+  it("compter les soins : seuls ceux qui rendent des PV", () => {
+    const { g, me } = play("apero", "raclette");
+    me.hp = me.maxHp;
+    g.act(me.id, { type: "useRoom" });
+    expect(me.heals).toBe(0);
+    const again = play("apero", "raclette");
+    again.me.hp = again.me.maxHp - 3;
+    again.g.act(again.me.id, { type: "useRoom" });
+    expect(again.me.heals).toBe(1);
+  });
 });

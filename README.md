@@ -89,7 +89,7 @@ Un objectif a une liste `all` de conditions, toutes vraies à la fin de la parti
 | `firstKo` | a été le premier KO |
 | `hidden` | ne s'est jamais révélé |
 | `hp` | a `max` PV ou moins |
-| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`, `marks` (avec `mark`), `kept` (cartes gardées), `lies` (camps mentis). Les cartes se filtrent par `decks` ou `tag` |
+| `count` | a au moins `min` et au plus `max` de `what` : `items`, `kos`, `kosOnOwnTurn`, `cardsPlayed` (cartes subies ou gardées), `cardsGiven`, `marks` (avec `mark`), `kept` (cartes gardées), `lies` (camps mentis), `heals` (soins qui ont rendu au moins 1 PV). Les cartes se filtrent par `decks` ou `tag` |
 | `pickedWins`, `pickedKo` | a misé en secret sur un joueur qui gagne avec son camp (`instead: true` : il prend sa place), ou qui est KO |
 | `any` | remplit au moins une des conditions de `of` |
 
