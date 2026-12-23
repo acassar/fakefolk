@@ -281,7 +281,7 @@ export function Board({ view, onError, onLeave }: Props) {
   // Un spectateur est traité comme un joueur hors jeu, sans aucun secret.
   const me: PlayerView = view.players.find((p) => p.id === view.you) ?? {
     id: view.you, name: "", characterId: null, pawnId: "", connected: true, bot: false, isHost: false, hp: 0, maxHp: 0, kept: [], damage: 0, room: null,
-    ko: true, revealed: true, camp: null, objectiveId: null, items: [], hasPlayed: true, away: false, notArrived: false,
+    ko: true, revealed: true, camp: null, objectiveId: null, items: [], hasPlayed: true, away: false, notArrived: false, shielded: false,
   };
   const current = view.players.find((p) => p.id === view.current);
   const myTurn = view.current === me.id && !me.ko && view.phase !== "over";
@@ -646,6 +646,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
               {view.config.camps[p.camp].name}
             </span>
           )}
+          {p.shielded && <span className="chip chip--tiny">{t("shielded")}</span>}
           <KeptChips view={view} p={p} tappable={!pick} />
           {p.items.map((it, i) => (pick ? <span key={i} className="item">{it.name}</span> : <Tip key={i} className="item" tip={it.text}>{it.name}</Tip>))}
         </span>

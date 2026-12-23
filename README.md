@@ -51,8 +51,8 @@ Un seul processus suffit ; les parties vivent en mémoire (un redémarrage les e
 `npm run simulate -- mon-theme.json` (ajouter `--classic` pour comparer avec des traits toujours actifs) fait jouer des milliers de parties entre robots, de 4 à 10 joueurs,
 et affiche le taux de victoire de chaque camp, celui de chaque objectif neutre et la durée en tours.
 Utile pour régler les PV des personnages ou les cartes d'un nouveau thème. Les robots sont les bots du jeu (`--duel` mesure leur force contre des bots naïfs) :
-c'est une tendance, pas une vérité. Avec l'exemple, on obtient environ 60 à 70 % pour les héros à partir de
-5 joueurs, un neutre sur deux gagnant, et 45 à 70 tours par partie (soit 25 à 35 min à environ 30 s par tour).
+c'est une tendance, pas une vérité. Avec l'exemple, héros et méchants gagnent chacun environ une partie sur deux
+(héros 60 % à 5 joueurs), un neutre sur deux gagne, et une partie dure 35 à 55 tours.
 
 ## Fichier de configuration
 
@@ -131,7 +131,7 @@ l'attaquant ou le piocheur).
 | `draw` | Quand une carte est piochée, avant qu'elle agisse | idem, plus `deck`, `tag`, `whose` (`self` ou `roomOthers`) |
 
 - `mods` : `attackBonus`, `defense`, `healBonus`, `cardHealBonus`, `lootCount` (nombres), et `missToOne`, `rerollMiss`,
-  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn`, `d4Attack`, `chooseCamp` (`true` : devant une carte secrète qui juge son camp, il choisit
+  `randomOnSeven`, `playsLast`, `untargetableBeforeFirstTurn`, `d4Attack`, `longReach` (attaquer aussi dans une aile voisine), `splash` (nombre : une attaque qui touche blesse aussi les autres de la pièce de la cible), `regen`, `leech`, `thorns` (nombres : PV au début de son tour, PV par attaque qui touche, dégâts rendus à l'attaquant), `chooseCamp` (`true` : devant une carte secrète qui juge son camp, il choisit
   celui qu'il montre ; tous les destinataires confirment alors, pour que rien ne le trahisse). Les objets utilisent les mêmes, plus `maxHp`.
 - `camp` (facultatif) : `hero`, `villain` ou `neutral` ; le personnage n'a alors ce pouvoir que dans ce camp.
   Chacun ne voit que la version qui le concerne.
@@ -140,7 +140,7 @@ l'attaquant ou le piocheur).
 - `per: "round"` : `uses` se recharge au début de chacun de ses tours.
 - `lethal: true` : la réaction `beforeHurt` ne part que si les dégâts mettraient KO.
 - Les dégâts causés par une réaction à des dégâts n'en déclenchent pas d'autres.
-- `target` : `other`, `otherWithItems`, `room`, `roomAndSelf`, `wing` ou `revealed`.
+- `target` : `near` (son aile ou une voisine), `anyone` (soi compris), `other`, `otherWithItems`, `room`, `roomAndSelf`, `wing` ou `revealed`.
 - Une pioche `"keepable": true` laisse garder la carte piochée pour la jouer plus tard, à son tour.
 - Cette carte n'est vue que par le piocheur. Gardée, elle se vole ou se récupère sur un KO comme un objet ;
   celui qui la prend ne sait pas ce qu'elle est avant de la jouer.
@@ -157,7 +157,9 @@ l'attaquant ou le piocheur).
 | `chooseRoom` | Choisir sa pièce au lieu de lancer les dés (bouton `turn`) |
 | `reach` | Attaquer aussi dans une aile voisine pendant ce tour (bouton `turn`) |
 | `extraTurn` | Rejouer un tour juste après le sien |
-| `reveal` | Le porteur est révélé de force |
+| `reveal` | Le porteur, ou le joueur `who`, est révélé de force |
+| `shield` | Le joueur ne peut plus être attaqué jusqu'à son prochain tour |
+| `ifState` | `then` si le joueur est `is` (`wounded` ou `revealed`), sinon `else` |
 | `mark` | Note `name` sur le porteur, qu'un objectif compte avec `what: "marks"` |
 | `designate` | Change le joueur sur qui le porteur a misé |
 | `announceCamp` | Annonce à tous le camp d'un joueur ; avec `lie: true`, le porteur choisit ce qu'il annonce |
@@ -178,7 +180,7 @@ l'attaquant ou le piocheur).
 
 Les effets qui visent un joueur ont un `who` : `self`, `target`, `attacker` (réaction `attacked`), `victim` (réactions `attackHit`, `beforeHurt`,
 `hurt`), `drawer`
-(réaction `draw`), `room`, `roomOthers` ou `wingOthers`. Chacun accepte un `log` qui remplace la phrase du journal
+(réaction `draw`), `room`, `roomOthers`, `wingOthers`, `others` (tous sauf le porteur) ou `targetRoom` (toute la pièce de la cible). Chacun accepte un `log` qui remplace la phrase du journal
 (`{name}` : qui subit, `{self}`, `{amount}`, `{roll}`, `{card}`).
 
 ```json

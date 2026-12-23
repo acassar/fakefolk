@@ -284,6 +284,8 @@ export interface PlayerView {
   away: boolean;
   /** Retardataire (trait actif) pas encore arrivé : on ne peut pas l'attaquer. */
   notArrived: boolean;
+  /** À l'abri des attaques jusqu'à son prochain tour. */
+  shielded: boolean;
 }
 
 /**

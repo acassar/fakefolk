@@ -96,6 +96,8 @@ interface Player {
    * avant son prochain tour (sinon son trait ne servirait jamais, puisqu'on se révèle pendant son tour).
    */
   lateShield: boolean;
+  /** Intouchable aux attaques jusqu'à son prochain tour (effet `shield`). */
+  shielded?: boolean;
   /** Révélé hors de son tour : la protection du retardataire ne commence qu'à son prochain tour. */
   shieldPending?: boolean;
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
@@ -302,9 +304,12 @@ export class Game {
   /** Le porteur a choisi `target` : ce que les effets lui font dit ce qu'il pense de lui. */
   private intent(by: Player, target: Player | undefined, effects: Effect[]) {
     if (!target || target === by) return;
-    const types = allEffects(effects).filter((e) => "who" in e && e.who === "target").map((e) => e.type);
-    if (types.some((t) => t === "damage" || t === "setDamage" || t === "stealItem")) this.deed({ by: by.id, on: target.id, act: "hurt" });
-    else if (types.includes("heal")) this.deed({ by: by.id, on: target.id, act: "help" });
+    const aimed = allEffects(effects).filter((e) => "who" in e && (e.who === "target" || e.who === "targetRoom"));
+    // Fixer des blessures blesse ou soigne, selon ce que la cible a déjà encaissé.
+    const hurts = aimed.some((e) => e.type === "damage" || e.type === "stealItem" ||
+      (e.type === "setDamage" && amountFor(e.amount === "roll" ? undefined : e.amount, this.players.length) > target.maxHp - target.hp));
+    if (hurts) this.deed({ by: by.id, on: target.id, act: "hurt" });
+    else if (aimed.some((e) => e.type === "heal" || e.type === "setDamage")) this.deed({ by: by.id, on: target.id, act: "help" });
   }
 
   private sees(id: string, e: { to?: string[]; except?: string[] }) {
@@ -1098,14 +1103,15 @@ export class Game {
       claim: claim && target ? { player: target, camp: claim } : undefined,
     });
     // Si quelqu'un à la table peut mentir, tout destinataire confirme : une hésitation ne trahit personne.
-    const judged = config.secret && target && allEffects(config.do).some((e) => e.type === "ifCamp");
+    // Toutes les cartes secrètes, même celles qui ne jugent pas : une carte sans question se reconnaîtrait.
+    const judged = config.secret && target;
     if (!judged || !this.players.some((p) => this.allPowers(p).some((x) => x.when === "passive" && x.mods.chooseCamp))) return go();
     // À la suite : une carte donnée à plusieurs ne pose qu'une question à la fois.
     this.agenda.next(() => this.confirmJudged(card, target, go));
   }
 
   private confirmJudged(card: Card, target: Player, go: (claim: CampKind) => void) {
-    const liar = this.mods(target).chooseCamp;
+    const liar = this.mods(target).chooseCamp && allEffects(card.config.do).some((e) => e.type === "ifCamp");
     this.ask({
       player: target.id, card, power: null, helps: false, question: liar ? "chooseCardCamp" : undefined,
       options: liar
@@ -1160,13 +1166,15 @@ export class Game {
   private targets(me: Player, kind: TargetKind): string[] {
     const ok: Record<TargetKind, (x: Player) => boolean> = {
       other: () => true,
+      anyone: () => true,
+      near: (x) => !!me.room && !!x.room && Math.abs(this.wingOf(x.room) - this.wingOf(me.room)) <= 1,
       otherWithItems: (x) => x.items.length + x.kept.length > 0,
       room: (x) => !!me.room && x.room === me.room,
       roomAndSelf: (x) => x === me || (!!me.room && x.room === me.room),
       wing: (x) => !!me.room && this.wingOf(x.room) === this.wingOf(me.room),
       revealed: (x) => x.revealed,
     };
-    return this.alive().filter((x) => (x !== me || kind === "roomAndSelf") && ok[kind](x)).map((x) => x.id);
+    return this.alive().filter((x) => (x !== me || kind === "roomAndSelf" || kind === "anyone") && ok[kind](x)).map((x) => x.id);
   }
 
   private giveItem(to: Player, it: Card) {
@@ -1214,13 +1222,14 @@ export class Game {
   /** Dans son aile, ou une aile voisine s'il a ce tour-ci le bras long. */
   private inReach(me: Player, t: Player) {
     if (!me.room || !t.room) return false;
-    return Math.abs(this.wingOf(t.room) - this.wingOf(me.room)) <= (me.reach ? 1 : 0);
+    return Math.abs(this.wingOf(t.room) - this.wingOf(me.room)) <= (me.reach || this.mods(me).longReach ? 1 : 0);
   }
 
   private attack(me: Player, targetId: string) {
     const t = this.p(targetId);
     if (t.ko || t.id === me.id) throw new GameError("Cible invalide.");
     if (!this.inReach(me, t)) throw new GameError("Cette personne n'est pas dans ton aile.");
+    if (t.shielded) throw new GameError(`${this.label(t)} est à l'abri jusqu'à son prochain tour.`);
     if (this.notArrived(t))
       throw new GameError(`${this.label(t)} n'est pas encore arrivé(e) !`);
 
@@ -1392,6 +1401,8 @@ export class Game {
         const list =
           who === "room" ? here()
           : who === "roomOthers" ? here().filter((x) => x !== ctx.self)
+          : who === "others" ? this.alive().filter((x) => x !== ctx.self)
+          : who === "targetRoom" ? this.alive().filter((x) => ctx.target?.room && x.room === ctx.target.room)
           : who === "wingOthers" ? this.alive().filter((x) => x !== ctx.self && ctx.self.room && x.room && this.wingOf(x.room) === this.wingOf(ctx.self.room))
           : [ctx[who]];
         return list.filter((x): x is Player => !!x && !x.ko);
@@ -1433,6 +1444,11 @@ export class Game {
       reveal: (of) => {
         if (!of.revealed) this.reveal(of);
       },
+      shield: (of) => {
+        of.shielded = true;
+      },
+      isWounded: (pl) => pl.hp < pl.maxHp,
+      isRevealed: (pl) => pl.revealed,
       mark: (of, name) => {
         of.marks[name] = (of.marks[name] ?? 0) + 1;
       },
@@ -1580,6 +1596,31 @@ export class Game {
       );
     }
     this.agenda.next(...this.reactions("hurt", victim, () => roles));
+    if (hit.attack && by) {
+      this.splash(by, victim);
+      this.answerHit(by, victim);
+    }
+  }
+
+  /** Les éclats d'une attaque : les autres joueurs de la pièce de la cible encaissent aussi. */
+  private splash(by: Player, victim: Player) {
+    const amount = this.mods(by).splash;
+    if (!amount || !victim.room) return;
+    for (const pl of this.alive()) {
+      if (pl === by || pl === victim || pl.room !== victim.room || pl.shielded) continue;
+      this.say(this.t("logSplash", { name: this.label(pl), amount }));
+      this.damage(pl, amount, by, true);
+    }
+  }
+
+  /** Ce que les objets rendent d'une attaque qui touche : des PV à l'attaquant, des dégâts en retour. */
+  private answerHit(by: Player, victim: Player) {
+    const leech = this.mods(by).leech;
+    if (leech && !by.ko) this.heal(by, leech);
+    const thorns = victim.ko ? 0 : this.mods(victim).thorns;
+    if (!thorns || by.ko || this.phase === "over") return;
+    this.say(this.t("logThorns", { name: this.label(by), amount: thorns }));
+    this.damage(by, thorns, victim, true);
   }
 
   /**
@@ -1753,6 +1794,7 @@ export class Game {
     // Le retardataire révélé est « arrivé » dès que son tour suivant commence.
     this.current!.lateShield = !!this.current!.shieldPending;
     this.current!.shieldPending = false;
+    this.current!.shielded = false;
     // Nouveau tour de ce joueur : ses réactions « par tour de table » sont de nouveau disponibles.
     this.current!.roundUses = [];
     this.phase = "move";
@@ -1761,6 +1803,8 @@ export class Game {
     this.emit({ kind: "turn", player: this.current!.id });
     this.startTurnClock();
     this.say(this.t("logTurn", { name: this.label(this.current!) }), undefined, false);
+    const regen = this.mods(this.current!).regen;
+    if (regen) this.heal(this.current!, regen);
   }
 
   // ------------------------------------------------------------------- vues
@@ -1780,6 +1824,7 @@ export class Game {
       items: pl.items.map((it) => this.cardView(it)),
       hasPlayed: pl.hasPlayed, away: pl.away,
       notArrived: this.notArrived(pl),
+      shielded: !!pl.shielded && !pl.ko,
     }));
     const cur = this.current;
     const d = this.decision;
@@ -1807,7 +1852,7 @@ export class Game {
       kept: me ? me.kept.map((c) => (c.sealed ? this.sealedView(c) : this.cardView(c))) : [],
       canDrink: !!me && this.canDrink(me),
       attackable: me && this.running
-        ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x)).map((x) => x.id)
+        ? this.alive().filter((x) => x !== me && this.inReach(me, x) && !this.notArrived(x) && !x.shielded).map((x) => x.id)
         : [],
       designation: me ? this.designation(me) : null,
       spent: me ? this.allPowers(me).flatMap((p, i) =>

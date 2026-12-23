@@ -59,6 +59,8 @@ function who(m: Mind, w: Who, scene: Scene): PlayerView[] {
     case "roomOthers": return here;
     case "wingOthers": return m.others.filter((p) => m.me.room && wingOf(m, p.room) === wingOf(m, m.me.room));
     case "target": return scene.target ? [scene.target] : [];
+    case "others": return m.others;
+    case "targetRoom": return scene.target?.room ? [m.me, ...m.others].filter((p) => p.room === scene.target!.room) : [];
     default: return scene.about ? [scene.about] : [];
   }
 }
@@ -70,7 +72,8 @@ const sized = (m: Mind, amount: Amount | "same" | "roll" | "full", scene: Scene)
 export function modsWorth(m: Mind, mods: Mods): number {
   const n = (v: Amount | undefined) => amountFor(v, m.n);
   return 0.15 * n(mods.attackBonus) + 0.18 * n(mods.defense) + 0.06 * n(mods.maxHp) + 0.08 * (n(mods.healBonus) + n(mods.cardHealBonus)) +
-    (mods.missToOne || mods.rerollMiss ? 0.08 : 0);
+    (mods.missToOne || mods.rerollMiss ? 0.08 : 0) + (mods.longReach ? 0.2 : 0) + 0.08 * n(mods.splash) + 0.2 * n(mods.regen) + 0.1 * n(mods.leech) + 0.1 * n(mods.thorns) +
+    (mods.lootCount ? 0.04 : 0);
 }
 
 /** Le meilleur coup qu'une attaque peut donner maintenant, et sur qui. */
@@ -129,7 +132,14 @@ const VALUE: Valuers = {
     return Math.max(0, bestAttack(m, far)?.value ?? 0) - Math.max(0, bestAttack(m, near)?.value ?? 0);
   },
   extraTurn: () => 0.4,
-  reveal: () => 0,
+  // Révéler un autre m'apprend son camp ; se révéler soi-même est jugé ailleurs.
+  reveal: (m, e, s) => (e.who ? sum(who(m, e.who, s).map((p) => (p.id === m.me.id || p.revealed ? 0 : 0.3 * doubt(m, p)))) : 0),
+  shield: (m, e, s) => sum(who(m, e.who, s).map((p) =>
+    p.id === m.me.id ? 0.1 + 0.4 * m.goal.self * (p.damage / maxHpOf(m, p)) : -0.2 * (m.goal.ko[p.id] ?? 0))),
+  ifState: (m, e, s) => sum(who(m, e.who, s).map((p) => {
+    const list = (e.is === "wounded" ? p.damage > 0 : p.revealed) ? e.then : e.else;
+    return list ? effectsValue(m, list, s) : 0;
+  })),
   mark: (m, e) => (m.goal.wanted.some((c) => c.type === "count" && c.what === "marks" && c.mark === e.name && c.max !== undefined) ? -1 : 0),
   designate: () => 0,
   announceCamp: (m, e, s) => sum(who(m, e.who, s).map((p) => 0.05 + 0.3 * doubt(m, p))),
@@ -193,7 +203,7 @@ export function cardValue(m: Mind, card: CardConfig, holder: PlayerView = m.me, 
 /** Les mêmes effets, ceux sur soi désignant la cible : pour juger une carte qui agit chez un autre. */
 function onHolder(effects: Effect[]): Effect[] {
   return effects.flatMap((e): Effect[] => {
-    if (e.type === "roll" || e.type === "ifCamp") {
+    if (e.type === "roll" || e.type === "ifCamp" || e.type === "ifState") {
       const branches = { then: onHolder(e.then), else: e.else && onHolder(e.else) };
       if (e.type === "roll") return [{ ...e, ...branches }];
       return e.who === "self" ? [{ ...e, ...branches, who: "target" }] : [];

@@ -35,22 +35,34 @@ export interface Mods {
   untargetableBeforeFirstTurn?: boolean;
   /** Attaque avec le d4 seul : de 1 à 4, sans jamais rater. */
   d4Attack?: boolean;
+  /** Peut aussi attaquer dans une aile voisine. */
+  longReach?: boolean;
+  /** Une attaque qui touche blesse aussi les autres joueurs de la pièce de la cible. */
+  splash?: Amount;
+  /** PV rendus au début de chacun de ses tours. */
+  regen?: Amount;
+  /** PV rendus par attaque qui touche. */
+  leech?: Amount;
+  /** Dégâts subis par celui dont l'attaque le touche. */
+  thorns?: Amount;
   /** Quand une carte secrète juge son camp, il choisit celui auquel elle a affaire : il peut mentir. */
   chooseCamp?: boolean;
 }
 
-const NUMBER_MODS = ["attackBonus", "defense", "maxHp", "healBonus", "cardHealBonus", "lootCount"] as const;
-const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn", "d4Attack", "chooseCamp"] as const;
+const NUMBER_MODS = ["attackBonus", "defense", "maxHp", "healBonus", "cardHealBonus", "lootCount", "splash", "regen", "leech", "thorns"] as const;
+const FLAG_MODS = ["missToOne", "rerollMiss", "randomOnSeven", "playsLast", "untargetableBeforeFirstTurn", "d4Attack", "chooseCamp", "longReach"] as const;
 
-export type ResolvedMods = Record<(typeof NUMBER_MODS)[number], number> & Record<(typeof FLAG_MODS)[number], boolean>;
+type NumberMod = (typeof NUMBER_MODS)[number];
+export type ResolvedMods = Record<NumberMod, number> & Record<(typeof FLAG_MODS)[number], boolean>;
 
 /**
  * Qui subit un effet. `self` : le porteur du pouvoir ou de la carte ; `target` : le joueur choisi ;
  * `attacker` : celui qui vient d'attaquer ; `drawer` : celui qui vient de piocher ; `room` : tout le monde
  * dans la pièce du porteur ; `roomOthers` : les mêmes sans lui ; `wingOthers` : les autres de son aile ;
- * `victim` : celui qui subit les dégâts auxquels on réagit.
+ * `victim` : celui qui subit les dégâts auxquels on réagit ; `others` : tous les joueurs sauf le porteur ;
+ * `targetRoom` : tout le monde dans la pièce du joueur choisi, lui compris.
  */
-export const WHO = ["self", "target", "attacker", "drawer", "victim", "room", "roomOthers", "wingOthers"] as const;
+export const WHO = ["self", "target", "attacker", "drawer", "victim", "room", "roomOthers", "wingOthers", "others", "targetRoom"] as const;
 export type Who = (typeof WHO)[number];
 
 export type CampCondition = CampKind | `not-${CampKind}`;
@@ -71,8 +83,12 @@ export type Effect = {
   | { type: "reach" }
   /** Le porteur rejouera un tour complet juste après le sien. */
   | { type: "extraTurn" }
-  /** Le porteur est révélé de force. */
-  | { type: "reveal" }
+  /** Le joueur est révélé de force (le porteur sans `who`). */
+  | { type: "reveal"; who?: Who }
+  /** Le joueur ne peut plus être attaqué jusqu'à son prochain tour. */
+  | { type: "shield"; who: Who }
+  /** Selon que le joueur est blessé, ou révélé. */
+  | { type: "ifState"; who: Who; is: PlayerState; then: Effect[]; else?: Effect[] }
   /** Note quelque chose sur le porteur, qu'un objectif pourra compter. */
   | { type: "mark"; name: string }
   /** Le porteur mise (ou change sa mise) sur le joueur visé, en secret. */
@@ -111,8 +127,11 @@ export type Effect = {
   | { type: "giveCard"; who: Who }
 );
 
-/** Qui le joueur peut choisir. */
-export const TARGETS = ["other", "otherWithItems", "room", "roomAndSelf", "wing", "revealed"] as const;
+export const PLAYER_STATES = ["wounded", "revealed"] as const;
+export type PlayerState = (typeof PLAYER_STATES)[number];
+
+/** Qui le joueur peut choisir. `near` : un autre, dans son aile ou une aile voisine ; `anyone` : n'importe qui, lui compris. */
+export const TARGETS = ["near", "anyone", "other", "otherWithItems", "room", "roomAndSelf", "wing", "revealed"] as const;
 export type TargetKind = (typeof TARGETS)[number];
 
 export type PowerConfig = {
@@ -222,8 +241,8 @@ export function combineMods(list: Mods[], players: number): ResolvedMods {
     for (const key in m) {
       const k = key as keyof Mods;
       if (k === "lootCount") out[k] = Math.max(out[k], amountFor(m[k], players));
-      else if (k === "attackBonus" || k === "defense" || k === "maxHp" || k === "healBonus" || k === "cardHealBonus") out[k] += amountFor(m[k], players);
-      else out[k] ||= !!m[k];
+      else if ((NUMBER_MODS as readonly string[]).includes(k)) out[k as NumberMod] += amountFor(m[k] as Amount, players);
+      else out[k as (typeof FLAG_MODS)[number]] ||= !!m[k];
     }
   }
   return out;
@@ -264,7 +283,7 @@ export function modsErrors(where: string, mods: unknown): string[] {
   });
 }
 
-const GROUPS: Who[] = ["room", "roomOthers", "wingOthers"];
+const GROUPS: Who[] = ["room", "roomOthers", "wingOthers", "others", "targetRoom"];
 /** Les réactions à des dégâts : `"same"` y désigne leur montant. */
 const HURTS = ["attacked", "attackHit", "beforeHurt", "hurt"];
 /** Les effets qui n'ont de sens que sur un bouton joué avant de bouger ou d'attaquer. */
@@ -309,6 +328,8 @@ const EFFECTS: Record<Effect["type"], { who: boolean; amounts?: string[]; drawn?
   reach: { who: false },
   extraTurn: { who: false },
   reveal: { who: false },
+  shield: { who: true },
+  ifState: { who: true },
   mark: { who: false },
   designate: { who: true },
   announceCamp: { who: true },
@@ -336,7 +357,7 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
   if (only && (scope.trigger?.when !== only.when || scope.trigger.whose !== only.whose))
     errors.push(`${where} : « ${type} » demande « when » : "${only.when}" et « whose » : "${only.whose}".`);
   // `ifCamp` juge un joueur à la fois : sa branche ne saurait pas lequel d'un groupe a été retenu.
-  const allowed = type === "ifCamp" ? scope.who.filter((w) => !GROUPS.includes(w)) : scope.who;
+  const allowed = type === "ifCamp" || type === "ifState" ? scope.who.filter((w) => !GROUPS.includes(w)) : scope.who;
   if (spec.who && !allowed.includes(e.who as Who)) errors.push(`${where} : « who » doit valoir ${quoted(allowed)}.`);
   if (spec.drawn && !scope.drawn) errors.push(`${where} : « ${type} » n'a de sens que sur une carte qui vient d'être piochée.`);
   if (e.log !== undefined && typeof e.log !== "string") errors.push(`${where} : « log » doit être un texte.`);
@@ -351,10 +372,12 @@ function effectErrors(where: string, e: unknown, scope: EffectScope): string[] {
     errors.push(`${where} : « stealItem » sur la cible demande « target » : "otherWithItems", ou un « else ».`);
   if (type === "roll" && !(Array.isArray(e.on) && e.on.length && e.on.every((n) => posInt(n) && (n as number) <= 6)))
     errors.push(`${where} : « on » doit lister des faces de 1 à 6.`);
+  if (type === "reveal" && e.who !== undefined && !scope.who.includes(e.who as Who)) errors.push(`${where} : « who » doit valoir ${quoted(scope.who)}.`);
+  if (type === "ifState" && !(PLAYER_STATES as readonly string[]).includes(String(e.is))) errors.push(`${where} : « is » doit valoir ${quoted(PLAYER_STATES)}.`);
   if (type === "ifCamp" && !/^(not-)?(hero|villain|neutral)$/.test(String(e.camp))) errors.push(`${where} : « camp » invalide.`);
   if (type === "dealCard" && !scope.decks.includes(String(e.deck))) errors.push(`${where} : pioche « ${String(e.deck)} » inconnue.`);
   const inner = type === "roll" ? { ...scope, rolled: true } : scope;
-  if (type === "roll" || type === "ifCamp") errors.push(...effectListErrors(where, e.then, inner));
+  if (type === "roll" || type === "ifCamp" || type === "ifState") errors.push(...effectListErrors(where, e.then, inner));
   if (e.else !== undefined) errors.push(...effectListErrors(where, e.else, inner));
   return errors;
 }
@@ -393,7 +416,7 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
   }
   if (!WHEN.includes(String(raw.when))) return [`${at} : « when » doit valoir ${quoted(WHEN)}.`];
   const errors: string[] = [];
-  const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers"], drawn: false, decks, target: raw.target, canBoost: false };
+  const scope: EffectScope = { who: ["self", "room", "roomOthers", "wingOthers", "others"], drawn: false, decks, target: raw.target, canBoost: false };
   scope.canBoost = raw.when === "turn" || (raw.when === "draw" && raw.whose !== "roomOthers");
   if (raw.uses !== undefined) errors.push(...amountErrors(at, "uses", raw.uses));
   if (raw.optional !== undefined) return [`${at} : « optional » n'existe plus, écris « choice » : "ask".`];
@@ -404,7 +427,7 @@ export function powerErrors(where: string, raw: unknown, decks: string[] = []): 
     errors.push(whose ? `${at} : « whose » doit valoir ${quoted(whose)}.` : `${at} : « whose » n'a pas de sens ici.`);
   scope.trigger = { when: raw.when, whose: raw.whose ?? (raw.when === "ko" ? "others" : "self") };
   if (raw.target !== undefined) {
-    if ((TARGETS as readonly string[]).includes(String(raw.target))) scope.who.push("target");
+    if ((TARGETS as readonly string[]).includes(String(raw.target))) scope.who.push("target", "targetRoom");
     else errors.push(`${at} : « target » doit valoir ${quoted(TARGETS)}.`);
   }
   if (raw.when === "attacked") scope.who.push("attacker");

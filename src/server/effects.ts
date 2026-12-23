@@ -60,6 +60,9 @@ export interface EffectWorld<P, C> {
   reach(of: P): void;
   extraTurn(of: P): void;
   reveal(of: P): void;
+  shield(of: P): void;
+  isWounded(p: P): boolean;
+  isRevealed(p: P): boolean;
   mark(of: P, name: string): void;
   designate(by: P, target: P): void;
   announceCamp(by: P, of: P, lie: boolean): void;
@@ -140,7 +143,25 @@ const HANDLERS: Handlers = {
     w.extraTurn(ctx.self);
     w.say(e, ctx, "logExtraTurn", ctx.self);
   },
-  reveal: (w, _e, ctx) => w.reveal(ctx.self),
+  reveal: (w, e, ctx) => {
+    for (const to of e.who ? w.recipients(e.who, ctx) : [ctx.self]) {
+      w.say(e, ctx, null, to);
+      w.reveal(to);
+    }
+  },
+  shield: (w, e, ctx) => {
+    for (const to of w.recipients(e.who, ctx)) {
+      w.shield(to);
+      w.say({ ...e, log: e.log }, ctx, "logShield", to);
+    }
+  },
+  ifState: (w, e, ctx) => {
+    for (const to of w.recipients(e.who, ctx)) {
+      const yes = e.is === "wounded" ? w.isWounded(to) : w.isRevealed(to);
+      const next = yes ? e.then : e.else;
+      if (next) w.queue(next, ctx);
+    }
+  },
   mark: (w, e, ctx) => w.mark(ctx.self, e.name),
   announceCamp: (w, e, ctx) => {
     for (const p of w.recipients(e.who, ctx)) w.announceCamp(ctx.self, p, !!e.lie);
