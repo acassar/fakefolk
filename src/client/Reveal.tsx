@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { CampKind, GameView } from "../shared/types";
+import { Goal } from "./Goal";
 import { Avatar } from "./Lobby";
 import { powersOf } from "../shared/powers";
 import { Icon, useTheme } from "./theme";
@@ -32,39 +33,43 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
         aria-live="assertive"
         style={{ "--camp": campColor(camp) } as CSSProperties}
       >
-        <div className="reveal-burst" aria-hidden>
-          <div className="reveal-rays" />
-          <div className="reveal-flash" />
-          {Array.from({ length: SPARKS }, (_, i) => (
-            <i
-              key={i}
-              className="reveal-spark"
-              style={{
-                "--a": `${(360 / SPARKS) * i + (i % 3) * 7}deg`,
-                "--r": `${150 + ((i * 37) % 90)}px`,
-                "--d": `${(i % 4) * 40}ms`,
-              } as CSSProperties}
-            />
-          ))}
-        </div>
+        {/* L'éclat part du centre de la carte, quelle que soit sa hauteur. */}
+        <div className="reveal-card">
+          <div className="reveal-burst" aria-hidden>
+            <div className="reveal-rays" />
+            <div className="reveal-flash" />
+            {Array.from({ length: SPARKS }, (_, i) => (
+              <i
+                key={i}
+                className="reveal-spark"
+                style={{
+                  "--a": `${(360 / SPARKS) * i + (i % 3) * 7}deg`,
+                  "--r": `${150 + ((i * 37) % 90)}px`,
+                  "--d": `${(i % 4) * 40}ms`,
+                } as CSSProperties}
+              />
+            ))}
+          </div>
 
-        <div className="reveal-drop">
-          <div className="reveal-flip">
-            <div className="card card--back" style={{ background: "var(--primary)" }}>
-              <Icon src={icon("actions", "secret")} size={64} />
-            </div>
-            <div className="card reveal-face">
-              <div className="card-band" style={{ background: campColor(camp) }}>
-                <span>{campCfg.name}</span>
-                <Icon src={icon("camps", camp)} size={18} />
+          <div className="reveal-drop">
+            <div className="reveal-flip">
+              <div className="card card--back" style={{ background: "var(--primary)" }}>
+                <Icon src={icon("actions", "secret")} size={64} />
               </div>
-              <div className="reveal-face-body">
-                <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
-                <h3>{name}</h3>
-                {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
-                {powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
+              <div className="card reveal-face">
+                <div className="card-band" style={{ background: campColor(camp) }}>
+                  <span>{campCfg.name}</span>
+                  <Icon src={icon("camps", camp)} size={18} />
+                </div>
+                <div className="reveal-face-body">
+                  <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={88} fallback={p?.name} />
+                  <h3>{name}</h3>
+                  {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
+                  {powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
+                  {p && <Goal view={view} player={p} className="small" />}
+                </div>
+                {ko && <span className="reveal-stamp">{t("ko")}</span>}
               </div>
-              {ko && <span className="reveal-stamp">{t("ko")}</span>}
             </div>
           </div>
         </div>

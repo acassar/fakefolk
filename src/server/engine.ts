@@ -1827,7 +1827,7 @@ export class Game {
       damage: pl.maxHp - pl.hp, room: pl.room, ko: pl.ko, kept: pl.kept.map((c) => c.deck),
       revealed: pl.revealed,
       camp: pl.revealed || pl.id === forId || over || me?.knownCamps.has(pl.id) ? pl.camp : null,
-      objectiveId: pl.id === forId || over ? pl.objectiveId : null,
+      objectiveId: pl.revealed || pl.id === forId || over ? pl.objectiveId : null,
       items: pl.items.map((it) => this.cardView(it)),
       hasPlayed: pl.hasPlayed, away: pl.away,
       notArrived: this.notArrived(pl),

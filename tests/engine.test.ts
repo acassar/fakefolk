@@ -501,7 +501,7 @@ describe("secrets", () => {
       const pv = v.players.find((x) => x.id === p.id)!;
       if (p.id === observer || over) continue;
       if (!p.revealed && !knows(p.id)) expect(pv.camp, `camp de ${p.id} vu par ${observer}`).toBeNull();
-      expect(pv.objectiveId).toBeNull();
+      if (!p.revealed) expect(pv.objectiveId).toBeNull();
     }
     if (!over) {
       expect(v.stats).toBeNull();
