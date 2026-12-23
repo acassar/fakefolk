@@ -359,8 +359,9 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
   animation: rv-spark 1.1s calc(1.15s + var(--d)) cubic-bezier(.1,.8,.3,1) forwards; }
 .reveal-spark:nth-child(odd) { background: #fff; width: 6px; height: 6px; border-radius: 50%; }
 .reveal-drop { perspective: 1200px; animation: rv-drop .5s cubic-bezier(.3,1.5,.6,1) both, rv-shake .55s .5s ease-in-out; }
-.reveal-flip { position: relative; width: 240px; height: 320px; transform-style: preserve-3d; animation: rv-flip .8s 1s cubic-bezier(.2,.9,.3,1.25) forwards; }
-.reveal-flip .card { position: absolute; inset: 0; width: auto; height: auto; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* Les deux faces dans la même case : la carte grandit avec son texte (pouvoirs, objectif). */
+.reveal-flip { display: grid; width: 270px; min-height: 320px; transform-style: preserve-3d; animation: rv-flip .8s 1s cubic-bezier(.2,.9,.3,1.25) forwards; }
+.reveal-flip .card { grid-area: 1 / 1; width: auto; height: auto; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .reveal-face { transform: rotateY(180deg); background: var(--surface); color: var(--text); border-color: var(--camp);
   box-shadow: 0 0 0 4px var(--camp), 0 0 60px color-mix(in srgb, var(--camp) 60%, transparent), var(--modal-shadow); }
 .reveal-face-body { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 14px; flex: 1; text-align: center; }
@@ -462,6 +463,26 @@ h1, h2, h3, h4, h5 { margin: 0; font-family: var(--font-title); }
 .tip-box--up { top: auto; bottom: calc(100% + 10px); transform: translateY(-4px); }
 @media (hover: hover) { .tip:hover > .tip-box { opacity: 1; visibility: visible; transform: none; } }
 .tip:focus-visible > .tip-box, .tip--open > .tip-box { opacity: 1; visibility: visible; transform: none; }
+
+.goal { display: block; }
+.tip-box .goal:not(:first-child) { margin-top: 8px; }
+
+/* Confirmation avant de se révéler */
+.confirm-reveal { margin: auto; padding: 0; width: min(360px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  background: var(--surface); color: var(--text); border: 2px solid var(--camp); border-radius: var(--radius-l);
+  box-shadow: 0 0 0 4px var(--camp), 0 0 60px color-mix(in srgb, var(--camp) 55%, transparent), var(--modal-shadow);
+  animation: drop-in .35s cubic-bezier(.3,1.5,.6,1) both; }
+.confirm-reveal::backdrop { background: var(--veil); }
+.confirm-reveal-band { background: var(--camp); }
+.confirm-reveal-body { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 20px 4px; text-align: center; }
+.confirm-reveal-body p { margin: 0; font-size: 14px; line-height: 19px; }
+.confirm-reveal-body .avatar { box-shadow: 0 0 0 4px var(--camp); }
+.confirm-reveal-body h2 { font: 900 28px/32px var(--font-title); }
+.confirm-reveal-card { align-self: stretch; display: flex; flex-direction: column; gap: 6px; padding: 12px; text-align: left;
+  background: var(--surface-high); border-radius: var(--radius-m); font-size: 14px; line-height: 19px; }
+.confirm-reveal-card h3 { font: 800 18px/22px var(--font-title); }
+.confirm-reveal-actions { display: flex; flex-wrap: wrap-reverse; gap: 10px; padding: 16px 20px 20px; }
+.confirm-reveal-actions .btn { flex: 1 1 130px; }
 
 /* Les autres joueurs, assis en rangée au-dessus du plateau */
 .seats { display: flex; gap: 10px; margin-bottom: 14px; padding: 4px 2px 6px; }
@@ -592,7 +613,7 @@ button.seat:hover, button.seat:focus-visible { border-style: solid; transform: t
 .camp-card { width: 250px; flex: none; border-radius: var(--radius-m); border: 2px solid var(--on-color); box-shadow: var(--piece-shadow);
   display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; color: var(--on-color); font-size: 13px; line-height: 17px;
   padding: 8px 12px; cursor: pointer; transition: transform .3s; -webkit-touch-callout: none; user-select: none; }
-.camp-card p { margin: 0; font-size: 12px; line-height: 16px; }
+.camp-card .goal { font-size: 12px; line-height: 16px; }
 .camp-card-name { display: flex; gap: 6px; align-items: center; font: 900 16px/20px var(--font-title); }
 .camp-card-name em { font: 400 12px/16px var(--font-text); }
 .camp-card--hidden { align-items: center; text-align: center; background: var(--surface-high); color: var(--text); border-color: var(--border);

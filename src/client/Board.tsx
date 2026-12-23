@@ -3,6 +3,8 @@ import type { Action, BoardDecor, CampKind, CardView, GameEvent, GameStats, Game
 import { amountFor, powersOf, type ActivePower, type PowerConfig, type PowerOffer } from "../shared/powers";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
+import { Goal } from "./Goal";
+import { RevealButton } from "./RevealButton";
 import { Avatar } from "./Lobby";
 import { GameMenu } from "./GameMenu";
 import { Icon, safeUrl, useTheme } from "./theme";
@@ -16,7 +18,7 @@ import { RevealAnimation } from "./Reveal";
 import { StepQueue, type Step } from "./stepQueue";
 import { OkButton } from "./OkButton";
 import { hasOk, PACE, paceOf, rankOf } from "../shared/pace";
-import { campGoal, maxStartHp } from "../shared/config";
+import { maxStartHp } from "../shared/config";
 import { attackBase, moveTotal } from "../shared/dice";
 import { useTapTip } from "./tapTip";
 import { ATTACK_MS, DRAW_MS } from "../shared/figures";
@@ -545,7 +547,7 @@ export function Board({ view, onError, onLeave }: Props) {
               </>
             )}
             {/* Hors du verrou des annonces : on peut se révéler à tout moment. */}
-            {!me.revealed && !me.ko && view.phase !== "over" && <RevealButton view={view} act={act} />}
+            {!me.revealed && !me.ko && view.phase !== "over" && <RevealButton view={view} me={me} act={act} />}
           </section>
           <Log view={view}>
             {fx.announce && !dealing && (
@@ -606,7 +608,7 @@ function KeptChips({ view, p, tappable }: { view: GameView; p: PlayerView; tappa
   });
 }
 
-/** Un autre joueur, assis autour de la table. Son rôle (une fois révélé) donne son pouvoir au survol. */
+/** Un autre joueur, assis autour de la table. Son rôle donne au survol son pouvoir et, une fois son camp connu, son objectif. */
 function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
   view: GameView; p: PlayerView; label: (p?: PlayerView) => string; pick: Pick | null;
   floats: Float[]; hit: boolean; healed: boolean; revealedFx: boolean;
@@ -625,8 +627,8 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
       </span>
       <span className="seat-info">
         {c ? (
-          pick || !powersOf(c, p.camp).length ? <span className="seat-role">{label(p)}</span> : (
-            <Tip className="seat-role" tip={<><PowerTexts powers={powersOf(c, p.camp)} />{!awake && <em className="muted"><br />{t("traitAsleep")}</em>}</>}>
+          pick || (!p.camp && !powersOf(c, p.camp).length) ? <span className="seat-role">{label(p)}</span> : (
+            <Tip className="seat-role" tip={<><PowerTexts powers={powersOf(c, p.camp)} />{!awake && powersOf(c, p.camp).length > 0 && <em className="muted"><br />{t("traitAsleep")}</em>}<Goal view={view} player={p} className="tip-goal" /></>}>
               {label(p)}
             </Tip>
           )
@@ -850,9 +852,6 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
   const [peek, setPeek] = useState(false);
   const show = peek || me.revealed || view.phase === "over";
   const camp = me.camp ? view.config.camps[me.camp] : null;
-  const obj = view.config.objectives.find((o) => o.id === me.objectiveId);
-  // But du camp (ex. nombre de KO visé par les méchants), quand le joueur n'a pas d'objectif personnel.
-  const goal = me.camp ? campGoal(view.config, me.camp, view.players.length) : "";
   return (
     <div
       className={`camp-card ${show ? "flip-in" : "camp-card--hidden"}`}
@@ -872,11 +871,7 @@ function CampCard({ view, me }: { view: GameView; me: PlayerView }) {
         <>
           <span className="camp-card-name"><Icon src={icon("camps", me.camp)} size={18} />{camp?.name}{me.revealed && <em> · {t("revealed")}</em>}</span>
           {/* Texte en clair : sur téléphone ou au clavier, la carte ne s'affiche que pendant l'appui, sans survol possible. */}
-          {obj ? (
-            <p><strong>{t("objective")} : {obj.name}</strong> · {obj.text}</p>
-          ) : (
-            goal && <p><strong>{t("objective")}</strong> · {goal}</p>
-          )}
+          <Goal view={view} player={me} />
         </>
       ) : (
         <>
@@ -1027,15 +1022,6 @@ function playerPick(
 function decisionPick(view: GameView, label: (p?: PlayerView) => string, act: (a: Action) => void): Pick | null {
   const ids = view.decision!.options.flatMap((o) => o.player ?? []);
   return ids.length ? { ids, verb: label, run: (p) => act({ type: "choose", option: p.id }), danger: false } : null;
-}
-
-function RevealButton({ view, act }: { view: GameView; act: (a: Action) => void }) {
-  const { t, icon } = useTheme();
-  return (
-    <button className="btn btn--reveal btn--small reveal-button" onClick={() => confirm(t(view.settings.revealMode ? "confirmRevealTrait" : "confirmReveal")) && act({ type: "reveal" })}>
-      <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
-    </button>
-  );
 }
 
 function Waiting({ view, label }: { view: GameView; label: (p?: PlayerView) => string }) {

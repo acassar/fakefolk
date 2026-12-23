@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { CampKind, GameView } from "../shared/types";
+import { Goal } from "./Goal";
 import { Avatar } from "./Lobby";
 import { powersOf } from "../shared/powers";
 import { Icon, useTheme } from "./theme";
@@ -59,10 +60,11 @@ export function RevealAnimation({ view, player, camp, ko, onClose, children }: {
                 <Icon src={icon("camps", camp)} size={18} />
               </div>
               <div className="reveal-face-body">
-                <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={104} fallback={p?.name} />
+                <Avatar c={c} color={p ? pawn(p.pawnId).color : "var(--surface-high)"} size={88} fallback={p?.name} />
                 <h3>{name}</h3>
                 {c && p && <span className="muted small">{p.bot && "🤖 "}{p.name}</span>}
                 {powers.map((x, i) => <p key={i} className="small"><strong>{x.name}</strong> : {x.text}</p>)}
+                {p && <Goal view={view} player={p} className="small" />}
               </div>
               {ko && <span className="reveal-stamp">{t("ko")}</span>}
             </div>

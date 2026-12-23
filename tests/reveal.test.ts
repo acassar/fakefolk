@@ -87,6 +87,19 @@ describe("mode révélation", () => {
     expect(v.log.some((l) => l.private && l.text.includes("Tu as tiré"))).toBe(true);
   });
 
+  it("l'objectif d'un neutre devient public quand il se révèle, pas avant", () => {
+    const { g, clock } = lobby(5);
+    g.start("p0");
+    clock.now += DEAL_MS;
+    const neutral = g.players.find((p) => p.camp === "neutral")!;
+    const other = g.players.find((p) => p !== neutral)!;
+    const seen = () => g.view(other.id).players.find((p) => p.id === neutral.id)!.objectiveId;
+    expect(neutral.objectiveId).toBeTruthy();
+    expect(seen()).toBeNull();
+    g.act(neutral.id, { type: "reveal" });
+    expect(seen()).toBe(neutral.objectiveId);
+  });
+
   it("le personnage des autres reste caché jusqu'à leur révélation, PV compris", () => {
     const { g, clock } = lobby(5);
     g.start("p0");
