@@ -1,27 +1,15 @@
-import { useRef, useState, type CSSProperties } from "react";
-import type { Action, GameView, PlayerView } from "../shared/types";
+import { useRef, type CSSProperties } from "react";
+import type { GameView, PlayerView } from "../shared/types";
 import { powersOf } from "../shared/powers";
 import { Goal } from "./Goal";
 import { Avatar } from "./Lobby";
 import { Icon, useTheme } from "./theme";
 
-/** « Me révéler », avec une confirmation qui montre ce que les autres vont découvrir. */
-export function RevealButton({ view, me, act }: { view: GameView; me: PlayerView; act: (a: Action) => void }) {
-  const { t, icon } = useTheme();
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <button type="button" className="btn btn--reveal btn--small reveal-button" onClick={() => setAsking(true)}>
-        <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
-      </button>
-      {asking && (
-        <ConfirmReveal view={view} me={me} onClose={() => setAsking(false)} onConfirm={() => { setAsking(false); act({ type: "reveal" }); }} />
-      )}
-    </>
-  );
-}
-
-function ConfirmReveal({ view, me, onConfirm, onClose }: { view: GameView; me: PlayerView; onConfirm: () => void; onClose: () => void }) {
+/**
+ * Confirmation avant de se révéler, avec ce que les autres vont découvrir. Rendue hors du panneau
+ * d'actions, qui est recréé à chaque étape du jeu : elle reste ouverte pendant le tour des autres.
+ */
+export function ConfirmReveal({ view, me, onConfirm, onClose }: { view: GameView; me: PlayerView; onConfirm: () => void; onClose: () => void }) {
   const { t, icon, campColor, pawn } = useTheme();
   const c = view.config.characters.find((x) => x.id === me.characterId);
   // Le clic qui ouvre la fenêtre ne doit pas la refermer : on ne ferme que si l'appui a commencé sur le voile.

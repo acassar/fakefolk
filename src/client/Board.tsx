@@ -3,8 +3,8 @@ import type { Action, BoardDecor, CampKind, CardView, GameEvent, GameStats, Game
 import { amountFor, powersOf, type ActivePower, type PowerConfig, type PowerOffer } from "../shared/powers";
 import type { TextKey } from "../shared/texts";
 import { send } from "./socket";
-import { Goal } from "./Goal";
-import { RevealButton } from "./RevealButton";
+import { Goal, goalOf } from "./Goal";
+import { ConfirmReveal } from "./ConfirmReveal";
 import { Avatar } from "./Lobby";
 import { GameMenu } from "./GameMenu";
 import { Icon, safeUrl, useTheme } from "./theme";
@@ -328,6 +328,10 @@ export function Board({ view, onError, onLeave }: Props) {
   const roomPickable = (rid: string) => canAct && !view.deciding && view.phase === "chooseRoom" && rid !== me.room;
   const chooseRoom = (rid: string) => act({ type: "chooseRoom", room: rid });
 
+  // Se révéler : possible à tout moment tant qu'on est caché et debout.
+  const canReveal = !me.revealed && !me.ko && view.phase !== "over";
+  const [askReveal, setAskReveal] = useState(false);
+
   // Panneau d'actions en bas de l'écran (téléphone) : repliable, et la page lui laisse la place qu'il occupe.
   const [fold, setFold] = useState({ step: "", folded: false });
   const sheetFolded = fold.step === stepKey && fold.folded;
@@ -547,7 +551,11 @@ export function Board({ view, onError, onLeave }: Props) {
               </>
             )}
             {/* Hors du verrou des annonces : on peut se révéler à tout moment. */}
-            {!me.revealed && !me.ko && view.phase !== "over" && <RevealButton view={view} me={me} act={act} />}
+            {canReveal && (
+              <button type="button" className="btn btn--reveal btn--small reveal-button" onClick={() => setAskReveal(true)}>
+                <Icon src={icon("actions", "reveal")} size={16} />{t("reveal")}
+              </button>
+            )}
           </section>
           <Log view={view}>
             {fx.announce && !dealing && (
@@ -558,6 +566,10 @@ export function Board({ view, onError, onLeave }: Props) {
           </Log>
         </aside>
       </div>
+
+      {askReveal && canReveal && (
+        <ConfirmReveal view={view} me={me} onClose={() => setAskReveal(false)} onConfirm={() => { setAskReveal(false); act({ type: "reveal" }); }} />
+      )}
 
       {fx.drawn && <DrawnCard key={fx.drawn.key} deck={fx.drawn.deck} deckName={deckName(fx.drawn.deck)} card={fx.drawn.card}>
         {fx.drawn.card && !view.spectator && <OkButton seq={fx.drawn.key} onOk={() => fx.dismiss(fx.drawn!.key)} />}
@@ -627,7 +639,7 @@ function Seat({ view, p, label, pick, floats, hit, healed, revealedFx }: {
       </span>
       <span className="seat-info">
         {c ? (
-          pick || (!p.camp && !powersOf(c, p.camp).length) ? <span className="seat-role">{label(p)}</span> : (
+          pick || (!powersOf(c, p.camp).length && !goalOf(view, p)) ? <span className="seat-role">{label(p)}</span> : (
             <Tip className="seat-role" tip={<><PowerTexts powers={powersOf(c, p.camp)} />{!awake && powersOf(c, p.camp).length > 0 && <em className="muted"><br />{t("traitAsleep")}</em>}<Goal view={view} player={p} className="tip-goal" /></>}>
               {label(p)}
             </Tip>
