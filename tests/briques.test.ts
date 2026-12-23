@@ -424,4 +424,40 @@ describe("briques des cartes à fort impact", () => {
     while (g.current!.id !== next.id && turns++ < 10);
     expect(next.hp).toBe(next.maxHp - 2);
   });
+
+  it("les éclats laissent jouer les réactions, et les boules touchent une cible pas encore placée", () => {
+    const { g, me, other, rest } = turnOf("noctambule", "hero");
+    const sleeper = rest[1];
+    Object.assign(sleeper, { characterId: "noctambule", camp: "neutral", revealed: true, hp: 1 });
+    me.items = [item({ splash: 1, d4Attack: true })];
+    g.phase = "attack";
+    g.act(me.id, { type: "attack", target: other.id });
+    expect([sleeper.hp, sleeper.ko]).toEqual([1, false]);
+
+    const boules = play("bagarre", "boules");
+    boules.other.room = null;
+    const hp = boules.other.hp;
+    boules.g.act(boules.me.id, { type: "useRoom" });
+    boules.g.act(boules.me.id, { type: "choose", option: boules.other.id });
+    expect(boules.other.hp).toBe(hp - 2);
+  });
+
+  it("à l'abri : annoncé, et sans riposte reçue ; les confidences restent discrètes", () => {
+    const sieste = play("apero", "sieste");
+    sieste.g.act(sieste.me.id, { type: "useRoom" });
+    expect(sieste.g.view(sieste.other.id).log.some((l) => l.text.includes("à l'abri"))).toBe(true);
+    Object.assign(sieste.other, { characterId: "bagarreur", camp: "hero", revealed: true });
+    sieste.g.phase = "attack";
+    sieste.me.characterId = "noctambule";
+    const hp = sieste.me.hp;
+    sieste.g.act(sieste.me.id, { type: "attack", target: sieste.other.id });
+    expect(sieste.me.hp).toBe(hp);
+
+    const { g, me, other } = play("ragot", "r10");
+    g.act(me.id, { type: "useRoom" });
+    g.act(me.id, { type: "choose", option: other.id });
+    while (g.decision) g.act(g.decision.player, { type: "choose", option: g.decision.options[0].id });
+    expect(g.view(other.id).log.some((l) => l.text.includes("espionne"))).toBe(false);
+    expect(g.view(me.id).players.find((p) => p.id === other.id)!.camp).toBe(other.camp);
+  });
 });

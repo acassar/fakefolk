@@ -60,7 +60,7 @@ function who(m: Mind, w: Who, scene: Scene): PlayerView[] {
     case "wingOthers": return m.others.filter((p) => m.me.room && wingOf(m, p.room) === wingOf(m, m.me.room));
     case "target": return scene.target ? [scene.target] : [];
     case "others": return m.others;
-    case "targetRoom": return scene.target?.room ? [m.me, ...m.others].filter((p) => p.room === scene.target!.room) : [];
+    case "targetRoom": return [m.me, ...m.others].filter((p) => p.id === scene.target?.id || (!!scene.target?.room && p.room === scene.target.room));
     default: return scene.about ? [scene.about] : [];
   }
 }

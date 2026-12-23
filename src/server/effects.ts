@@ -59,7 +59,8 @@ export interface EffectWorld<P, C> {
   chooseRoom(of: P): void;
   reach(of: P): void;
   extraTurn(of: P): void;
-  reveal(of: P): void;
+  /** `exposed` : c'est un autre qui le démasque. */
+  reveal(of: P, exposed: boolean): void;
   shield(of: P): void;
   isWounded(p: P): boolean;
   isRevealed(p: P): boolean;
@@ -67,7 +68,8 @@ export interface EffectWorld<P, C> {
   designate(by: P, target: P): void;
   announceCamp(by: P, of: P, lie: boolean): void;
   copyPowers(by: P, of: P): void;
-  peekCamp(by: P, of: P): void;
+  /** `quiet` : la table ne doit pas savoir qu'il a regardé. */
+  peekCamp(by: P, of: P, quiet: boolean): void;
   /** Faux si ce n'est pas le tour du joueur : le bonus serait perdu. */
   boostAttack(of: P, factor: number, bonus: number): boolean;
   /** Le nom de l'objet pris, ou null s'il n'y en avait pas. */
@@ -146,13 +148,13 @@ const HANDLERS: Handlers = {
   reveal: (w, e, ctx) => {
     for (const to of e.who ? w.recipients(e.who, ctx) : [ctx.self]) {
       w.say(e, ctx, null, to);
-      w.reveal(to);
+      w.reveal(to, to !== ctx.self);
     }
   },
   shield: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) {
       w.shield(to);
-      w.say({ ...e, log: e.log }, ctx, "logShield", to);
+      w.say(e, ctx, "logShield", to);
     }
   },
   ifState: (w, e, ctx) => {
@@ -173,7 +175,7 @@ const HANDLERS: Handlers = {
     for (const to of w.recipients(e.who, ctx)) w.designate(ctx.self, to);
   },
   peekCamp: (w, e, ctx) => {
-    for (const to of w.recipients(e.who, ctx)) w.peekCamp(ctx.self, to);
+    for (const to of w.recipients(e.who, ctx)) w.peekCamp(ctx.self, to, !!ctx.secret);
   },
   boostAttack: (w, e, ctx) => {
     for (const to of w.recipients(e.who, ctx)) {
