@@ -21,8 +21,8 @@
     {
       "id": "gueuleton",
       "name": "Gueuleton",
-      "text": "Avoir consommé au moins 3 cartes Apéro ou Bouteille à la fin de la partie.",
-      "all": [{"type": "count", "what": "cardsPlayed", "decks": ["apero", "bouteille"], "min": 3}]
+      "text": "Avoir consommé au moins 4 cartes Apéro ou Bouteille à la fin de la partie.",
+      "all": [{"type": "count", "what": "cardsPlayed", "decks": ["apero", "bouteille"], "min": 4}]
     },
     {
       "id": "pari",
@@ -39,32 +39,32 @@
     {
       "id": "couche_tard",
       "name": "Couche-tard",
-      "text": "Être encore debout à la fin de la partie.",
-      "all": [{"type": "alive"}]
+      "text": "Être debout à la fin avec au moins 1 objet devant soi.",
+      "all": [{"type": "alive"}, {"type": "count", "what": "items", "min": 1}]
     },
     {
       "id": "malade",
       "name": "Malade imaginaire",
-      "text": "Être debout à la fin avec 5 PV ou moins.",
-      "all": [{"type": "alive"}, {"type": "hp", "max": 5}]
+      "text": "S'être soigné au moins 4 fois dans la partie.",
+      "all": [{"type": "count", "what": "heals", "min": 4}]
     },
     {
       "id": "martyr",
       "name": "Martyr",
-      "text": "Être le premier KO de la partie. Si c'est raté, être debout à la fin.",
-      "all": [{"type": "any", "of": [{"type": "firstKo"}, {"type": "alive"}]}]
+      "text": "Être le premier KO de la partie. Si c'est raté, être debout à la fin ou avoir mis quelqu'un KO.",
+      "all": [{"type": "any", "of": [{"type": "firstKo"}, {"type": "alive"}, {"type": "count", "what": "kos", "min": 1}]}]
     },
     {
       "id": "regime",
       "name": "Régime strict",
-      "text": "Être debout à la fin sans avoir mangé de carte animale.",
-      "all": [{"type": "alive"}, {"type": "count", "what": "marks", "mark": "viande", "max": 0}, {"type": "count", "what": "cardsPlayed", "tag": "animal", "max": 0}]
+      "text": "Être debout à la fin, avoir mangé au moins une carte végétale et au plus une carte animale.",
+      "all": [{"type": "alive"}, {"type": "count", "what": "cardsPlayed", "tag": "vegetal", "min": 1}, {"type": "count", "what": "cardsPlayed", "tag": "animal", "max": 1}, {"type": "count", "what": "marks", "mark": "viande", "max": 1}]
     },
     {
       "id": "fuite",
       "name": "Fuite organisée",
-      "text": "Avoir donné au moins {4-5:2|6+:3} Ragots.",
-      "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 2, "6+": 3}}]
+      "text": "Avoir donné au moins {4-5:3|6+:2} Ragots.",
+      "all": [{"type": "count", "what": "cardsGiven", "decks": ["ragot"], "min": {"4-5": 3, "6+": 2}}]
     },
     {
       "id": "reserve",
@@ -74,9 +74,9 @@
     },
     {
       "id": "bobard",
-      "name": "Personne n'y a vu que du feu",
-      "text": "Être debout à la fin sans t'être révélé, après avoir menti au moins une fois.",
-      "all": [{"type": "alive"}, {"type": "hidden"}, {"type": "count", "what": "lies", "min": 1}]
+      "name": "Incognito",
+      "text": "Être debout à la fin sans s'être jamais révélé.",
+      "all": [{"type": "alive"}, {"type": "hidden"}]
     },
     {
       "id": "prediction",

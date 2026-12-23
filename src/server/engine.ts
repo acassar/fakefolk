@@ -103,6 +103,8 @@ interface Player {
   /** Déconnecté et mis de côté par l'hôte : ses tours sont passés. */
   away: boolean;
   kosOnOwnTurn: number;
+  /** Nombre de soins qui lui ont rendu au moins 1 PV. */
+  heals: number;
   /** Cartes qu'il a subies ou gardées, et cartes qu'il a données, pour les objectifs. */
   played: Card[];
   given: Card[];
@@ -415,7 +417,7 @@ export class Game {
     this.players.push({
       id, name, characterId: null, pawnId: this.freePawns()[0], connected: true, bot: false, hp: 0, maxHp: 0, room: null, ko: false,
       revealed: false, camp: null, objectiveId: null, items: [],
-      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], reach: false, extraTurns: 0, marks: {}, picked: null, knownCamps: new Set(), kept: [], copied: [], lies: 0,
+      hasPlayed: false, lateShield: false, away: false, kosOnOwnTurn: 0, heals: 0, played: [], given: [], uses: [], usedThisTurn: [], roundUses: [], reach: false, extraTurns: 0, marks: {}, picked: null, knownCamps: new Set(), kept: [], copied: [], lies: 0,
       stats: emptyStats(),
     });
     if (!this.hostId) this.hostId = id;
@@ -1540,6 +1542,7 @@ export class Game {
     pl.hp = Math.min(pl.maxHp, pl.hp + amount);
     if (pl.hp > before) {
       pl.stats.healed += pl.hp - before;
+      pl.heals++;
       this.emit({ kind: "heal", player: pl.id, amount: pl.hp - before });
     }
   }
@@ -1727,6 +1730,7 @@ export class Game {
       marks: ({ mark }) => pl.marks[mark ?? ""] ?? 0,
       kept: (filter) => cards(pl.kept, filter),
       lies: () => pl.lies,
+      heals: () => pl.heals,
     };
     const picked = this.players.find((x) => x.id === pl.picked);
     return {

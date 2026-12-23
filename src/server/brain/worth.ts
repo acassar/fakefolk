@@ -47,7 +47,9 @@ export function heal(m: Mind, p: PlayerView, amount: number): number {
   if (p.id !== m.me.id) return -(m.goal.ko[p.id] ?? 0) * share;
   // Un objectif qui me veut mal en point : repasser au-dessus du seuil le ferait manquer.
   if (hpOf(m, p) + gained > m.goal.maxHp) return -share;
-  return m.goal.self * share * (hpOf(m, p) <= maxHpOf(m, p) / 2 ? 1.5 : 0.8);
+  // Un objectif qui compte les soins : chacun vaut le coup, même petit.
+  const counts = m.goal.wanted.some((c) => c.type === "count" && c.what === "heals") ? 0.3 : 0;
+  return counts + m.goal.self * share * (hpOf(m, p) <= maxHpOf(m, p) / 2 ? 1.5 : 0.8);
 }
 
 /** Les joueurs que désigne `who` dans cette scène. */
